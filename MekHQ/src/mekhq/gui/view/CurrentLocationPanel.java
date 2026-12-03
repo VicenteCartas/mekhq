@@ -190,7 +190,7 @@ public class CurrentLocationPanel extends ScalingWidthConstrainedPanel {
         PlanetarySystem system = location.getCurrentSystem();
         LocalDate date = campaign.getLocalDate();
 
-        setBorder(RoundedLineBorder.createRoundedLineBorder(getTitle()));
+        setBorder(RoundedLineBorder.createPanelBorder(getTitle()));
 
         File locationImage;
         if (location.isAtJumpPoint()) {

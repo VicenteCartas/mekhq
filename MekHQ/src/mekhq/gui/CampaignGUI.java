@@ -588,6 +588,9 @@ public class CampaignGUI extends JPanel {
         pnlTop.add(Box.createHorizontalStrut(SMALL_GAP));
         pnlTop.add(advanceTimePanel);
         pnlTop.add(createCampaignControlPanel(140, 170));
+        for (Component card : pnlTop.getComponents()) {
+            clearInnerPanelBackgrounds(card);
+        }
 
         // The box layout stretches every child to the panel's height, so the button is squared to that height,
         // measured once all the other children are in place.
@@ -598,6 +601,23 @@ public class CampaignGUI extends JPanel {
         btnOracle.setMinimumSize(new Dimension(side, side));
         btnOracle.setPreferredSize(new Dimension(side, side));
         btnOracle.setMaximumSize(new Dimension(side, side));
+    }
+
+    /**
+     * Makes the panels inside a top bar card transparent, so a design system theme's panel surface shows through them.
+     * Under a classic theme they show the card's own background, which is the same.
+     *
+     * @param card a top bar card
+     */
+    private static void clearInnerPanelBackgrounds(Component card) {
+        if (card instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                if (child instanceof JPanel panel) {
+                    panel.setOpaque(false);
+                }
+                clearInnerPanelBackgrounds(child);
+            }
+        }
     }
 
     /**
@@ -640,7 +660,7 @@ public class CampaignGUI extends JPanel {
     private JPanel createMarketsPanel(int minWidth, int maxWidth) {
         JPanel pnlMarkets = new ScalingWidthConstrainedPanel(minWidth, maxWidth);
         pnlMarkets.setLayout(new GridBagLayout());
-        pnlMarkets.setBorder(RoundedLineBorder.createRoundedLineBorder(resourceMap.getString("pnlMarkets.title")));
+        pnlMarkets.setBorder(RoundedLineBorder.createPanelBorder(resourceMap.getString("pnlMarkets.title")));
 
         GridBagConstraints gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.fill = GridBagConstraints.BOTH;
@@ -682,6 +702,7 @@ public class CampaignGUI extends JPanel {
     private JPanel createCampaignControlPanel(int minWidth, int maxWidth) {
         JPanel pnlButton = new ScalingWidthConstrainedPanel(minWidth, maxWidth);
         pnlButton.setLayout(new GridBagLayout());
+        pnlButton.setBorder(RoundedLineBorder.createPanelBorder(null));
         GridBagConstraints gridBagConstraints = new GridBagConstraints();
 
         gridBagConstraints.weightx = 1;
