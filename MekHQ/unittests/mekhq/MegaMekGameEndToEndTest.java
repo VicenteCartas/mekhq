@@ -54,6 +54,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.Vector;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -84,6 +85,7 @@ import megamek.common.net.marshalling.SanityInputFilter;
 import megamek.common.options.GameOptions;
 import megamek.common.planetaryConditions.PlanetaryConditions;
 import megamek.common.units.Entity;
+import megamek.logging.MMLogger;
 import megamek.server.Server;
 import megamek.server.totalWarfare.TWGameManager;
 import mekhq.campaign.Campaign;
@@ -259,6 +261,59 @@ class MegaMekGameEndToEndTest {
               "the game reached its victory; the player saw " + phases);
     }
 
+    @Test
+    @Timeout(value = 1, unit = TimeUnit.MINUTES)
+    void aGameThatCannotReachItsServerEndsAndSaysSo() throws Exception {
+        int port = freePort();
+        Campaign campaign = mockCampaign();
+        MekHQ app = mock(MekHQ.class);
+        when(app.getCampaign()).thenReturn(campaign);
+        List<String> errors = new CopyOnWriteArrayList<>();
+        MMLogger.setErrorPresenter((title, message, report) -> errors.add(title + ": " + message));
+        try {
+            gameThread = new TestGameThread(new Client("Player", LOCALHOST_IP, port), app, List.of(),
+                  mock(Scenario.class));
+            gameThread.start();
+            gameThread.join(TimeUnit.SECONDS.toMillis(30));
+            assertFalse(gameThread.isAlive(), "the game thread gives up");
+            // The window closes, and MekHQ hears of it, on the event dispatch thread
+            SwingUtilities.invokeAndWait(() -> { });
+        } finally {
+            MMLogger.setErrorPresenter(null);
+        }
+        assertEquals(1, gameThread.window.closed.get(), "MekHQ closes the game's window");
+        verify(app).stopHost();
+        assertEquals(1, errors.size(), "the player hears why: " + errors);
+        assertTrue(errors.get(0).contains(LOCALHOST_IP + ":" + port), errors.get(0));
+    }
+
+    @Test
+    @Timeout(value = 2, unit = TimeUnit.MINUTES)
+    void aSavedGamesBotsRejoinIt() throws Exception {
+        int port = freePort();
+        server = new Server("", port, new TWGameManager(), false, "");
+        Campaign campaign = mockCampaign();
+        MekHQ app = mock(MekHQ.class);
+        when(app.getCampaign()).thenReturn(campaign);
+        player = new PlayerBot("Player", port);
+        gameThread = new TestGameThread(player, app, List.of(), mock(Scenario.class));
+        gameThread.localBots = gameThread.window;
+        gameThread.setSavedBots(List.of("Returning Bot"));
+
+        gameThread.rejoinSavedBots();
+
+        assertEquals(Set.of("Returning Bot"), gameThread.window.bots.keySet(), "the host's client owns the bot");
+        awaitThat("the bot in the game", () -> server.getGame().getPlayersList().stream()
+              .anyMatch(gamePlayer -> gamePlayer.getName().equals("Returning Bot")));
+        gameThread.window.die();
+    }
+
+    private static int freePort() throws Exception {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
+    }
+
     private static Unit playerUnit(String name, Campaign campaign) {
         Entity entity = getEntityForUnitTesting(name, false);
         assertNotNull(entity, name);
@@ -309,7 +364,7 @@ class MegaMekGameEndToEndTest {
     private static final class TestGameThread extends GameThread {
         private final RecordingWindow window = new RecordingWindow();
 
-        TestGameThread(PlayerBot player, MekHQ app, List<Unit> units, Scenario scenario) {
+        TestGameThread(Client player, MekHQ app, List<Unit> units, Scenario scenario) {
             super("Player", "", player, app, units, scenario, true);
         }
 

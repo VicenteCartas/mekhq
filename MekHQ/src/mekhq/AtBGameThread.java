@@ -140,11 +140,7 @@ public class AtBGameThread extends GameThread {
 
         controller.clientGUI = swingGui;
 
-        try {
-            client.connect();
-        } catch (Exception ex) {
-            LOGGER.error("MegaMek client failed to connect to server", ex);
-            closeGameWindow(swingGui);
+        if (!connectClient()) {
             return;
         }
 
@@ -160,6 +156,7 @@ public class AtBGameThread extends GameThread {
                 Thread.sleep(MekHQ.getMHQOptions().getStartGameClientDelay());
                 LOGGER.warn("Client has not finished initialization, and is currently in an unknown phase.");
             }
+            rejoinSavedBots();
 
             if ((client.getGame() != null) && client.getGame().getPhase().isLounge()) {
                 LOGGER.info("Thread in lounge");

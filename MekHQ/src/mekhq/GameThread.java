@@ -32,6 +32,9 @@
  */
 package mekhq;
 
+import static mekhq.utilities.MHQInternationalization.getFormattedText;
+import static mekhq.utilities.MHQInternationalization.getText;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -49,13 +52,16 @@ import jakarta.annotation.Nullable;
 import megamek.client.AbstractClient;
 import megamek.client.Client;
 import megamek.client.CloseClientListener;
+import megamek.client.bot.AIType;
 import megamek.client.bot.BotClient;
+import megamek.client.bot.BotFactory;
 import megamek.client.bot.princess.Princess;
 import megamek.client.ui.clientGUI.ClientGUI;
 import megamek.client.ui.clientGUI.IClientGUI;
 import megamek.client.ui.clientGUI.IDisconnectSilently;
 import megamek.client.ui.clientGUI.ILocalBots;
 import megamek.client.ui.clientGUI.MegaMekGUI;
+import megamek.client.ui.clientGUI.boardview.gpu.GpuStartWindow;
 import megamek.client.ui.util.MegaMekController;
 import megamek.common.loaders.MapSettings;
 import megamek.common.planetaryConditions.PlanetaryConditions;
@@ -93,6 +99,9 @@ class GameThread extends Thread implements CloseClientListener {
 
     /** Ensures the game's window is closed at most once. */
     private final AtomicBoolean guiClosed = new AtomicBoolean(false);
+
+    /** The bots of the saved game this thread resumes; none for a new game. */
+    private volatile List<String> savedBots = List.of();
 
     private final Scenario scenario;
     // endregion Variable Declarations
@@ -195,6 +204,63 @@ class GameThread extends Thread implements CloseClientListener {
         return localBots.getLocalBots();
     }
 
+    /**
+     * Before {@link #start}: the bots of the saved game this thread resumes, who rejoin as Princess once the player has
+     * joined, as MegaMek's own Load game does.
+     */
+    public void setSavedBots(List<String> bots) {
+        savedBots = List.copyOf(bots);
+    }
+
+    /** Brings back the saved game's bots, each taking over its player of the same name, as the host's own bots. */
+    protected void rejoinSavedBots() {
+        for (String name : savedBots) {
+            LOGGER.info("Bringing back the bot {}", name);
+            BotClient bot = BotFactory.createBot(AIType.PRINCESS, name, client.getHost(), client.getPort());
+            try {
+                if (bot.connect()) {
+                    getLocalBots().put(name, bot);
+                    continue;
+                }
+                LOGGER.error("Bot {} failed to connect; shutting it down", name);
+            } catch (Exception ex) {
+                LOGGER.error(ex, "Bot {} failed to rejoin; shutting it down", name);
+            }
+            bot.die();
+        }
+    }
+
+    /**
+     * Connects the player's client. When it can't reach the server, it lets go of the game, closes the form that started
+     * it and says so; the run then ends.
+     *
+     * @return whether the client connected
+     */
+    protected boolean connectClient() {
+        boolean connected;
+        try {
+            connected = client.connect();
+        } catch (Exception ex) {
+            Sentry.captureException(ex);
+            LOGGER.error("MegaMek client failed to connect to server", ex);
+            connected = false;
+        }
+        if (connected) {
+            return true;
+        }
+        String host = client.getHost();
+        String port = String.valueOf(client.getPort());
+        LOGGER.error("MegaMek client could not reach the server at {}:{}", host, port);
+        // Letting go of the client also stops the host, through clientClosed
+        releaseGame();
+        SwingUtilities.invokeLater(() -> {
+            GpuStartWindow.closeForm();
+            LOGGER.errorDialog(getText("joinGame.connectFailed.title"),
+                  getFormattedText("joinGame.connectFailed.message", host, port));
+        });
+        return false;
+    }
+
     @Override
     public void run() {
         client.addCloseClientListener(this);
@@ -212,12 +278,7 @@ class GameThread extends Thread implements CloseClientListener {
         localBots = (swingGui instanceof ILocalBots bots) ? bots : null;
         swingGui.initialize();
 
-        try {
-            client.connect();
-        } catch (Exception ex) {
-            Sentry.captureException(ex);
-            LOGGER.error("MegaMek client failed to connect to server", ex);
-            closeGameWindow(swingGui);
+        if (!connectClient()) {
             return;
         }
 
@@ -233,6 +294,7 @@ class GameThread extends Thread implements CloseClientListener {
                 Thread.sleep(MekHQ.getMHQOptions().getStartGameClientDelay());
                 LOGGER.warn("Client has not finished initialization, and is currently in an unknown phase.");
             }
+            rejoinSavedBots();
 
             if ((client.getGame() != null) && client.getGame().getPhase().isLounge()) {
                 LOGGER.info("Thread in lounge");

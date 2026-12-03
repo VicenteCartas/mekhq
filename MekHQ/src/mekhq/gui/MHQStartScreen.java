@@ -95,8 +95,11 @@ public final class MHQStartScreen extends StartScreenContent {
     private volatile @Nullable File lastSave;
     /** The campaign to continue, looked for on a thread of its own as the screen shows; holds null when there is none. */
     private final CompletableFuture<File> lastSaveFound = new CompletableFuture<>();
-    /** The star map around the campaign to continue, where and when it is, once the last save is known. */
-    private final CompletableFuture<StarChart> starChart = lastSaveFound.thenApplyAsync(MHQStartScreen::chart);
+    /**
+     * The star map around the campaign to continue, where and when it is, once the last save is known; or, for a
+     * scenario's forms, around the open campaign.
+     */
+    private final CompletableFuture<StarChart> starChart;
     /** EDT: a campaign is loading, so the menu does nothing until it fails. */
     private boolean loading;
 
@@ -104,6 +107,14 @@ public final class MHQStartScreen extends StartScreenContent {
         this.app = app;
         anchor = new JFrame(MHQConstants.PROJECT_NAME);
         AppIcons.apply(anchor, "mekhq");
+        starChart = lastSaveFound.thenApplyAsync(save -> chart(save == null ? new StartStarChart.Whereabouts(null,
+              null) : StartStarChart.whereabouts(save)));
+    }
+
+    private MHQStartScreen(MekHQ app, JFrame owner, StartStarChart.Whereabouts here) {
+        this.app = app;
+        anchor = owner;
+        starChart = CompletableFuture.supplyAsync(() -> chart(here));
     }
 
     /** EDT: shows the start screen, with the greeting when {@code greet}, as MekHQ starts. */
@@ -112,6 +123,16 @@ public final class MHQStartScreen extends StartScreenContent {
         GpuStartWindow.install(screen.anchor, screen);
         GpuStartWindow.open(greet);
         screen.findLastSave();
+    }
+
+    /**
+     * How the native Host, Connect and Load game forms a scenario opens look: MekHQ's art over the star map around
+     * where {@code campaign} is, when it is. {@code owner} is the campaign's window.
+     */
+    public static StartScreenContent gameForms(MekHQ app, Campaign campaign, JFrame owner) {
+        String system = campaign.getCurrentSystem() == null ? null : campaign.getCurrentSystem().getId();
+        return new MHQStartScreen(app, owner, new StartStarChart.Whereabouts(campaign.getLocalDate().toString(),
+              system));
     }
 
     @Override
@@ -144,12 +165,10 @@ public final class MHQStartScreen extends StartScreenContent {
     }
 
     /**
-     * The star map around where the campaign {@code save} left its force, when it was saved; with no save, or where it
-     * cannot tell, the Inner Sphere in 3025 around Galatea.
+     * The star map around where a campaign's force is, when it is; where it cannot tell, the Inner Sphere in 3025
+     * around Galatea.
      */
-    private static @Nullable StarChart chart(@Nullable File save) {
-        StartStarChart.Whereabouts whereabouts = save == null ? new StartStarChart.Whereabouts(null, null)
-              : StartStarChart.whereabouts(save);
+    private static @Nullable StarChart chart(StartStarChart.Whereabouts whereabouts) {
         String date = whereabouts.date() == null ? STAR_CHART_DATE : whereabouts.date();
         String[] focus = whereabouts.system() == null ? new String[] { STAR_CHART_FOCUS }
               : new String[] { whereabouts.system(), STAR_CHART_FOCUS };
