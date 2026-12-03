@@ -73,6 +73,7 @@ import javax.imageio.ImageIO;
 import javax.swing.*;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.util.ImageUtil;
 import megamek.logging.MMLogger;
@@ -473,7 +474,7 @@ public class StratConPanel extends JPanel implements ActionListener {
         prompt.add(new JLabel(getTextAt(RESOURCE_BUNDLE, "resizeSector.height.label")));
         prompt.add(heightSpinner);
 
-        if (JOptionPane.showConfirmDialog(this,
+        if (TokenOptionPane.showConfirmDialog(this,
               prompt,
               getTextAt(RESOURCE_BUNDLE, "resizeSector.title"),
               JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
@@ -487,7 +488,7 @@ public class StratConPanel extends JPanel implements ActionListener {
 
         // A size with nowhere to put the displaced occupants is refused outright rather than quietly destroying them.
         if (!impact.fits()) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getFormattedTextAt(RESOURCE_BUNDLE,
                         "resizeSector.tooSmall",
                         impact.displacedOccupants(),
@@ -508,7 +509,7 @@ public class StratConPanel extends JPanel implements ActionListener {
                   impact.forces(),
                   impact.pointsOfInterest());
 
-            if (JOptionPane.showConfirmDialog(this,
+            if (TokenOptionPane.showConfirmDialog(this,
                   warning,
                   getTextAt(RESOURCE_BUNDLE, "resizeSector.title"),
                   JOptionPane.YES_NO_OPTION,

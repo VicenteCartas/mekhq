@@ -56,6 +56,7 @@ import java.util.function.Consumer;
 import javax.swing.JOptionPane;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.util.PlayerColour;
 import megamek.common.enums.SkillLevel;
 import megamek.common.game.Game;
@@ -904,7 +905,7 @@ public abstract class AbstractForce {
      */
     public void addUnitToFormation(@Nullable Unit unit, int id, Campaign campaign) {
         addUnitToFormation(unit, id, campaign,
-              warning -> JOptionPane.showMessageDialog(null, warning, "Warning", JOptionPane.WARNING_MESSAGE));
+              warning -> TokenOptionPane.showMessageDialog(null, warning, "Warning", JOptionPane.WARNING_MESSAGE));
     }
 
     /**

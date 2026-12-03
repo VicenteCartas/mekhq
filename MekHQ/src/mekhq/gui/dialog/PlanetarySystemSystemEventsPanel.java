@@ -54,6 +54,7 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 
 import megamek.client.ui.buttons.MMButton;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.universe.PlanetarySystem;
@@ -178,7 +179,7 @@ final class PlanetarySystemSystemEventsPanel extends JPanel {
         addEventField(panel, 0, 0, "PlanetarySystemEditorDialog.eventEditor.date",
               createDateFieldPane(txtNewDate, "btnPickNewSystemEventDate"));
 
-        int choice = JOptionPane.showConfirmDialog(this, panel,
+        int choice = TokenOptionPane.showConfirmDialog(this, panel,
               resources.getString("PlanetarySystemEditorDialog.systemEvents.add.title"),
               JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (choice != JOptionPane.OK_OPTION) {
@@ -189,7 +190,7 @@ final class PlanetarySystemSystemEventsPanel extends JPanel {
             LocalDate eventDate = parseEventDate(txtNewDate.getText());
             for (PlanetarySystemEvent event : nullToEmptyList(selectedSystem.getEvents())) {
                 if ((event != null) && eventDate.equals(event.date)) {
-                    JOptionPane.showMessageDialog(this, MessageFormat.format(resources.getString(
+                    TokenOptionPane.showMessageDialog(this, MessageFormat.format(resources.getString(
                                 "PlanetarySystemEditorDialog.systemEvents.add.duplicate"), formatDate(eventDate)),
                           resources.getString("PlanetarySystemEditorDialog.eventEditor.invalid.title"),
                           JOptionPane.ERROR_MESSAGE);
@@ -202,7 +203,7 @@ final class PlanetarySystemSystemEventsPanel extends JPanel {
             notifyChange();
             refresh(eventDate);
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(),
+            TokenOptionPane.showMessageDialog(this, ex.getMessage(),
                   resources.getString("PlanetarySystemEditorDialog.eventEditor.invalid.title"),
                   JOptionPane.ERROR_MESSAGE);
         }
@@ -441,7 +442,7 @@ final class PlanetarySystemSystemEventsPanel extends JPanel {
                     return;
                 }
                 if (findEventRow(newDate) >= 0) {
-                    JOptionPane.showMessageDialog(PlanetarySystemSystemEventsPanel.this,
+                    TokenOptionPane.showMessageDialog(PlanetarySystemSystemEventsPanel.this,
                           MessageFormat.format(resources.getString(
                                 "PlanetarySystemEditorDialog.systemEvents.add.duplicate"), formatDate(newDate)),
                           resources.getString("PlanetarySystemEditorDialog.eventEditor.invalid.title"),
@@ -455,7 +456,7 @@ final class PlanetarySystemSystemEventsPanel extends JPanel {
                 notifyChange();
                 refresh(newDate);
             } catch (IllegalArgumentException ex) {
-                JOptionPane.showMessageDialog(PlanetarySystemSystemEventsPanel.this, ex.getMessage(),
+                TokenOptionPane.showMessageDialog(PlanetarySystemSystemEventsPanel.this, ex.getMessage(),
                       resources.getString("PlanetarySystemEditorDialog.eventEditor.invalid.title"),
                       JOptionPane.ERROR_MESSAGE);
             }

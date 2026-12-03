@@ -55,6 +55,7 @@ import javax.swing.JSpinner.DefaultEditor;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.models.XTableColumnModel;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -1003,7 +1004,7 @@ public class MRMSDialog extends JDialog {
         // Not enough Astechs to run the tech teams
         Campaign campaign = campaignGUI.getCampaign();
         if (campaign.getPlayerForce().getHumanResources().requiresAdditionalAsTechs(campaign.getCampaignOptions())) {
-            int savePrompt = JOptionPane.showConfirmDialog(null,
+            int savePrompt = TokenOptionPane.showConfirmDialog(null,
                   resources.getString("NotEnoughAstechs.error"),
                   resources.getString("NotEnoughAstechs.errorTitle"),
                   JOptionPane.YES_NO_OPTION,
@@ -1019,7 +1020,7 @@ public class MRMSDialog extends JDialog {
             int[] selectedRows = unitTable.getSelectedRows();
 
             if ((selectedRows == null) || (selectedRows.length == 0)) {
-                JOptionPane.showMessageDialog(this,
+                TokenOptionPane.showMessageDialog(this,
                       resources.getString("NoSelectedUnit.error"),
                       resources.getString("NoSelectedUnit.errorTitle"),
                       JOptionPane.ERROR_MESSAGE);
@@ -1040,7 +1041,7 @@ public class MRMSDialog extends JDialog {
             }
 
             if (units.isEmpty()) {
-                JOptionPane.showMessageDialog(this,
+                TokenOptionPane.showMessageDialog(this,
                       resources.getString("NoUnits.error"),
                       resources.getString("NoUnits.errorTitle"),
                       JOptionPane.ERROR_MESSAGE);
@@ -1050,13 +1051,13 @@ public class MRMSDialog extends JDialog {
             MRMSConfiguredOptions configuredOptions = new MRMSConfiguredOptions(this);
 
             if (!configuredOptions.isEnabled()) {
-                JOptionPane.showMessageDialog(this,
+                TokenOptionPane.showMessageDialog(this,
                       resources.getString("MRMSDisabled.error"),
                       resources.getString("MRMSDisabled.errorTitle"),
                       JOptionPane.ERROR_MESSAGE);
                 return;
             } else if (!configuredOptions.isHActiveMRMSOption()) {
-                JOptionPane.showMessageDialog(this,
+                TokenOptionPane.showMessageDialog(this,
                       resources.getString("NoEnabledRepairOptions.error"),
                       resources.getString("NoEnabledRepairOptions.errorTitle"),
                       JOptionPane.ERROR_MESSAGE);
@@ -1070,7 +1071,7 @@ public class MRMSDialog extends JDialog {
             int[] selectedRows = partsTable.getSelectedRows();
 
             if ((selectedRows == null) || (selectedRows.length == 0)) {
-                JOptionPane.showMessageDialog(this,
+                TokenOptionPane.showMessageDialog(this,
                       resources.getString("NoSelectedParts.error"),
                       resources.getString("NoSelectedParts.errorTitle"),
                       JOptionPane.ERROR_MESSAGE);
@@ -1091,7 +1092,7 @@ public class MRMSDialog extends JDialog {
             }
 
             if (parts.isEmpty()) {
-                JOptionPane.showMessageDialog(this,
+                TokenOptionPane.showMessageDialog(this,
                       resources.getString("NoParts.error"),
                       resources.getString("NoParts.errorTitle"),
                       JOptionPane.ERROR_MESSAGE);
@@ -1116,7 +1117,7 @@ public class MRMSDialog extends JDialog {
 
             campaignGUI.getCampaign().addReport(TECHNICAL, msg);
 
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   msg,
                   resources.getString("Completed.title"),
                   JOptionPane.INFORMATION_MESSAGE);
@@ -1180,7 +1181,7 @@ public class MRMSDialog extends JDialog {
 
         MekHQ.triggerEvent(new OptionsChangedEvent(campaignGUI.getCampaign(), campaignOptions));
 
-        JOptionPane.showMessageDialog(this,
+        TokenOptionPane.showMessageDialog(this,
               resources.getString("DefaultOptionsSaved.text"),
               resources.getString("DefaultOptionsSaved.title"),
               JOptionPane.INFORMATION_MESSAGE);

@@ -39,6 +39,7 @@ import java.util.stream.Collectors;
 import javax.swing.JOptionPane;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
@@ -95,7 +96,7 @@ public class AutoAwardsController {
                   MekHQ.getMHQOptions().getLocale());
 
             if (isManualPrompt) {
-                JOptionPane.showMessageDialog(null,
+                TokenOptionPane.showMessageDialog(null,
                       resources.getString("txtNoneEligible.text"),
                       resources.getString("AutoAwardsDialog.title"),
                       JOptionPane.INFORMATION_MESSAGE);
@@ -799,7 +800,7 @@ public class AutoAwardsController {
                   MekHQ.getMHQOptions().getLocale());
 
             if (isManualPrompt) {
-                JOptionPane.showMessageDialog(null,
+                TokenOptionPane.showMessageDialog(null,
                       resources.getString("txtNoneEligible.text"),
                       resources.getString("AutoAwardsDialog.title"),
                       JOptionPane.INFORMATION_MESSAGE);

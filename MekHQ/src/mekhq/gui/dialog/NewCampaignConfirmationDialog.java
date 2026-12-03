@@ -34,9 +34,11 @@ package mekhq.gui.dialog;
 
 import javax.swing.JOptionPane;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
+
 public class NewCampaignConfirmationDialog {
     public int YesNoOption() {
-        return JOptionPane.showConfirmDialog(null,
+        return TokenOptionPane.showConfirmDialog(null,
               "Are you sure you want to start a new campaign?",
               "Start New Campaign?",
               JOptionPane.YES_NO_OPTION);

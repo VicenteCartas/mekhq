@@ -45,6 +45,8 @@ import javax.swing.event.DocumentListener;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
+import megamek.client.ui.design.swing.TokenFields;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.preferences.JComboBoxPreference;
 import megamek.client.ui.preferences.JTablePreference;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -114,6 +116,7 @@ public class PartsStoreDialog extends JDialog {
 
         partsTable = new JTable(partsModel);
         partsTable.setName("partsTable");
+        TokenTables.emptyText(partsTable, resourceMap.getString("partsTable.emptyText"));
         partsSorter = new TableRowSorter<>(partsModel);
         partsSorter.setComparator(PartsStoreModel.COL_DETAIL, new PartsDetailSorter());
         partsTable.setRowSorter(partsSorter);
@@ -162,6 +165,7 @@ public class PartsStoreDialog extends JDialog {
         txtFilter.setText("");
         txtFilter.setMinimumSize(new Dimension(200, 28));
         txtFilter.setName("txtFilter");
+        TokenFields.searchStyle(txtFilter, resourceMap.getString("txtFilter.placeholder"));
         txtFilter.setPreferredSize(new Dimension(200, 28));
         txtFilter.getDocument().addDocumentListener(new DocumentListener() {
             @Override

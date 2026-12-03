@@ -67,6 +67,7 @@ import javax.swing.SwingWorker;
 import jakarta.annotation.Nullable;
 import megamek.client.ratgenerator.ForceDescriptor;
 import megamek.client.ratgenerator.Ruleset;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.enums.DialogResult;
 import megamek.client.ui.enums.ValidationState;
 import megamek.client.ui.util.UIUtil;
@@ -444,7 +445,7 @@ public class CommandGenerationDialog extends AbstractMHQValidationButtonDialog {
         // preview first so Accept never silently rolls something the player never saw.
         ForceDescriptor previewedForce = pane.getEngine().getGeneratedForce();
         if (previewedForce == null) {
-            JOptionPane.showMessageDialog(getFrame(),
+            TokenOptionPane.showMessageDialog(getFrame(),
                   resources.getString("CommandGenerationDialog.noPreview.text"),
                   resources.getString("CommandGenerationDialog.title"),
                   JOptionPane.INFORMATION_MESSAGE);

@@ -47,6 +47,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JTable;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.rolls.TargetRoll;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
@@ -134,7 +135,7 @@ public class TaskTableMouseAdapter extends JPopupMenuAdapter {
                 }
 
                 if (part.checkScrappable() != null) {
-                    JOptionPane.showMessageDialog(gui.getFrame(), part.checkScrappable(),
+                    TokenOptionPane.showMessageDialog(gui.getFrame(), part.checkScrappable(),
                           getTextAt(RESOURCE_BUNDLE, "TaskTableMouseAdapter.scrap"),
                           JOptionPane.ERROR_MESSAGE);
                     return;

@@ -46,6 +46,7 @@ import java.util.UUID;
 import javax.swing.JOptionPane;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
 import mekhq.campaign.AbstractLocation;
@@ -155,7 +156,7 @@ public final class LocationNewDayUtil {
                     ILocation repairTarget = (part.getUnit() != null) ? part.getUnit() : part;
                     continueOvernightWork(campaign, part, repairTarget, tech);
                 } else {
-                    JOptionPane.showMessageDialog(null,
+                    TokenOptionPane.showMessageDialog(null,
                           getFormattedTextAt(RESOURCE_BUNDLE, "LocationNewDayUtil.noTechForPart.message",
                                 part.getName(), part.getUnit().getHyperlinkedName()),
                           getTextAt(RESOURCE_BUNDLE, "LocationNewDayUtil.noTechForPart.title"),

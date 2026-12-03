@@ -55,6 +55,7 @@ import javax.xml.stream.XMLStreamReader;
 import jakarta.annotation.Nullable;
 import megamek.SuiteConstants;
 import megamek.Version;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.options.GameOptions;
 import megamek.common.preference.PreferenceManager;
 import megamek.common.util.sorter.NaturalOrderComparator;
@@ -417,7 +418,7 @@ public class CampaignPreset {
         } catch (Exception ex) {
             LOGGER.error("writeToFile() Exception", ex);
             if (frame != null) {
-                JOptionPane.showMessageDialog(frame,
+                TokenOptionPane.showMessageDialog(frame,
                       getTextAt(RESOURCE_BUNDLE, "CampaignPresetSaveFailure.text"),
                       getTextAt(RESOURCE_BUNDLE, "CampaignPresetSaveFailure.title"),
                       JOptionPane.ERROR_MESSAGE);

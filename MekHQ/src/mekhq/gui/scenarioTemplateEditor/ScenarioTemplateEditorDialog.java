@@ -53,6 +53,7 @@ import java.util.List;
 import javax.swing.*;
 
 import jakarta.annotation.Nonnull;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.panels.abstractPanels.AbstractScrollablePanel;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -261,7 +262,7 @@ public class ScenarioTemplateEditorDialog extends JDialog implements ActionListe
     private void commitForce() {
         String validationResult = forceEditorPanel.validateInput();
         if (!validationResult.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   validationResult,
                   getTextAt(RESOURCE_BUNDLE, "ScenarioTemplateEditorDialog.invalidForce.title"),
                   JOptionPane.ERROR_MESSAGE);
@@ -273,7 +274,7 @@ public class ScenarioTemplateEditorDialog extends JDialog implements ActionListe
               editedForceId,
               forceTemplate);
         if (!commitResult.committed()) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   commitResult.errorMessage(),
                   getTextAt(RESOURCE_BUNDLE, "ScenarioTemplateEditorDialog.invalidForce.title"),
                   JOptionPane.ERROR_MESSAGE);
@@ -411,7 +412,7 @@ public class ScenarioTemplateEditorDialog extends JDialog implements ActionListe
      */
     private void closeWithConfirmation() {
         if (isDirty()) {
-            int choice = JOptionPane.showConfirmDialog(this,
+            int choice = TokenOptionPane.showConfirmDialog(this,
                   getTextAt(RESOURCE_BUNDLE, "ScenarioTemplateEditorDialog.unsavedChanges.message"),
                   getTextAt(RESOURCE_BUNDLE, "ScenarioTemplateEditorDialog.unsavedChanges.title"),
                   JOptionPane.YES_NO_OPTION,
@@ -512,7 +513,7 @@ public class ScenarioTemplateEditorDialog extends JDialog implements ActionListe
         // instead of throwing mid-way and leaving the template partially updated.
         String dimensionErrors = mapParametersPanel.validateInput();
         if (!dimensionErrors.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   dimensionErrors,
                   getTextAt(RESOURCE_BUNDLE, "ScenarioTemplateEditorDialog.invalidMapParameters.title"),
                   JOptionPane.ERROR_MESSAGE);
@@ -543,7 +544,7 @@ public class ScenarioTemplateEditorDialog extends JDialog implements ActionListe
         scenarioTemplate = ScenarioTemplate.Deserialize(file);
 
         if (scenarioTemplate == null) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getTextAt(RESOURCE_BUNDLE, "ScenarioTemplateEditorDialog.loadError.message"),
                   getTextAt(RESOURCE_BUNDLE, "ScenarioTemplateEditorDialog.loadError.title"),
                   JOptionPane.ERROR_MESSAGE);

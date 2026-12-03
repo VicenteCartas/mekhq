@@ -32,13 +32,15 @@
  */
 package mekhq.gui.adapter;
 
+import static mekhq.utilities.MHQInternationalization.getTextAt;
+
 import java.util.Optional;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import mekhq.MekHQ;
 import mekhq.campaign.digitalGM.stratCon.gm.MaplessStratCon;
 import mekhq.campaign.events.scenarios.ScenarioChangedEvent;
@@ -128,9 +130,9 @@ public class ScenarioTableMouseAdapter extends JPopupMenuAdapter {
     }
 
     private void removeScenario(Scenario scenario) {
-        if (0 == JOptionPane.showConfirmDialog(null,
+        if (TokenOptionPane.confirmDanger(null,
               "Do you really want to delete the scenario?",
-              "Delete Scenario?", JOptionPane.YES_NO_OPTION)) {
+              "Delete Scenario?", getTextAt("mekhq.resources.GUI", "Delete.text"))) {
             gui.getCampaign().removeScenario(scenario);
         }
     }

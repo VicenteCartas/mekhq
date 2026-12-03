@@ -58,6 +58,7 @@ import java.util.TreeSet;
 import javax.swing.*;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.ui.FastJScrollPane;
 import megamek.logging.MMLogger;
 import mekhq.campaign.digitalGM.stratCon.StratConScenarioFactory;
@@ -362,7 +363,7 @@ public class ScenarioModifierEditorDialog extends JDialog {
         if (!isDirty()) {
             return true;
         }
-        int choice = JOptionPane.showConfirmDialog(this,
+        int choice = TokenOptionPane.showConfirmDialog(this,
               getTextAt(RESOURCE_BUNDLE, "unsavedChanges.message"),
               getTextAt(RESOURCE_BUNDLE, "unsavedChanges.title"),
               JOptionPane.YES_NO_OPTION,
@@ -522,7 +523,7 @@ public class ScenarioModifierEditorDialog extends JDialog {
         }
         AtBScenarioModifier loaded = AtBScenarioModifier.Deserialize(file.getPath());
         if (loaded == null) {
-            JOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "loadError.message"),
+            TokenOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "loadError.message"),
                   getTextAt(RESOURCE_BUNDLE, "loadError.title"), JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -537,7 +538,7 @@ public class ScenarioModifierEditorDialog extends JDialog {
         // validate before changing anything, so invalid input aborts the save cleanly
         String validationErrors = validateInput();
         if (!validationErrors.isEmpty()) {
-            JOptionPane.showMessageDialog(this, validationErrors,
+            TokenOptionPane.showMessageDialog(this, validationErrors,
                   getTextAt(RESOURCE_BUNDLE, "modifierEditor.invalidNumbers.title"), JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -583,13 +584,13 @@ public class ScenarioModifierEditorDialog extends JDialog {
             Files.writeString(manifestFile.toPath(), updated, StandardCharsets.UTF_8);
             showManifestResult("modifierEditor.manifest.added.message", fileName, JOptionPane.INFORMATION_MESSAGE);
         } catch (IOException ex) {
-            JOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "modifierEditor.manifest.error.message"),
+            TokenOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "modifierEditor.manifest.error.message"),
                   getTextAt(RESOURCE_BUNDLE, "modifierEditor.manifest.title"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
     private void showManifestResult(String messageKey, String fileName, int messageType) {
-        JOptionPane.showMessageDialog(this, getFormattedTextAt(RESOURCE_BUNDLE, messageKey, fileName),
+        TokenOptionPane.showMessageDialog(this, getFormattedTextAt(RESOURCE_BUNDLE, messageKey, fileName),
               getTextAt(RESOURCE_BUNDLE, "modifierEditor.manifest.title"), messageType);
     }
 

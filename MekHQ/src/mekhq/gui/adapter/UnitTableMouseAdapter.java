@@ -73,6 +73,7 @@ import javax.swing.JSplitPane;
 import javax.swing.JTable;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.UnitEditorDialog;
 import megamek.client.ui.dialogs.abstractDialogs.BVDisplayDialog;
 import megamek.client.ui.dialogs.iconChooser.CamoChooserDialog;
@@ -413,11 +414,10 @@ public class UnitTableMouseAdapter extends JPopupMenuAdapter {
             }
         } else if (command.equals(COMMAND_LOSS)) {
             for (Unit unit : units) {
-                if (0 ==
-                          JOptionPane.showConfirmDialog(null,
-                                "Do you really want to consider " + unit.getName() + " a combat loss?",
-                                "Remove Unit?",
-                                JOptionPane.YES_NO_OPTION)) {
+                if (TokenOptionPane.confirmDanger(null,
+                      "Do you really want to consider " + unit.getName() + " a combat loss?",
+                      "Remove Unit?",
+                      resources.getString("Remove.text"))) {
                     gui.getCampaign().removeUnit(unit.getId());
                 }
             }
@@ -471,11 +471,10 @@ public class UnitTableMouseAdapter extends JPopupMenuAdapter {
                     title = toRemove.getFirst().getName();
                 }
 
-                if (0 ==
-                          JOptionPane.showConfirmDialog(null,
-                                String.format(getText("confirmRemove.text"), title),
-                                getText("removeQ.title"),
-                                JOptionPane.YES_NO_OPTION)) {
+                if (TokenOptionPane.confirmDanger(null,
+                      String.format(getText("confirmRemove.text"), title),
+                      getText("removeQ.title"),
+                      resources.getString("Remove.text"))) {
                     for (Unit unit : toRemove) {
                         gui.getCampaign().removeUnit(unit.getId());
                     }
@@ -484,11 +483,10 @@ public class UnitTableMouseAdapter extends JPopupMenuAdapter {
         } else if (command.equals(COMMAND_DISBAND)) {
             for (Unit unit : units) {
                 if (!unit.isDeployed()) {
-                    if (0 ==
-                              JOptionPane.showConfirmDialog(null,
-                                    "Do you really want to disband this unit " + unit.getName() + '?',
-                                    "Disband Unit?",
-                                    JOptionPane.YES_NO_OPTION)) {
+                    if (TokenOptionPane.confirmDanger(null,
+                          "Do you really want to disband this unit " + unit.getName() + '?',
+                          "Disband Unit?",
+                          resources.getString("Disband.text"))) {
                         Vector<Part> parts = new Vector<>(unit.getParts());
                         for (Part p : parts) {
                             p.remove(true);
@@ -800,7 +798,7 @@ public class UnitTableMouseAdapter extends JPopupMenuAdapter {
                     // Maintenance comes first each day, so the tech's own units are still kept up; the warning is
                     // that the mothballing only gets the minutes left over
                     if (JOptionPane.YES_OPTION !=
-                              JOptionPane.showConfirmDialog(gui.getFrame(),
+                              TokenOptionPane.showConfirmDialog(gui.getFrame(),
                                     getFormattedTextAt(RESOURCE_BUNDLE,
                                           "mothballUnit.maintenanceFirst.text",
                                           tech.getFullName(),
@@ -1540,7 +1538,7 @@ public class UnitTableMouseAdapter extends JPopupMenuAdapter {
 
             // if this file already exists then don't overwrite it, or we will end up with a bunch of copies
             if ((new File(fileOutName)).exists() || (new File(fileNameCampaign)).exists()) {
-                JOptionPane.showMessageDialog(null,
+                TokenOptionPane.showMessageDialog(null,
                       "A file already exists for this unit, cannot tag as custom. (Unit name and model)",
                       "File Already Exists",
                       JOptionPane.ERROR_MESSAGE);

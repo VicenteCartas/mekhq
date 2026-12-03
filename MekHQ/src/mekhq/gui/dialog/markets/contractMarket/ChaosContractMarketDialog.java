@@ -68,6 +68,7 @@ import java.util.*;
 import javax.swing.*;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JToggleButtonPreference;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -960,7 +961,7 @@ public class ChaosContractMarketDialog extends JDialog implements ContractMarket
     }
 
     private void showMessage(String message, int messageType) {
-        JOptionPane.showMessageDialog(this, message, getTextAt(RESOURCE_BUNDLE, "exchange.contractMarket.title"),
+        TokenOptionPane.showMessageDialog(this, message, getTextAt(RESOURCE_BUNDLE, "exchange.contractMarket.title"),
               messageType);
     }
 

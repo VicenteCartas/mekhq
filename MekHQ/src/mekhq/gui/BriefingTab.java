@@ -69,6 +69,7 @@ import megamek.client.bot.princess.PrincessException;
 import megamek.client.generator.ReconfigurationParameters;
 import megamek.client.generator.TeamLoadOutGenerator;
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.codeUtilities.ObjectUtility;
 import megamek.common.containers.MunitionTree;
 import megamek.common.event.Subscribe;
@@ -996,11 +997,10 @@ public final class BriefingTab extends CampaignGuiTab {
             return;
         }
         logger.debug("Attempting to Delete Mission, Mission ID: {}", mission.getId());
-        if (0 !=
-                  JOptionPane.showConfirmDialog(null,
-                        "Are you sure you want to delete this mission?",
-                        "Delete mission?",
-                        JOptionPane.YES_NO_OPTION)) {
+        if (!TokenOptionPane.confirmDanger(null,
+              "Are you sure you want to delete this mission?",
+              "Delete mission?",
+              getTextAt("mekhq.resources.GUI", "Delete.text"))) {
             return;
         }
 
@@ -1021,7 +1021,7 @@ public final class BriefingTab extends CampaignGuiTab {
 
     private void gmGenerateScenarios() {
         if (!getCampaign().isGM()) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getTextAt(RESOURCE_BUNDLE, "btnGMGenerateScenarios.error.notGM.message"),
                   getTextAt(RESOURCE_BUNDLE, "btnGMGenerateScenarios.error.notGM.title"),
                   JOptionPane.ERROR_MESSAGE);
@@ -1029,7 +1029,7 @@ public final class BriefingTab extends CampaignGuiTab {
         }
 
         if (!getCampaignOptions().isUseStratCon()) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getTextAt(RESOURCE_BUNDLE, "btnGMGenerateScenarios.error.notUsingStratCon.message"),
                   getTextAt(RESOURCE_BUNDLE, "btnGMGenerateScenarios.error.notUsingStratCon.title"),
                   JOptionPane.ERROR_MESSAGE);
@@ -1048,7 +1048,7 @@ public final class BriefingTab extends CampaignGuiTab {
             return;
         }
 
-        JOptionPane.showMessageDialog(this,
+        TokenOptionPane.showMessageDialog(this,
               getTextAt(RESOURCE_BUNDLE, "btnGMGenerateScenarios.error.notStratConContract.message"),
               getTextAt(RESOURCE_BUNDLE, "btnGMGenerateScenarios.error.notStratConContract.title"),
               JOptionPane.ERROR_MESSAGE);
@@ -1070,7 +1070,7 @@ public final class BriefingTab extends CampaignGuiTab {
 
     private void clearAssignedUnits() {
         if (0 ==
-                  JOptionPane.showConfirmDialog(null,
+                  TokenOptionPane.showConfirmDialog(null,
                         "Do you really want to remove all units from this scenario?",
                         "Clear Units?",
                         JOptionPane.YES_NO_OPTION)) {

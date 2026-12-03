@@ -40,6 +40,7 @@ import javax.swing.GroupLayout.Alignment;
 
 import jakarta.annotation.Nullable;
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.enums.ValidationState;
 import megamek.logging.MMLogger;
 import mekhq.campaign.Campaign;
@@ -458,7 +459,7 @@ public class RandomOriginOptionsPanel extends AbstractMHQPanel {
         if ((getComboSpecifiedSystem().getSelectedItem() == null)
                   || (getComboSpecifiedPlanet().getSelectedItem() == null)) {
             if (display) {
-                JOptionPane.showMessageDialog(getFrame(),
+                TokenOptionPane.showMessageDialog(getFrame(),
                       resources.getString("RandomOriginOptionsPanel.InvalidSpecifiedPlanet.text"),
                       resources.getString("InvalidOptions.title"),
                       JOptionPane.ERROR_MESSAGE);

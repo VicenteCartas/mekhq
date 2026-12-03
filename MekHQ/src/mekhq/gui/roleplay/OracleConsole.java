@@ -59,6 +59,7 @@ import jakarta.annotation.Nullable;
 import megamek.SuiteOptions;
 import megamek.client.generator.RandomGenderGenerator;
 import megamek.client.generator.RandomNameGenerator;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.enums.Gender;
@@ -471,7 +472,7 @@ public class OracleConsole extends JDialog {
         if (actions.tablesReady(tables)) {
             return true;
         }
-        JOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, RandomOracleGenerator.isInitialized()
+        TokenOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, RandomOracleGenerator.isInitialized()
                                                                              ? "OracleConsole.tablesMissing"
                                                                              : "OracleConsole.tablesLoading"),
               getTextAt(RESOURCE_BUNDLE, "OracleConsole.tablesUnavailable"), JOptionPane.WARNING_MESSAGE);

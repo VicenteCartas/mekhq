@@ -44,6 +44,7 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.*;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.ui.FastJScrollPane;
 import megamek.logging.MMLogger;
 import mekhq.campaign.digitalGM.stratCon.biome.StratConBiome;
@@ -241,7 +242,7 @@ public class StratConFacilityEditorDialog extends JDialog {
             loaded = StratConFacilityJson.fromFile(file).definition();
         } catch (Exception exception) {
             LOGGER.error("Error loading facility definition {}", file.getPath(), exception);
-            JOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "loadError.message"),
+            TokenOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "loadError.message"),
                   getTextAt(RESOURCE_BUNDLE, "loadError.title"), JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -252,7 +253,7 @@ public class StratConFacilityEditorDialog extends JDialog {
         updateManifestButtonState();
 
         if (unknownEffectCount > 0) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getFormattedTextAt(RESOURCE_BUNDLE, "facilityEditor.unknownEffects.message", unknownEffectCount),
                   getTextAt(RESOURCE_BUNDLE, "facilityEditor.unknownEffects.title"),
                   JOptionPane.WARNING_MESSAGE);
@@ -266,7 +267,7 @@ public class StratConFacilityEditorDialog extends JDialog {
                 StratConFacilityJson.toFile(definition, file);
             } catch (Exception exception) {
                 LOGGER.error("Error saving facility definition {}", file.getPath(), exception);
-                JOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "facilityEditor.saveError.message"),
+                TokenOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "facilityEditor.saveError.message"),
                       getTextAt(RESOURCE_BUNDLE, "facilityEditor.saveError.title"), JOptionPane.ERROR_MESSAGE);
                 return;
             }
@@ -296,7 +297,7 @@ public class StratConFacilityEditorDialog extends JDialog {
         if (manifestFile.exists()) {
             manifest = StratConFacilityManifest.deserialize(manifestFile.getPath());
             if (manifest == null) {
-                JOptionPane.showMessageDialog(this,
+                TokenOptionPane.showMessageDialog(this,
                       getFormattedTextAt(RESOURCE_BUNDLE, "facilityEditor.manifest.loadError.message",
                             manifestFile.getPath()),
                       getTextAt(RESOURCE_BUNDLE, "facilityEditor.manifest.title"), JOptionPane.ERROR_MESSAGE);
@@ -307,7 +308,7 @@ public class StratConFacilityEditorDialog extends JDialog {
         }
 
         if (manifest.facilityFileNames.contains(fileName)) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getFormattedTextAt(RESOURCE_BUNDLE, "facilityEditor.manifest.alreadyPresent.message", fileName),
                   getTextAt(RESOURCE_BUNDLE, "facilityEditor.manifest.title"), JOptionPane.INFORMATION_MESSAGE);
             return;
@@ -316,11 +317,11 @@ public class StratConFacilityEditorDialog extends JDialog {
         manifest.facilityFileNames.add(fileName);
         if (manifest.serialize(manifestFile)) {
             StratConFacilityFactory.reloadFacilities();
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getFormattedTextAt(RESOURCE_BUNDLE, "facilityEditor.manifest.added.message", fileName),
                   getTextAt(RESOURCE_BUNDLE, "facilityEditor.manifest.title"), JOptionPane.INFORMATION_MESSAGE);
         } else {
-            JOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "facilityEditor.manifest.error.message"),
+            TokenOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "facilityEditor.manifest.error.message"),
                   getTextAt(RESOURCE_BUNDLE, "facilityEditor.manifest.title"), JOptionPane.ERROR_MESSAGE);
         }
     }

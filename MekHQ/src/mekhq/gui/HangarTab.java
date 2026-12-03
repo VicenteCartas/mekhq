@@ -54,6 +54,8 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
 import megamek.client.ui.clientGUI.GUIPreferences;
+import megamek.client.ui.design.swing.TokenFields;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.models.XTableColumnModel;
 import megamek.client.ui.preferences.JComboBoxPreference;
 import megamek.client.ui.preferences.JTablePreference;
@@ -251,6 +253,7 @@ public final class HangarTab extends CampaignGuiTab {
 
         txtUnitSearch = new JTextField(15);
         txtUnitSearch.setToolTipText(getTextAt(RESOURCE_BUNDLE, "lblUnitSearch.tooltip"));
+        TokenFields.searchStyle(txtUnitSearch, getTextAt(RESOURCE_BUNDLE, "lblUnitSearch.placeholder"));
         txtUnitSearch.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent event) {
@@ -291,6 +294,7 @@ public final class HangarTab extends CampaignGuiTab {
         unitModel = new UnitTableModel(getCampaign());
         unitTable = new JTable(unitModel);
         unitTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        TokenTables.emptyText(unitTable, getTextAt(RESOURCE_BUNDLE, "unitTable.emptyText"));
         XTableColumnModel unitColumnModel = new XTableColumnModel();
         unitTable.setColumnModel(unitColumnModel);
         unitTable.createDefaultColumnsFromModel();

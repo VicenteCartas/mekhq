@@ -61,6 +61,7 @@ import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -949,7 +950,7 @@ public class GuideViewer extends JDialog {
             footerSummary.setText(getFormattedTextAt(RESOURCE_BUNDLE, "GuideViewer.saved", target.get().getName()));
         } catch (IOException ex) {
             LOGGER.error(ex, "Unable to save a copy of {} to {}", source, target.get());
-            JOptionPane.showMessageDialog(this, getFormattedTextAt(RESOURCE_BUNDLE, "GuideViewer.saveFailed",
+            TokenOptionPane.showMessageDialog(this, getFormattedTextAt(RESOURCE_BUNDLE, "GuideViewer.saveFailed",
                   target.get().getName()), getTextAt(RESOURCE_BUNDLE, "GuideViewer.saveFailed.title"),
                   JOptionPane.ERROR_MESSAGE);
         }
@@ -978,7 +979,7 @@ public class GuideViewer extends JDialog {
     }
 
     private void showExternalFailure(File file) {
-        JOptionPane.showMessageDialog(this, getFormattedTextAt(RESOURCE_BUNDLE, "GuideViewer.externalFailed",
+        TokenOptionPane.showMessageDialog(this, getFormattedTextAt(RESOURCE_BUNDLE, "GuideViewer.externalFailed",
               file.getPath()), getTextAt(RESOURCE_BUNDLE, "GuideViewer.externalFailed.title"),
               JOptionPane.WARNING_MESSAGE);
     }

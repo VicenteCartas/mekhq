@@ -71,6 +71,7 @@ import javax.swing.event.PopupMenuListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
 import mekhq.campaign.campaignOptions.CampaignOption;
@@ -876,7 +877,7 @@ class JournalPage implements ConsoleSection {
             file = new File(file.getParentFile(), file.getName() + '.' + format.getExtension());
         }
 
-        if (file.exists() && JOptionPane.showConfirmDialog(root,
+        if (file.exists() && TokenOptionPane.showConfirmDialog(root,
               getFormattedTextAt(RESOURCE_BUNDLE, "OracleConsole.journal.export.overwrite", file.getName()),
               getTextAt(RESOURCE_BUNDLE, "OracleConsole.journal.export"), JOptionPane.YES_NO_OPTION)
                                      != JOptionPane.YES_OPTION) {
@@ -925,7 +926,7 @@ class JournalPage implements ConsoleSection {
         String question = getFormattedTextAt(RESOURCE_BUNDLE, archive.exact() ? "OracleConsole.journal.import.confirm"
                                                                      : "OracleConsole.journal.import.confirmText",
               archive.entries().size(), notes, archive.entries().size() - notes, file.getName());
-        if (JOptionPane.showConfirmDialog(root, question,
+        if (TokenOptionPane.showConfirmDialog(root, question,
               getTextAt(RESOURCE_BUNDLE, "OracleConsole.journal.import"), JOptionPane.OK_CANCEL_OPTION)
                   != JOptionPane.OK_OPTION) {
             return;

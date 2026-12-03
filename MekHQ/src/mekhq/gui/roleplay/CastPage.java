@@ -60,6 +60,7 @@ import java.util.UUID;
 import javax.swing.*;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.logging.MMLogger;
 import mekhq.campaign.personnel.Person;
 import mekhq.campaign.roleplay.JournalEntry;
@@ -443,7 +444,7 @@ class CastPage implements ConsoleSection {
         OracleCharacter existing = console.roleplay().findByName(typed);
         if (existing != null && existing.isActive()) {
             // Keep what was typed so the player can change it.
-            JOptionPane.showMessageDialog(root, getFormattedTextAt(RESOURCE_BUNDLE, "OracleConsole.cast.alreadyInCast",
+            TokenOptionPane.showMessageDialog(root, getFormattedTextAt(RESOURCE_BUNDLE, "OracleConsole.cast.alreadyInCast",
                   existing.getName()), getTextAt(RESOURCE_BUNDLE, "OracleConsole.cast.add"),
                   JOptionPane.INFORMATION_MESSAGE);
             addField.requestFocusInWindow();

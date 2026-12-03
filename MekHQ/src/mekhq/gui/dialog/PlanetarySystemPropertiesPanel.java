@@ -50,10 +50,11 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableColumn;
 
 import megamek.client.ui.buttons.MMButton;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.util.UIUtil;
-import megamek.common.ui.FastJScrollPane;
 import megamek.common.planetaryConditions.Atmosphere;
 import megamek.common.planetaryConditions.AtmosphericTaint;
+import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.universe.LandMass;
 import mekhq.campaign.universe.LifeForm;
 import mekhq.campaign.universe.Planet;
@@ -491,13 +492,13 @@ final class PlanetarySystemPropertiesPanel extends JPanel {
                 onChange.run();
             }
             if (!changed) {
-                JOptionPane.showMessageDialog(this, resources.getString(
+                TokenOptionPane.showMessageDialog(this, resources.getString(
                             "PlanetarySystemEditorDialog.properties.noChanges"),
                       resources.getString("PlanetarySystemEditorDialog.properties.apply"),
                       JOptionPane.INFORMATION_MESSAGE);
             }
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(),
+            TokenOptionPane.showMessageDialog(this, ex.getMessage(),
                   resources.getString("PlanetarySystemEditorDialog.properties.invalid.title"),
                   JOptionPane.ERROR_MESSAGE);
         }

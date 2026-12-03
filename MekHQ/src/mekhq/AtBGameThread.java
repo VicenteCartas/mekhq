@@ -59,6 +59,7 @@ import megamek.client.generator.RandomCallsignGenerator;
 import megamek.client.ui.clientGUI.CommanderGUI;
 import megamek.client.ui.clientGUI.IClientGUI;
 import megamek.client.ui.clientGUI.ILocalBots;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.Player;
 import megamek.common.equipment.Minefield;
 import megamek.common.loaders.MapSettings;
@@ -390,7 +391,7 @@ public class AtBGameThread extends GameThread {
                                   .stream()
                                   .anyMatch(unit -> unit.getEntity().getUnitType() == UnitType.DROPSHIP)) {
                             loadDropShips = JOptionPane.YES_OPTION ==
-                                                  JOptionPane.showConfirmDialog(null,
+                                                  TokenOptionPane.showConfirmDialog(null,
                                                         MHQInternationalization.getFormattedTextAt(
                                                               "mekhq.resources.AssignForceToTransport",
                                                               "AtBGameThread.loadTransportDialog.LOAD_DROPSHIP_DIALOG_TEXT.text",
@@ -405,7 +406,7 @@ public class AtBGameThread extends GameThread {
                                   .stream()
                                   .anyMatch(unit -> unit.getEntity().getUnitType() == UnitType.SMALL_CRAFT)) {
                             loadSmallCraft = JOptionPane.YES_OPTION ==
-                                                   JOptionPane.showConfirmDialog(null,
+                                                   TokenOptionPane.showConfirmDialog(null,
                                                          MHQInternationalization.getFormattedTextAt(
                                                                "mekhq.resources.AssignForceToTransport",
                                                                "AtBGameThread.loadTransportDialog.LOAD_SMALL_CRAFT_DIALOG_TEXT.text",
@@ -418,7 +419,7 @@ public class AtBGameThread extends GameThread {
 
                         if (transportShip.isCarryingSmallerAero()) {
                             loadFighters = JOptionPane.YES_OPTION ==
-                                                 JOptionPane.showConfirmDialog(null,
+                                                 TokenOptionPane.showConfirmDialog(null,
                                                        MHQInternationalization.getFormattedTextAt(
                                                              "mekhq.resources.AssignForceToTransport",
                                                              "AtBGameThread.loadTransportDialog.LOAD_FTR_DIALOG_TEXT.text",
@@ -431,7 +432,7 @@ public class AtBGameThread extends GameThread {
 
                         if (transportShip.isCarryingGround()) {
                             loadGround = (JOptionPane.YES_OPTION ==
-                                                JOptionPane.showConfirmDialog(null,
+                                                TokenOptionPane.showConfirmDialog(null,
                                                       MHQInternationalization.getFormattedTextAt(
                                                             "mekhq.resources.AssignForceToTransport",
                                                             "AtBGameThread.loadTransportDialog.LOAD_GND_DIALOG_TEXT.text",
@@ -487,7 +488,7 @@ public class AtBGameThread extends GameThread {
 
                         if (transport.hasTacticalTransportedUnits()) {
                             loadTactical = (JOptionPane.YES_OPTION ==
-                                                  JOptionPane.showConfirmDialog(null,
+                                                  TokenOptionPane.showConfirmDialog(null,
                                                         MHQInternationalization.getFormattedTextAt(
                                                               "mekhq.resources.AssignForceToTransport",
                                                               "AtBGameThread.loadTransportDialog.TACTICAL_TRANSPORT.text",
@@ -569,7 +570,7 @@ public class AtBGameThread extends GameThread {
                         String towTitle = MHQInternationalization.getTextAt(TRANSPORT_RESOURCE_BUNDLE,
                               "AtBGameThread.loadTransportDialog.TOW_TRANSPORT.title");
                         boolean towUnits = (JOptionPane.YES_OPTION ==
-                                                  JOptionPane.showConfirmDialog(null, towPrompt, towTitle,
+                                                  TokenOptionPane.showConfirmDialog(null, towPrompt, towTitle,
                                                         JOptionPane.YES_NO_OPTION));
 
                         // Now, send the tow commands

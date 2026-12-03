@@ -63,6 +63,7 @@ import megamek.client.generator.RandomUnitGenerator;
 import megamek.client.ui.CopySystemDataAction;
 import megamek.client.ui.clientGUI.GUIPreferences;
 import megamek.client.ui.design.swing.MegaMekDarkLaf;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.UnitLoadingDialog;
 import megamek.client.ui.dialogs.buttonDialogs.CommonSettingsDialog;
 import megamek.client.ui.dialogs.buttonDialogs.GameOptionsDialog;
@@ -704,7 +705,7 @@ public class MekHQMenuBar extends JMenuBar {
          * checkToBackupFile(file, file.getPath());
          * String report = Planets.getInstance().exportPlanets(file.getPath(),
          * format.getRecommendedExtension());
-         * JOptionPane.showMessageDialog(mainPanel, report);
+         * TokenOptionPane.showMessageDialog(mainPanel, report);
          * });
          *
          * GUI.fileDialogSave(getFrame(), dialogTitle, new File(".", "planets." +
@@ -713,7 +714,7 @@ public class MekHQMenuBar extends JMenuBar {
          * checkToBackupFile(file, file.getPath());
          * String report = Planets.getInstance().exportPlanets(file.getPath(),
          * format.getRecommendedExtension());
-         * JOptionPane.showMessageDialog(mainPanel, report);
+         * TokenOptionPane.showMessageDialog(mainPanel, report);
          * });
          */
     }
@@ -724,12 +725,12 @@ public class MekHQMenuBar extends JMenuBar {
     private void exportPersonnel() {
         JTable table = getGui().getPersonnelTab().getPersonnelTable();
         if (table.getRowCount() == 0) {
-            JOptionPane.showMessageDialog(getFrame(), getTextAt("dlgNoPersonnel.text"));
+            TokenOptionPane.showMessageDialog(getFrame(), getTextAt("dlgNoPersonnel.text"));
             return;
         }
         FileDialogs.savePersonnelCSV(getFrame(), getCampaign())
               .map(file -> Utilities.exportTableToCSV(table, file))
-              .ifPresent(status -> JOptionPane.showMessageDialog(getFrame(), status));
+              .ifPresent(status -> TokenOptionPane.showMessageDialog(getFrame(), status));
     }
 
     /**
@@ -738,12 +739,12 @@ public class MekHQMenuBar extends JMenuBar {
     private void exportUnits() {
         JTable table = getGui().getHangarTab().getUnitTable();
         if (table.getRowCount() == 0) {
-            JOptionPane.showMessageDialog(getFrame(), getTextAt("dlgNoUnits.text"));
+            TokenOptionPane.showMessageDialog(getFrame(), getTextAt("dlgNoUnits.text"));
             return;
         }
         FileDialogs.saveUnitsCSV(getFrame(), getCampaign())
               .map(file -> Utilities.exportTableToCSV(table, file))
-              .ifPresent(status -> JOptionPane.showMessageDialog(getFrame(), status));
+              .ifPresent(status -> TokenOptionPane.showMessageDialog(getFrame(), status));
     }
 
     /**
@@ -752,12 +753,12 @@ public class MekHQMenuBar extends JMenuBar {
     private void exportFinances() {
         Finances finances = getCampaign().getPlayerForce().getFinances();
         if (finances.getTransactions().isEmpty()) {
-            JOptionPane.showMessageDialog(getFrame(), getTextAt("dlgNoFinances.text"));
+            TokenOptionPane.showMessageDialog(getFrame(), getTextAt("dlgNoFinances.text"));
             return;
         }
         FileDialogs.saveFinancesCSV(getFrame(), getCampaign())
               .map(file -> finances.exportFinancesToCSV(file.getPath(), FileType.CSV.getRecommendedExtension()))
-              .ifPresent(status -> JOptionPane.showMessageDialog(getFrame(), status));
+              .ifPresent(status -> TokenOptionPane.showMessageDialog(getFrame(), status));
     }
 
     protected void loadListFile(final boolean allowNewPilots) {
@@ -910,7 +911,7 @@ public class MekHQMenuBar extends JMenuBar {
         }
 
         // Prompt the user to save
-        int savePrompt = JOptionPane.showConfirmDialog(null,
+        int savePrompt = TokenOptionPane.showConfirmDialog(null,
               getTextAt("savePrompt.text"),
               getTextAt("savePrompt.title"),
               JOptionPane.YES_NO_CANCEL_OPTION,

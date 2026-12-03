@@ -57,6 +57,7 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.personnel.enums.PersonnelRole;
 import mekhq.campaign.universe.factionStanding.FactionStandingUltimatumData;
@@ -432,7 +433,7 @@ public class FactionStandingUltimatumEditorDialog extends JDialog {
 
         FactionStandingUltimatumData loaded = FactionStandingUltimatumData.deserialize(file);
         if (loaded == null) {
-            JOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "loadError.message"),
+            TokenOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "loadError.message"),
                   getTextAt(RESOURCE_BUNDLE, "loadError.title"), JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -457,13 +458,13 @@ public class FactionStandingUltimatumEditorDialog extends JDialog {
             for (String problemKey : problemKeys) {
                 message.append("\n- ").append(getTextAt(RESOURCE_BUNDLE, problemKey));
             }
-            JOptionPane.showMessageDialog(this, message.toString(), title, JOptionPane.WARNING_MESSAGE);
+            TokenOptionPane.showMessageDialog(this, message.toString(), title, JOptionPane.WARNING_MESSAGE);
             return;
         }
 
         FileDialogs.saveFactionStandingUltimatum(frame, ultimatum.name()).ifPresent(file -> {
             if (!ultimatum.serialize(file)) {
-                JOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, KEY_PREFIX + "saveError.message"),
+                TokenOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, KEY_PREFIX + "saveError.message"),
                       title, JOptionPane.ERROR_MESSAGE);
                 return;
             }
@@ -489,7 +490,7 @@ public class FactionStandingUltimatumEditorDialog extends JDialog {
         }
 
         if (!missingKeys.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getFormattedTextAt(RESOURCE_BUNDLE, KEY_PREFIX + "missingText.message",
                         String.join("\n", missingKeys)),
                   getTextAt(RESOURCE_BUNDLE, KEY_PREFIX + "title"), JOptionPane.INFORMATION_MESSAGE);
@@ -508,7 +509,7 @@ public class FactionStandingUltimatumEditorDialog extends JDialog {
         FactionStandingUltimatumData ultimatum = buildFromForm();
         String name = ultimatum.name();
         if (name == null || !ID_PATTERN.matcher(name).matches()) {
-            JOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, KEY_PREFIX + "textKeys.needsName"), title,
+            TokenOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, KEY_PREFIX + "textKeys.needsName"), title,
                   JOptionPane.WARNING_MESSAGE);
             return;
         }

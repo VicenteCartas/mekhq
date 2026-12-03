@@ -44,6 +44,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.codeUtilities.MathUtility;
 import megamek.common.equipment.AmmoType;
 import mekhq.MekHQ;
@@ -139,13 +140,13 @@ public class ServicedUnitsTableMouseAdapter extends JPopupMenuAdapter {
             if (units.length > 0) {
                 Unit unit = units[0];
                 if (unit.isDeployed()) {
-                    JOptionPane.showMessageDialog(gui.getFrame(),
+                    TokenOptionPane.showMessageDialog(gui.getFrame(),
                           "Unit is currently deployed and can not be repaired.",
                           "Unit is deployed", JOptionPane.ERROR_MESSAGE);
                 } else {
                     String message = MRMSService.performSingleUnitMRMS(gui.getCampaign(), unit);
 
-                    JOptionPane.showMessageDialog(gui.getFrame(), message,
+                    TokenOptionPane.showMessageDialog(gui.getFrame(), message,
                           getTextAt("mekhq.resources.MRMS", "MRMS.UnitResult.title"),
                           JOptionPane.INFORMATION_MESSAGE);
                     MekHQ.triggerEvent(new UnitChangedEvent(unit));

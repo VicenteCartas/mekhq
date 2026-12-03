@@ -49,6 +49,7 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
@@ -1343,7 +1344,7 @@ public class Academy implements Comparable<Academy> {
         };
 
         if (result == null) {
-            JOptionPane.showMessageDialog(
+            TokenOptionPane.showMessageDialog(
                   null,
                   "Unrecognized skill: " + skill + ". If you are using a custom academy, please remove this skill.",
                   "Unknown Skill",

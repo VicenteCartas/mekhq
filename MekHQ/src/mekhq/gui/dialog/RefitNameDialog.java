@@ -49,6 +49,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JTextField;
 import javax.swing.WindowConstants;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.loaders.MekSummary;
@@ -201,7 +202,7 @@ public class RefitNameDialog extends JDialog {
             // A taken name is fine when the unit saved under it is this same design
             MekSummary sameSavedDesign = RefitDesignMatch.findSameSavedDesign(refit.getNewEntity());
             if (sameSavedDesign == null) {
-                JOptionPane.showMessageDialog(null,
+                TokenOptionPane.showMessageDialog(null,
                       getTextAt(RESOURCE_BUNDLE, "nameInUse.text"),
                       getTextAt(RESOURCE_BUNDLE, "nameInUse.title"),
                       JOptionPane.ERROR_MESSAGE);

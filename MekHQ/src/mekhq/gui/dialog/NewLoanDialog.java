@@ -54,15 +54,16 @@ import javax.swing.text.DefaultFormatterFactory;
 import javax.swing.text.NumberFormatter;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
+import mekhq.campaign.campaignOptions.CampaignOption;
 import mekhq.campaign.finances.Loan;
 import mekhq.campaign.finances.Money;
 import mekhq.campaign.finances.enums.FinancialTerm;
-import mekhq.campaign.campaignOptions.CampaignOption;
 
 /**
  * @author Taharqa
@@ -575,7 +576,7 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
 
     private void addLoan() {
         if (maxCollateralValue.isLessThan(loan.determineCollateralAmount())) {
-            JOptionPane.showMessageDialog(frame,
+            TokenOptionPane.showMessageDialog(frame,
                   resourceMap.getString("addLoanErrorMessage.text"),
                   resourceMap.getString("addLoanErrorTitle.text"),
                   JOptionPane.ERROR_MESSAGE);

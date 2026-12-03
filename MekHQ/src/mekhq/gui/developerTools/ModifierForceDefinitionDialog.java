@@ -47,6 +47,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.mission.scenarios.ScenarioForceTemplate;
 import mekhq.gui.scenarioTemplateEditor.ForceEditorPanel;
@@ -115,7 +116,7 @@ class ModifierForceDefinitionDialog extends JDialog {
     private void saveForce() {
         String validationResult = forceEditorPanel.validateInput();
         if (!validationResult.isEmpty()) {
-            JOptionPane.showMessageDialog(this, validationResult,
+            TokenOptionPane.showMessageDialog(this, validationResult,
                   getTextAt(RESOURCE_BUNDLE, "modifierForceEditor.invalidForce.title"), JOptionPane.ERROR_MESSAGE);
             return;
         }

@@ -39,6 +39,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.*;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.ui.FastJScrollPane;
 
 /**
@@ -183,7 +184,7 @@ public class MarkdownEditorPanel extends JPanel {
               "data/images/misc/markdown_editor/iconfinder_ic_help_48px_352423.png")); // TODO : Remove inline file path
         btnQuestion.setToolTipText("More information");
         btnQuestion.setPreferredSize(new Dimension(36, 36));
-        btnQuestion.addActionListener(ev -> JOptionPane.showMessageDialog(null,
+        btnQuestion.addActionListener(ev -> TokenOptionPane.showMessageDialog(null,
               "<html>You can use the CommonMark markdown syntax to add rich text features such as bolding, heading, and italicizing.<br>To learn more about all of the features available go to https://commonmark.org/help/</html>"));
         return btnQuestion;
     }

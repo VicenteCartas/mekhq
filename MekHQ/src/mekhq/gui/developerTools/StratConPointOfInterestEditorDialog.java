@@ -45,6 +45,7 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.*;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.digitalGM.stratCon.pointOfInterest.StratConPointOfInterestBehaviors;
 import mekhq.campaign.digitalGM.stratCon.pointOfInterest.StratConPointOfInterestDefinition;
@@ -264,7 +265,7 @@ public class StratConPointOfInterestEditorDialog extends JDialog {
         }
         StratConPointOfInterestDefinition loaded = StratConPointOfInterestDefinition.deserialize(file.getPath());
         if (loaded == null) {
-            JOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "loadError.message"),
+            TokenOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "loadError.message"),
                   getTextAt(RESOURCE_BUNDLE, "loadError.title"), JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -277,7 +278,7 @@ public class StratConPointOfInterestEditorDialog extends JDialog {
     private void saveToFile() {
         // The registry skips a definition without a type ID, so saving one would only produce a file the game ignores.
         if (txtTypeId.getText().isBlank()) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getTextAt(RESOURCE_BUNDLE, "pointOfInterestDefinitionEditor.missingTypeId.message"),
                   getTextAt(RESOURCE_BUNDLE, "pointOfInterestDefinitionEditor.title"), JOptionPane.WARNING_MESSAGE);
             return;
@@ -286,7 +287,7 @@ public class StratConPointOfInterestEditorDialog extends JDialog {
         writeInto(definition);
         FileDialogs.saveStratConPointOfInterest(frame, definition).ifPresent(file -> {
             if (!definition.serialize(file)) {
-                JOptionPane.showMessageDialog(this,
+                TokenOptionPane.showMessageDialog(this,
                       getTextAt(RESOURCE_BUNDLE, "pointOfInterestDefinitionEditor.saveError.message"),
                       getTextAt(RESOURCE_BUNDLE, "pointOfInterestDefinitionEditor.title"),
                       JOptionPane.ERROR_MESSAGE);
@@ -322,7 +323,7 @@ public class StratConPointOfInterestEditorDialog extends JDialog {
         if (manifestFile.exists()) {
             manifest = StratConPointOfInterestManifest.deserialize(manifestFile.getPath());
             if (manifest == null) {
-                JOptionPane.showMessageDialog(this,
+                TokenOptionPane.showMessageDialog(this,
                       getFormattedTextAt(RESOURCE_BUNDLE,
                             "pointOfInterestDefinitionEditor.manifest.loadError.message",
                             manifestFile.getPath()),
@@ -334,7 +335,7 @@ public class StratConPointOfInterestEditorDialog extends JDialog {
         }
 
         if (manifest.pointOfInterestFileNames.contains(fileName)) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getFormattedTextAt(RESOURCE_BUNDLE,
                         "pointOfInterestDefinitionEditor.manifest.alreadyPresent.message",
                         fileName),
@@ -345,12 +346,12 @@ public class StratConPointOfInterestEditorDialog extends JDialog {
         manifest.pointOfInterestFileNames.add(fileName);
         if (manifest.serialize(manifestFile)) {
             StratConPointOfInterestDefinitions.reloadDefinitions();
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getFormattedTextAt(RESOURCE_BUNDLE, "pointOfInterestDefinitionEditor.manifest.added.message",
                         fileName),
                   manifestTitle, JOptionPane.INFORMATION_MESSAGE);
         } else {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getTextAt(RESOURCE_BUNDLE, "pointOfInterestDefinitionEditor.manifest.error.message"),
                   manifestTitle, JOptionPane.ERROR_MESSAGE);
         }
