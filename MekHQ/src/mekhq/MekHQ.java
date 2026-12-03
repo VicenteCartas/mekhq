@@ -38,13 +38,10 @@ import static mekhq.utilities.MHQInternationalization.getFormattedText;
 import static mekhq.utilities.MHQInternationalization.getText;
 
 import java.awt.Desktop;
-import java.awt.FileDialog;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.ObjectInputFilter.Config;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
@@ -76,19 +73,19 @@ import megamek.client.ui.clientGUI.GUIPreferences;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuErrorPresenter;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuHost;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuStartWindow;
+import megamek.client.ui.clientGUI.boardview.gpu.StartScreenContent;
 import megamek.client.ui.design.DesignTokens;
 import megamek.client.ui.design.DesignTokens.Palette;
 import megamek.client.ui.design.swing.TokenMotion;
 import megamek.client.ui.dialogs.LicensingDialog;
 import megamek.client.ui.dialogs.abstractDialogs.AutoResolveChanceDialog;
 import megamek.client.ui.dialogs.abstractDialogs.AutoResolveProgressDialog;
-import megamek.client.ui.dialogs.gameConnectionDialogs.ConnectDialog;
-import megamek.client.ui.dialogs.gameConnectionDialogs.HostDialog;
 import megamek.client.ui.dialogs.helpDialogs.AutoResolveSimulationLogDialog;
 import megamek.client.ui.dialogs.releaseNotes.ReleaseNotes;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.client.ui.preferences.SuitePreferences;
 import megamek.client.ui.util.UIUtil;
+import megamek.common.Player;
 import megamek.common.autoResolve.acar.SimulatedClient;
 import megamek.common.autoResolve.converter.SetupForces;
 import megamek.common.autoResolve.converter.SingletonForces;
@@ -549,31 +546,35 @@ public class MekHQ implements GameListener {
         // Force down any game left over from a previous scenario
         stopHost();
 
-        ConnectDialog joinGameDialog = new ConnectDialog(campaignGUI.getFrame(), campaignGUI.getCampaign().getPlayerForce().getName());
-        joinGameDialog.setVisible(true);
+        GpuStartWindow.showConnectForm(campaignGUI.getFrame(), gameForms(), getCampaign().getPlayerForce().getName(),
+              request -> joinGame(scenario, meks, request), this::stopHost);
+    }
 
-        if (!joinGameDialog.dataValidation("MegaMek.ConnectDialog.title")) {
-            return;
-        }
-
-        final String playerName = joinGameDialog.getPlayerName();
-        final String serverAddress = joinGameDialog.getServerAddress();
-        final int port = joinGameDialog.getPort();
-        joinGameDialog.dispose();
-
+    /** EDT: joins the game the Connect form describes; true once the game thread is on its way. */
+    private boolean joinGame(Scenario scenario, List<Unit> meks, GpuStartWindow.ConnectRequest request) {
+        request.remember();
         try {
-            client = new Client(playerName, serverAddress, port);
+            client = new Client(request.playerName(), request.serverAddress(), request.port());
         } catch (Exception ex) {
             LOGGER.error(ex, "Failed to connect to server properly");
-            return;
+            LOGGER.errorDialog(getText("joinGame.connectFailed.title"),
+                  getFormattedText("joinGame.connectFailed.message", request.serverAddress(),
+                        String.valueOf(request.port())));
+            return false;
         }
 
         client.getGame().addGameListener(this);
         currentScenario = scenario;
 
         // Start the game thread
-        gameThread = new GameThread(playerName, client, this, meks, scenario, false);
+        gameThread = new GameThread(request.playerName(), client, this, meks, scenario, false);
         gameThread.start();
+        return true;
+    }
+
+    /** How the native forms that start a scenario's game look: MekHQ's art, around where the campaign is. */
+    private StartScreenContent gameForms() {
+        return MHQStartScreen.gameForms(this, getCampaign(), campaignGUI.getFrame());
     }
 
     /**
@@ -589,8 +590,9 @@ public class MekHQ implements GameListener {
     }
 
     /**
-     * Start hosting a game. This method is used to start hosting a game. It will create a new server and a client and
-     * connect to it.
+     * Start hosting a game. This method is used to start hosting a game. It shows MegaMek's native Host form, or its
+     * Load game form for a saved game, and once the player starts it creates a new server and a client and connects to
+     * it.
      *
      * @param scenario                    The scenario to host
      * @param loadSaveGame                Whether to load a save game
@@ -603,58 +605,59 @@ public class MekHQ implements GameListener {
         // Force down any game left over from a previous scenario whose hand-off never completed.
         stopHost();
 
-        HostDialog hostDialog = new HostDialog(campaignGUI.getFrame(), getCampaign().getPlayerForce().getName());
-        hostDialog.setVisible(true);
-
-        if (!hostDialog.dataValidation("MegaMek.HostGameAlert.title")) {
-            stopHost();
-            return;
+        String playerName = getCampaign().getPlayerForce().getName();
+        if (loadSaveGame) {
+            GpuStartWindow.showLoadForm(campaignGUI.getFrame(), gameForms(), playerName,
+                  request -> startHost(scenario, request.host(), request, meks, autoResolveBehaviorSettings),
+                  this::stopHost);
+        } else {
+            GpuStartWindow.showHostForm(campaignGUI.getFrame(), gameForms(), playerName,
+                  request -> startHost(scenario, request, null, meks, autoResolveBehaviorSettings), this::stopHost);
         }
+    }
 
+    /**
+     * EDT: hosts the game the Host form, or the Load game form's {@code load}, describes; true once the game thread is
+     * on its way, false after saying why the game could not start.
+     */
+    private boolean startHost(Scenario scenario, GpuStartWindow.HostRequest host,
+          @Nullable GpuStartWindow.LoadRequest load, List<Unit> meks,
+          @Nullable BehaviorSettings autoResolveBehaviorSettings) {
+        host.remember();
         this.autosaveService.requestBeforeScenarioAutosave(getCampaign());
 
-        final String playerName = hostDialog.getPlayerName();
-        final String password = hostDialog.getServerPass();
-        final int port = hostDialog.getPort();
-        final boolean register = hostDialog.isRegister();
-        final String metaServer = register ? hostDialog.getMetaserver() : "";
-
-        // Force cleanup of the current modal, since we are (possibly) about to display a new one and macOS seems to
-        // struggle with that (see https://github.com/MegaMek/mekhq/issues/953)
-        hostDialog.dispose();
+        final String playerName = host.playerName();
+        final String password = host.password();
+        final int port = host.port();
 
         try {
-            myServer = new Server(password, port, new TWGameManager(), register, metaServer);
-            if (loadSaveGame) {
-                FileDialog f = new FileDialog(campaignGUI.getFrame(), "Load Save Game");
-                f.setDirectory(System.getProperty("user.dir") + "/savegames");
-                f.setVisible(true);
-                if (null != f.getFile()) {
-                    if (!getMyServer().loadGame(new File(f.getDirectory(), f.getFile()))) {
-                        // loadGame catches its own failures and returns false rather than throwing, so the catch
-                        // blocks below never see them. Stop here instead of letting the game thread start and push the
-                        // campaign's units into a fresh, empty battle in place of the save the player asked to resume.
-                        stopHost();
-                        LOGGER.errorDialog(getText("startHost.saveLoadFailed.title"),
-                              getText("startHost.saveLoadFailed.message"));
-                        return;
-                    }
-                } else {
+            myServer = new Server(password, port, new TWGameManager(), host.register(),
+                  host.register() ? host.metaserver() : "");
+            if (load != null) {
+                if (!getMyServer().loadGame(load.saveGame())) {
+                    // loadGame catches its own failures and returns false rather than throwing, so the catch blocks
+                    // below never see them. Stop here instead of letting the game thread start and push the
+                    // campaign's units into a fresh, empty battle in place of the save the player asked to resume.
                     stopHost();
-                    return; // exceptions as flow control? no, thanks.
+                    LOGGER.errorDialog(getText("startHost.saveLoadFailed.title"),
+                          getText("startHost.saveLoadFailed.message"));
+                    return false;
+                }
+                if (load.observe()) {
+                    for (Player player : getMyServer().getGame().getPlayersList()) {
+                        if (player.getName().equals(playerName)) {
+                            player.setObserver(true);
+                        }
+                    }
                 }
             }
-        } catch (FileNotFoundException ex) {
-            // The dialog was cancelled or the file not found Return to the UI
-            stopHost();
-            return;
         } catch (Exception ex) {
             LOGGER.error(ex, "Failed to start up server");
             stopHost();
             LOGGER.errorDialog(ex,
                   getFormattedText("startHost.serverStartFailed.message", String.valueOf(port)),
                   getText("startHost.serverStartFailed.title"));
-            return;
+            return false;
         }
         // Refactor this into a factory
         var useExperimentalPacarGui = getCampaign().getCampaignOptions().get(CampaignOption.AUTO_RESOLVE_EXPERIMENTAL_PACAR_GUI_ENABLED);
@@ -681,7 +684,15 @@ public class MekHQ implements GameListener {
         } else {
             gameThread = new GameThread(playerName, password, client, this, meks, scenario);
         }
+        if (load != null) {
+            gameThread.setSavedBots(load.bots());
+        }
         gameThread.start();
+        if (client instanceof HeadlessClient) {
+            // Auto resolve's own window shows the game, not the native lobby, so the form gives way to it now
+            GpuStartWindow.closeForm();
+        }
+        return true;
     }
 
     // Stop & send the close game event to the Server
