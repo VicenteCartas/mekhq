@@ -136,6 +136,7 @@ import mekhq.gui.baseComponents.roundedComponents.AccentRoundedJButton.Accent;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
 import mekhq.gui.baseComponents.roundedComponents.RoundedLineBorder;
 import mekhq.gui.baseComponents.roundedComponents.RoundedMMToggleButton;
+import mekhq.gui.baseComponents.roundedComponents.SpecialButtonSlot;
 import mekhq.gui.commandGeneration.CommandGenerationDialog;
 import mekhq.gui.dialog.*;
 import mekhq.gui.dialog.glossary.GlossaryConsole;
@@ -226,7 +227,7 @@ public class CampaignGUI extends JPanel {
     /* Top Panel */
     private JPanel pnlTop;
     private AccentRoundedJButton btnCommandGenerator;
-    private RoundedJButton btnOracle;
+    private SpecialButtonSlot btnOracle;
     private CampaignChronicleListener chronicleListener;
     private final RoundedJButton btnContractMarket =
           new RoundedJButton(resourceMap.getString("btnContractMarket.market"));
@@ -623,15 +624,14 @@ public class CampaignGUI extends JPanel {
     /**
      * Creates the Oracle button that sits between the Command Generator button and the Advance Day panel. It opens
      * the {@link OracleConsole}, the solo-roleplay console for the Fate Chart, plot threads, cast and journal. It is
-     * squared to the top panel's height by {@link #initTopPanel()}.
+     * squared to the top panel's height by {@link #initTopPanel()}. Under a MegaMek theme it is the design system's
+     * special button.
      *
      * @return the button
      */
-    private RoundedJButton createOracleButton() {
-        btnOracle = new RoundedJButton(resourceMap.getString("btnOracle.text"));
-        btnOracle.setToolTipText(resourceMap.getString("btnOracle.toolTipText"));
-        btnOracle.setHorizontalAlignment(SwingConstants.CENTER);
-        btnOracle.setFont(btnOracle.getFont().deriveFont(Font.BOLD));
+    private SpecialButtonSlot createOracleButton() {
+        btnOracle = new SpecialButtonSlot(resourceMap.getString("btnOracle.text"),
+              resourceMap.getString("btnOracle.toolTipText"));
         btnOracle.addActionListener(event -> OracleConsole.showFor(getFrame(), getCampaign()));
         return btnOracle;
     }
