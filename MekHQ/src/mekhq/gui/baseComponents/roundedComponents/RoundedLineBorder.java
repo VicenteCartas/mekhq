@@ -38,14 +38,17 @@ import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.RoundRectangle2D;
 import java.util.Locale;
 import javax.swing.BorderFactory;
+import javax.swing.LookAndFeel;
 import javax.swing.UIManager;
 import javax.swing.border.AbstractBorder;
 import javax.swing.border.Border;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.TitledBorder;
 
+import megamek.client.ui.clientGUI.GUIPreferences;
 import megamek.client.ui.util.UIUtil;
 
 /**
@@ -68,6 +71,19 @@ public class RoundedLineBorder extends AbstractBorder {
     private final Color color;
     private final int thickness;
     private final int arc;
+    /** Whether the color is the generic gray, which a design system theme swaps for its own line color. */
+    private final boolean neutral;
+
+    /**
+     * Whether the current look and feel is a MegaMek design system theme. Rounded components then draw that theme's
+     * shapes instead of their own.
+     *
+     * @return {@code true} under MegaMek Dark or MegaMek Light
+     */
+    public static boolean followsDesignSystem() {
+        LookAndFeel lookAndFeel = UIManager.getLookAndFeel();
+        return (lookAndFeel != null) && GUIPreferences.isMegaMekTheme(lookAndFeel.getClass().getName());
+    }
 
     /**
      * Creates a {@link CompoundBorder} consisting of a {@code RoundedLineBorder} with default color, thickness, and
@@ -113,7 +129,7 @@ public class RoundedLineBorder extends AbstractBorder {
 
     /** Creates a compact 1px rounded border. */
     public static CompoundBorder createSubtleRoundedLineBorder() {
-        Border rounded = new RoundedLineBorder(getSubtleBorderColor(), 1, 10);
+        Border rounded = new RoundedLineBorder(getSubtleBorderColor(), 1, 10, true);
         Border padding = BorderFactory.createEmptyBorder(SUBTLE_PADDING,
               SUBTLE_PADDING,
               SUBTLE_PADDING,
@@ -168,9 +184,14 @@ public class RoundedLineBorder extends AbstractBorder {
      * @since 0.50.07
      */
     public RoundedLineBorder(final Color color, final int thickness, final int arc) {
+        this(color, thickness, arc, UIUtil.uiIndependentGray().equals(color));
+    }
+
+    private RoundedLineBorder(final Color color, final int thickness, final int arc, final boolean neutral) {
         this.color = color;
         this.thickness = thickness;
         this.arc = arc;
+        this.neutral = neutral;
     }
 
     private static class RoundedTitledBorder extends TitledBorder {
@@ -186,7 +207,9 @@ public class RoundedLineBorder extends AbstractBorder {
     }
 
     /**
-     * Paints the border for the specified component with rounded corners.
+     * Paints the border for the specified component with rounded corners. Under a MegaMek design system theme the
+     * border takes that theme's corner radius and line width, and a neutral gray border takes its subtle line color;
+     * a border colored for a reason keeps its color.
      *
      * @param component the component for which this border is being painted
      * @param graphics  the graphics context for painting
@@ -202,16 +225,26 @@ public class RoundedLineBorder extends AbstractBorder {
     public void paintBorder(Component component, Graphics graphics, int xPosition, int yPosition, int width,
           int height) {
         Graphics2D graphics2D = (Graphics2D) graphics.create();
-
-        graphics2D.setColor(color);
-        graphics2D.setStroke(new BasicStroke(thickness));
         graphics2D.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        int drawX = xPosition + thickness / 2;
-        int drawY = yPosition + thickness / 2;
-        int drawWidth = width - thickness;
-        int drawHeight = height - thickness;
-        graphics2D.drawRoundRect(drawX, drawY, drawWidth, drawHeight, arc, arc);
+        if (followsDesignSystem()) {
+            Color themeLine = UIManager.getColor("Separator.foreground");
+            float lineWidth = UIUtil.scaleForGUI((float) Math.max(1, UIManager.getInt("Component.borderWidth")));
+            float lineArc = UIUtil.scaleForGUI((float) UIManager.getInt("Component.arc"));
+            float half = lineWidth / 2;
+            graphics2D.setColor((neutral && (themeLine != null)) ? themeLine : color);
+            graphics2D.setStroke(new BasicStroke(lineWidth));
+            graphics2D.draw(new RoundRectangle2D.Float(xPosition + half, yPosition + half, width - lineWidth,
+                  height - lineWidth, lineArc, lineArc));
+        } else {
+            graphics2D.setColor(color);
+            graphics2D.setStroke(new BasicStroke(thickness));
+            int drawX = xPosition + thickness / 2;
+            int drawY = yPosition + thickness / 2;
+            int drawWidth = width - thickness;
+            int drawHeight = height - thickness;
+            graphics2D.drawRoundRect(drawX, drawY, drawWidth, drawHeight, arc, arc);
+        }
 
         graphics2D.dispose();
     }

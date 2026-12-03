@@ -62,6 +62,7 @@ import megamek.Version;
 import megamek.client.generator.RandomUnitGenerator;
 import megamek.client.ui.CopySystemDataAction;
 import megamek.client.ui.clientGUI.GUIPreferences;
+import megamek.client.ui.design.swing.MegaMekDarkLaf;
 import megamek.client.ui.dialogs.UnitLoadingDialog;
 import megamek.client.ui.dialogs.buttonDialogs.CommonSettingsDialog;
 import megamek.client.ui.dialogs.buttonDialogs.GameOptionsDialog;
@@ -1167,20 +1168,32 @@ public class MekHQMenuBar extends JMenuBar {
 
     private void refreshThemeChoices() {
         menuThemes.removeAll();
-        JCheckBoxMenuItem miPlaf;
+        JMenu menuClassicThemes = new JMenu(getTextAt("menuClassicThemes.text"));
+        String selectedTheme = MekHQ.getSelectedTheme().getValue();
+        if ((selectedTheme == null) || selectedTheme.isBlank() || selectedTheme.equals("UITheme")) {
+            selectedTheme = MegaMekDarkLaf.class.getName();
+        }
         for (UIManager.LookAndFeelInfo laf : UIManager.getInstalledLookAndFeels()) {
             // intentionally only limits the themes in the menu; as a last resort for GUI problems, other laf can be
             // used by hand-editing mhq.preferences
             if (GUIPreferences.isSupportedLookAndFeel(laf)) {
-                miPlaf = new JCheckBoxMenuItem(laf.getName());
-                if (laf.getClassName().equalsIgnoreCase(MekHQ.getSelectedTheme().getValue())) {
+                JCheckBoxMenuItem miPlaf = new JCheckBoxMenuItem(laf.getName());
+                if (laf.getClassName().equalsIgnoreCase(selectedTheme)) {
                     miPlaf.setSelected(true);
                 }
-
-                menuThemes.add(miPlaf);
                 miPlaf.setActionCommand(laf.getClassName());
                 miPlaf.addActionListener(this::changeTheme);
+                // The design system's themes come first; the older Flat themes stay available as classic themes
+                if (GUIPreferences.isMegaMekTheme(laf.getClassName())) {
+                    menuThemes.add(miPlaf);
+                } else {
+                    menuClassicThemes.add(miPlaf);
+                }
             }
+        }
+        if (menuClassicThemes.getItemCount() > 0) {
+            menuThemes.addSeparator();
+            menuThemes.add(menuClassicThemes);
         }
     }
 
