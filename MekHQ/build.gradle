@@ -243,11 +243,17 @@ ext {
     // MekHQ runs MegaMek's client and its 3D board in this JVM, so these match MegaMek's mmJvmOptions.
     mhqJvmOptions = [
             '-Xmx4096m',
+            // Generational ZGC pauses for under a millisecond; G1's 5-20 ms pauses hitched the 3D board while it panned.
+            '-XX:+UseZGC',
+            '-XX:+ZGenerational',
             '--add-opens',
             'java.base/java.util=ALL-UNNAMED',
             '--add-opens',
             'java.base/java.util.concurrent=ALL-UNNAMED',
-            '-Dsun.awt.disablegrab=true'
+            '-Dsun.awt.disablegrab=true',
+            // The JIT's fast Base64 decoder can write past its buffer on AVX-512 CPUs, and unit icons from other
+            // players are Base64; MegaMek's mmJvmOptions turn it off for the same reason.
+            '-XX:-UseBASE64Intrinsics'
     ]
 
     fileStagingDir = "${layout.buildDirectory.get()}/files"

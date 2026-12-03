@@ -56,8 +56,8 @@ import megamek.client.bot.princess.BehaviorSettings;
 import megamek.client.bot.princess.Princess;
 import megamek.client.bot.princess.PrincessException;
 import megamek.client.generator.RandomCallsignGenerator;
-import megamek.client.ui.clientGUI.ClientGUI;
 import megamek.client.ui.clientGUI.CommanderGUI;
+import megamek.client.ui.clientGUI.IClientGUI;
 import megamek.client.ui.clientGUI.ILocalBots;
 import megamek.common.Player;
 import megamek.common.equipment.Minefield;
@@ -134,20 +134,9 @@ public class AtBGameThread extends GameThread {
         client.addCloseClientListener(this);
 
         createController();
-        if (autoResolveBehaviorSettings != null && minimalGUI) {
-            var acarGui = new CommanderGUI(client, controller);
-            localBots = acarGui;
-            swingGui = acarGui;
-            // Give the "Request Victory" button the server password so it authenticates on a passworded server, then
-            // build the window on the EDT. CommanderGUI is no longer a Thread. See issue #8891.
-            acarGui.setServerPassword(password);
-            acarGui.initialize();
-        } else {
-            var clientGui = new ClientGUI(client, controller);
-            localBots = clientGui;
-            swingGui = clientGui;
-            swingGui.initialize();
-        }
+        swingGui = createGui();
+        localBots = (swingGui instanceof ILocalBots bots) ? bots : null;
+        swingGui.initialize();
 
         controller.clientGUI = swingGui;
 
@@ -155,6 +144,7 @@ public class AtBGameThread extends GameThread {
             client.connect();
         } catch (Exception ex) {
             LOGGER.error("MegaMek client failed to connect to server", ex);
+            closeGameWindow(swingGui);
             return;
         }
 
@@ -632,12 +622,20 @@ public class AtBGameThread extends GameThread {
             Sentry.captureException(ex);
             LOGGER.error("", ex);
         } finally {
-            disconnectGuiSilently();
-            client.die();
-            client = null;
-            swingGui = null;
-            controller = null;
+            releaseGame();
         }
+    }
+
+    @Override
+    protected IClientGUI createGui() {
+        if (autoResolveBehaviorSettings != null && minimalGUI) {
+            CommanderGUI acarGui = new CommanderGUI(client, controller);
+            // Give the "Request Victory" button the server password so it authenticates on a passworded server.
+            // CommanderGUI is no longer a Thread; initialize() builds its window on the EDT. See issue #8891.
+            acarGui.setServerPassword(password);
+            return acarGui;
+        }
+        return super.createGui();
     }
 
     private boolean isUseDropship() {

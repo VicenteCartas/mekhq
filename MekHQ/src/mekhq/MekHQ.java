@@ -70,9 +70,15 @@ import megamek.SuiteConstants;
 import megamek.SuiteOptions;
 import megamek.client.Client;
 import megamek.client.HeadlessClient;
+import megamek.client.IClient;
 import megamek.client.bot.princess.BehaviorSettings;
 import megamek.client.ui.clientGUI.GUIPreferences;
+import megamek.client.ui.clientGUI.boardview.gpu.GpuErrorPresenter;
+import megamek.client.ui.clientGUI.boardview.gpu.GpuHost;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuStartWindow;
+import megamek.client.ui.design.DesignTokens;
+import megamek.client.ui.design.DesignTokens.Palette;
+import megamek.client.ui.design.swing.TokenMotion;
 import megamek.client.ui.dialogs.LicensingDialog;
 import megamek.client.ui.dialogs.abstractDialogs.AutoResolveChanceDialog;
 import megamek.client.ui.dialogs.abstractDialogs.AutoResolveProgressDialog;
@@ -253,8 +259,11 @@ public class MekHQ implements GameListener {
         getMHQPreferences().loadFromFile(SuiteConstants.MHQ_PREFERENCES_FILE);
 
         setUserPreferences();
+        followGameDisplayPreferences();
         updateGuiScaling(); // also sets the look-and-feel
         setTooltipSettings();
+        // Errors show in the native game window's scene while it is open, so none hides behind it
+        GpuErrorPresenter.install();
 
         initEventHandlers();
         MHQStartScreen.show(this, true);
@@ -286,6 +295,32 @@ public class MekHQ implements GameListener {
         ToolTipManager tooltipManager = ToolTipManager.sharedInstance();
         tooltipManager.setDismissDelay(Integer.MAX_VALUE);
         tooltipManager.setReshowDelay(0);
+    }
+
+    /**
+     * Applies the MegaMek display settings MegaMek's own start applies, reduced motion and the color vision palette, and
+     * follows their changes, so MegaMek's native lobby and board look the same when MekHQ hosts the game.
+     */
+    private static void followGameDisplayPreferences() {
+        GUIPreferences preferences = GUIPreferences.getInstance();
+        TokenMotion.setReduced(preferences.getReduceMotion());
+        applyPalette();
+        preferences.addPreferenceChangeListener(event -> {
+            switch (event.getName()) {
+                case GUIPreferences.REDUCE_MOTION -> TokenMotion.setReduced(preferences.getReduceMotion());
+                case GUIPreferences.COLOR_BLIND_PALETTE -> {
+                    applyPalette();
+                    setLookAndFeel(selectedTheme.getValue());
+                }
+                default -> {
+                }
+            }
+        });
+    }
+
+    private static void applyPalette() {
+        DesignTokens.setPalette(GUIPreferences.getInstance().getColorBlindPalette() ? Palette.COLORBLIND
+              : Palette.STANDARD);
     }
 
     /**
@@ -739,20 +774,67 @@ public class MekHQ implements GameListener {
     }
 
     /**
-     * This method is called automatically when the MegaMek game is over.
+     * This method is called automatically when the MegaMek game is over. It runs on the event dispatch thread.
+     *
+     * <p>MegaMek's native window is closed first and the host stopped, so the questions that follow, field control
+     * and the resolve wizard, open over MekHQ's window instead of hiding behind MegaMek's lobby, which the server
+     * returns to after a victory.</p>
      *
      * @param gve post game resolution {@link PostGameResolution}
      */
     @Override
     public void gameVictory(PostGameResolution gve) {
+        GameThread victoryThread = gameThread;
         // Prevent double run
-        if (gameThread.stopRequested()) {
+        if ((victoryThread == null) || victoryThread.stopRequested()) {
             return;
         }
+        Scenario scenario = currentScenario;
+        IClient victoryClient = victoryThread.getClient();
+
+        // Closing the window lets go of the client quietly, before stopping the host drops its connection
+        victoryThread.closeGameWindow();
+        stopHost();
+
+        afterGameWindowCloses(() -> resolveGame(scenario, victoryClient, gve));
+    }
+
+    /** How long MekHQ waits for MegaMek's native window to close before going on anyway. */
+    private static final int GAME_WINDOW_CLOSE_TIMEOUT_MILLIS = 3000;
+
+    /** How often MekHQ checks whether MegaMek's native window has closed. */
+    private static final int GAME_WINDOW_CLOSE_POLL_MILLIS = 50;
+
+    /**
+     * Runs the given step on the event dispatch thread once MegaMek's native window has closed, or after a few seconds
+     * if it does not. The window closes on its own thread, a moment after its last scene ends.
+     */
+    private void afterGameWindowCloses(Runnable next) {
+        long deadline = System.currentTimeMillis() + GAME_WINDOW_CLOSE_TIMEOUT_MILLIS;
+        javax.swing.Timer timer = new javax.swing.Timer(GAME_WINDOW_CLOSE_POLL_MILLIS, null);
+        timer.addActionListener(event -> {
+            if (GpuHost.isOpen() && (System.currentTimeMillis() < deadline)) {
+                return;
+            }
+            timer.stop();
+            if (GpuHost.isOpen()) {
+                LOGGER.warn("MegaMek's game window is still open; resolving the scenario anyway");
+            }
+            if (campaignGUI != null) {
+                campaignGUI.getFrame().toFront();
+            }
+            next.run();
+        });
+        timer.setInitialDelay(0);
+        timer.start();
+    }
+
+    /** Asks for field control, then shows the resolve wizard for the game MegaMek just finished. */
+    private void resolveGame(Scenario scenario, IClient victoryClient, PostGameResolution gve) {
         try {
-            boolean control = playerHasFieldControl(currentScenario, null);
-            ResolveScenarioTracker tracker = new ResolveScenarioTracker(currentScenario, getCampaign(), control);
-            tracker.setClient(gameThread.getClient());
+            boolean control = playerHasFieldControl(scenario, null);
+            ResolveScenarioTracker tracker = new ResolveScenarioTracker(scenario, getCampaign(), control);
+            tracker.setClient(victoryClient);
             tracker.setEvent(gve);
             tracker.processGame();
 
@@ -764,13 +846,10 @@ public class MekHQ implements GameListener {
             resolveDialog.dispose();
 
             if (!resolveDialog.wasAborted()) {
-                PostScenarioDialogHandler.handle(campaignGUI, getCampaign(), currentScenario, tracker);
+                PostScenarioDialogHandler.handle(campaignGUI, getCampaign(), scenario, tracker);
             }
-
         } catch (Exception ex) {
             LOGGER.error(ex, "gameVictory()");
-        } finally {
-            gameThread.requestStop();
         }
     }
 
