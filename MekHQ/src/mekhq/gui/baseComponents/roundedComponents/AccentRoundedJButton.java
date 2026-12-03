@@ -34,8 +34,10 @@ package mekhq.gui.baseComponents.roundedComponents;
 
 import java.awt.Color;
 import java.awt.Font;
-import javax.swing.BorderFactory;
+import javax.swing.UIManager;
 import javax.swing.border.Border;
+import javax.swing.plaf.ColorUIResource;
+import javax.swing.plaf.FontUIResource;
 
 /**
  * A {@link RoundedJButton} painted in a fixed accent colour scheme instead of the theme's button colour, so that
@@ -48,6 +50,9 @@ import javax.swing.border.Border;
  * parent's painting, which brightens or darkens the face colour. The hazard face is the mid tone of MegaMek's
  * tint ramp, so those shades land on MegaMek's own bevel highlight and shadow.</p>
  *
+ * <p>Under a MegaMek design system theme the fixed colours give way to that theme's button kinds; see
+ * {@link Accent#getStyleClass()}.</p>
+ *
  * @author Illiani
  * @since 0.50.12
  */
@@ -55,6 +60,8 @@ public class AccentRoundedJButton extends RoundedJButton {
 
     /** How wide a taped frame is, before GUI scaling. Wide enough for the diagonal bars to read as tape. */
     private static final int TAPE_THICKNESS = 6;
+
+    private static final String FLATLAF_STYLE_CLASS = "FlatLaf.styleClass";
 
     /**
      * The colour schemes an {@link AccentRoundedJButton} can wear.
@@ -66,20 +73,20 @@ public class AccentRoundedJButton extends RoundedJButton {
          * for a bug report.
          */
         HAZARD(new Color(117, 17, 8), new Color(255, 204, 0),
-              new Color(255, 221, 0), new Color(255, 245, 150), new Color(160, 110, 40), false),
+              new Color(255, 221, 0), new Color(255, 245, 150), new Color(160, 110, 40), false, "danger"),
         /**
          * Deep green for reference material such as the Glossary: the hazard red's opposite on the painter's colour
          * wheel, at the same saturation and depth, so the two buttons read as a matched pair.
          */
         REFERENCE(new Color(8, 117, 44), new Color(150, 220, 120),
-              new Color(225, 255, 215), new Color(255, 255, 255), new Color(120, 160, 120), false),
+              new Color(225, 255, 215), new Color(255, 255, 255), new Color(120, 160, 120), false, null),
         /**
          * Hazard-stripe yellow and black, the colours a warning sign is painted in. Where {@link #HAZARD} marks
          * something that has gone wrong, this marks a step the player has to take and might otherwise walk past.
          * The face is the same yellow as the hazard frame, so the two read as the same warning palette.
          */
         CAUTION(new Color(255, 204, 0), new Color(26, 26, 26),
-              new Color(26, 26, 26), new Color(0, 0, 0), new Color(130, 105, 30), true);
+              new Color(26, 26, 26), new Color(0, 0, 0), new Color(130, 105, 30), true, "primary");
 
         private final Color face;
         private final Color frame;
@@ -87,15 +94,27 @@ public class AccentRoundedJButton extends RoundedJButton {
         private final Color labelHover;
         private final Color labelDisabled;
         private final boolean stripedFrame;
+        private final String styleClass;
 
         Accent(Color face, Color frame, Color label, Color labelHover, Color labelDisabled,
-              boolean stripedFrame) {
+              boolean stripedFrame, String styleClass) {
             this.face = face;
             this.frame = frame;
             this.label = label;
             this.labelHover = labelHover;
             this.labelDisabled = labelDisabled;
             this.stripedFrame = stripedFrame;
+            this.styleClass = styleClass;
+        }
+
+        /**
+         * The design system button this accent becomes under a MegaMek theme: Report a Bug is a danger button, the
+         * step a player must not miss is the primary button, and reference material is an ordinary button.
+         *
+         * @return the FlatLaf style class, or {@code null} for an ordinary button
+         */
+        public String getStyleClass() {
+            return styleClass;
         }
 
         /** @return the colour the face is filled with when the button is idle */
@@ -144,16 +163,41 @@ public class AccentRoundedJButton extends RoundedJButton {
     public AccentRoundedJButton(final String text, final Accent accent) {
         super(text);
         this.accent = accent;
-        setFont(getFont().deriveFont(Font.BOLD));
-        setBackground(accent.getFace());
+        // The superclass constructor styled the button before the accent was known
+        updateUI();
+    }
 
+    @Override
+    protected void prepareForTheme(boolean designSystem) {
+        if (accent == null) {
+            return;
+        }
+        putClientProperty(FLATLAF_STYLE_CLASS, designSystem ? accent.getStyleClass() : null);
+        if (designSystem) {
+            // Hands the accent face and bold label back, so the theme installs its own and the style class applies
+            setBackground(new ColorUIResource(UIManager.getColor("Button.background")));
+            setFont(new FontUIResource(UIManager.getFont("Button.font")));
+        }
+    }
+
+    @Override
+    protected void applyThemeLook(boolean designSystem) {
+        super.applyThemeLook(designSystem);
+        if ((accent != null) && !designSystem) {
+            setBackground(accent.getFace());
+            setFont(UIManager.getFont("Button.font").deriveFont(Font.BOLD));
+        }
+    }
+
+    @Override
+    protected Border createFrame() {
+        if (accent == null) {
+            return super.createFrame();
+        }
         // A taped frame needs the room to show a diagonal; two pixels of it would just read as a dark edge.
-        Border frame = accent.isStripedFrame()
-                             ? new HazardTapeBorder(accent.getFace(), accent.getFrame(), TAPE_THICKNESS, ARC)
-                             : new RoundedLineBorder(accent.getFrame(), THICKNESS, ARC);
-        Border padding = BorderFactory.createEmptyBorder(VERTICAL_PADDING, HORIZONTAL_PADDING, VERTICAL_PADDING,
-              HORIZONTAL_PADDING);
-        setBorder(BorderFactory.createCompoundBorder(frame, padding));
+        return accent.isStripedFrame()
+                     ? new HazardTapeBorder(accent.getFace(), accent.getFrame(), TAPE_THICKNESS, ARC)
+                     : new RoundedLineBorder(accent.getFrame(), THICKNESS, ARC);
     }
 
     /** @return the colour scheme this button wears */
@@ -170,8 +214,8 @@ public class AccentRoundedJButton extends RoundedJButton {
      */
     @Override
     public Color getForeground() {
-        if (accent == null) {
-            // Called from the superclass constructor, before this button's fields are set.
+        if ((accent == null) || isDesignSystemLook()) {
+            // Called from the superclass constructor before this button's fields are set, or the theme's style applies
             return super.getForeground();
         }
         if (!isEnabled()) {

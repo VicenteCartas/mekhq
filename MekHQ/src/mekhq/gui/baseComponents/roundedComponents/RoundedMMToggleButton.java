@@ -40,6 +40,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.UIManager;
 import javax.swing.border.Border;
+import javax.swing.plaf.UIResource;
 
 import megamek.client.ui.buttons.MMToggleButton;
 import megamek.client.ui.util.UIUtil;
@@ -69,11 +70,15 @@ public class RoundedMMToggleButton extends MMToggleButton {
      */
     private static final int ARC = 16;
 
+    // Set from updateUI(), which the superclass constructor calls, so these fields have no initializers
+    private boolean designSystem;
+    private Border roundedBorder;
+
     /**
      * Constructs a {@link RoundedMMToggleButton} with the specified text label.
      *
-     * <p>Sets the content area to be non-filled, disables focus painting, and sets a compound border with a rounded
-     * border and padding.</p>
+     * <p>Under a classic theme it fills its own rounded face and draws a rounded border; under a MegaMek design
+     * system theme it looks like every other toggle button of that theme.</p>
      *
      * @param text the text label for the button
      *
@@ -82,19 +87,37 @@ public class RoundedMMToggleButton extends MMToggleButton {
      */
     public RoundedMMToggleButton(final String text) {
         super(text);
-        setContentAreaFilled(false);
-        setFocusPainted(false);
-        RoundedLineBorder roundedBorder = new RoundedButtonBorder();
-        Border paddingBorder = BorderFactory.createEmptyBorder(VERTICAL_PADDING,
-              HORIZONTAL_PADDING,
-              VERTICAL_PADDING,
-              HORIZONTAL_PADDING);
-        setBorder(BorderFactory.createCompoundBorder(roundedBorder, paddingBorder));
+    }
+
+    @Override
+    public void updateUI() {
+        designSystem = RoundedLineBorder.followsDesignSystem();
+        if (designSystem && ownsBorder()) {
+            // Lets the theme install its own button border
+            setBorder(null);
+        }
+        super.updateUI();
+        setContentAreaFilled(designSystem);
+        setFocusPainted(designSystem);
+        if (!designSystem && ownsBorder()) {
+            Border paddingBorder = BorderFactory.createEmptyBorder(VERTICAL_PADDING,
+                  HORIZONTAL_PADDING,
+                  VERTICAL_PADDING,
+                  HORIZONTAL_PADDING);
+            roundedBorder = BorderFactory.createCompoundBorder(new RoundedButtonBorder(), paddingBorder);
+            setBorder(roundedBorder);
+        }
+    }
+
+    /** Whether the current border is the theme's or this class's, rather than one a caller set. */
+    private boolean ownsBorder() {
+        Border border = getBorder();
+        return (border == null) || (border instanceof UIResource) || (border == roundedBorder);
     }
 
     /**
      * Paints the component with rounded corners and background color depending on the button state (normal, pressed,
-     * rollover, or disabled).
+     * rollover, or disabled). Under a design system theme the theme paints the face instead.
      *
      * <p>Uses antialiasing for smooth rendering.</p>
      *
@@ -105,6 +128,11 @@ public class RoundedMMToggleButton extends MMToggleButton {
      */
     @Override
     protected void paintComponent(Graphics graphics) {
+        if (designSystem) {
+            super.paintComponent(graphics);
+            return;
+        }
+
         Graphics2D graphics2D = (Graphics2D) graphics.create();
 
         graphics2D.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);

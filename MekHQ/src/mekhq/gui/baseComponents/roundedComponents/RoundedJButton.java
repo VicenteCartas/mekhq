@@ -38,6 +38,7 @@ import java.awt.RenderingHints;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.border.Border;
+import javax.swing.plaf.UIResource;
 
 import megamek.client.ui.util.UIUtil;
 
@@ -45,6 +46,9 @@ import megamek.client.ui.util.UIUtil;
  * {@link RoundedJButton} is a custom {@link JButton} implementation that renders a button with rounded corners and a
  * customizable border. It sets up its look and feel to complement modern UI design standards and supports custom text,
  * background highlighting on hover and press, and smooth antialiased drawing.
+ *
+ * <p>Under a MegaMek design system theme it paints nothing of its own and looks like every other button of that
+ * theme. It checks the theme again whenever the look and feel changes.</p>
  *
  * @author Illiani
  * @since 0.50.07
@@ -66,32 +70,22 @@ public class RoundedJButton extends JButton {
      */
     protected static final int ARC = 16;
 
+    // Set from updateUI(), which JButton's constructor calls, so these fields have no initializers
+    private boolean designSystem;
+    private Border roundedBorder;
+
     /**
      * Constructs a default {@link RoundedJButton} with no text.
-     *
-     * <p>Sets the content area to be non-filled, disables focus painting, and sets a compound border with a rounded
-     * border and padding.</p>
      *
      * @author Illiani
      * @since 0.50.07
      */
     public RoundedJButton() {
         super();
-        setContentAreaFilled(false);
-        setFocusPainted(false);
-        RoundedLineBorder roundedBorder = new RoundedButtonBorder();
-        Border paddingBorder = BorderFactory.createEmptyBorder(VERTICAL_PADDING,
-              HORIZONTAL_PADDING,
-              VERTICAL_PADDING,
-              HORIZONTAL_PADDING);
-        setBorder(BorderFactory.createCompoundBorder(roundedBorder, paddingBorder));
     }
 
     /**
      * Constructs a {@link RoundedJButton} with the specified text label.
-     *
-     * <p>Sets the content area to be non-filled, disables focus painting, and sets a compound border with a rounded
-     * border and padding.</p>
      *
      * @param text the text label for the button
      *
@@ -100,19 +94,70 @@ public class RoundedJButton extends JButton {
      */
     public RoundedJButton(final String text) {
         super(text);
-        setContentAreaFilled(false);
-        setFocusPainted(false);
-        RoundedLineBorder roundedBorder = new RoundedButtonBorder();
-        Border paddingBorder = BorderFactory.createEmptyBorder(VERTICAL_PADDING,
-              HORIZONTAL_PADDING,
-              VERTICAL_PADDING,
-              HORIZONTAL_PADDING);
-        setBorder(BorderFactory.createCompoundBorder(roundedBorder, paddingBorder));
+    }
+
+    @Override
+    public void updateUI() {
+        designSystem = RoundedLineBorder.followsDesignSystem();
+        if (designSystem && ownsBorder()) {
+            // Lets the theme install its own button border
+            setBorder(null);
+        }
+        prepareForTheme(designSystem);
+        super.updateUI();
+        applyThemeLook(designSystem);
+    }
+
+    /**
+     * Called before the look and feel installs its defaults, so a subclass can hand back colors and fonts it set.
+     *
+     * @param designSystem whether the new theme is a MegaMek design system theme
+     */
+    protected void prepareForTheme(boolean designSystem) {
+    }
+
+    /**
+     * Called after the look and feel installed its defaults. Under a classic theme the button fills its own rounded
+     * face and draws the rounded frame from {@link #createFrame()}; under a design system theme the theme does both.
+     *
+     * @param designSystem whether the current theme is a MegaMek design system theme
+     */
+    protected void applyThemeLook(boolean designSystem) {
+        setContentAreaFilled(designSystem);
+        setFocusPainted(designSystem);
+        if (!designSystem && ownsBorder()) {
+            Border paddingBorder = BorderFactory.createEmptyBorder(VERTICAL_PADDING,
+                  HORIZONTAL_PADDING,
+                  VERTICAL_PADDING,
+                  HORIZONTAL_PADDING);
+            roundedBorder = BorderFactory.createCompoundBorder(createFrame(), paddingBorder);
+            setBorder(roundedBorder);
+        }
+    }
+
+    /**
+     * @return the rounded frame drawn around the button under a classic theme
+     */
+    protected Border createFrame() {
+        return new RoundedButtonBorder();
+    }
+
+    /**
+     * @return {@code true} while the button follows a MegaMek design system theme
+     */
+    protected boolean isDesignSystemLook() {
+        return designSystem;
+    }
+
+    /** Whether the current border is the theme's or this class's, rather than one a caller set. */
+    private boolean ownsBorder() {
+        Border border = getBorder();
+        return (border == null) || (border instanceof UIResource) || (border == roundedBorder);
     }
 
     /**
      * Paints the component with rounded corners and background color depending on the button state (normal, pressed,
-     * rollover, or disabled).
+     * rollover, or disabled). Under a design system theme the theme paints the face instead.
      *
      * <p>Uses antialiasing for smooth rendering.</p>
      *
@@ -123,6 +168,11 @@ public class RoundedJButton extends JButton {
      */
     @Override
     protected void paintComponent(Graphics graphics) {
+        if (designSystem) {
+            super.paintComponent(graphics);
+            return;
+        }
+
         Graphics2D graphics2D = (Graphics2D) graphics.create();
 
         graphics2D.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
