@@ -42,8 +42,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import javax.swing.SwingUtilities;
 
 import io.sentry.Sentry;
+import jakarta.annotation.Nullable;
 import megamek.client.AbstractClient;
 import megamek.client.Client;
 import megamek.client.CloseClientListener;
@@ -88,6 +90,9 @@ class GameThread extends Thread implements CloseClientListener {
 
     /** Ensures {@link #clientClosed()} triggers the host teardown at most once for this thread. */
     private final AtomicBoolean closed = new AtomicBoolean(false);
+
+    /** Ensures the game's window is closed at most once. */
+    private final AtomicBoolean guiClosed = new AtomicBoolean(false);
 
     private final Scenario scenario;
     // endregion Variable Declarations
@@ -202,9 +207,9 @@ class GameThread extends Thread implements CloseClientListener {
         }
 
         createController();
-        swingGui = new ClientGUI(client, controller);
+        swingGui = createGui();
         controller.clientGUI = swingGui;
-        localBots = (ClientGUI) swingGui;
+        localBots = (swingGui instanceof ILocalBots bots) ? bots : null;
         swingGui.initialize();
 
         try {
@@ -212,6 +217,7 @@ class GameThread extends Thread implements CloseClientListener {
         } catch (Exception ex) {
             Sentry.captureException(ex);
             LOGGER.error("MegaMek client failed to connect to server", ex);
+            closeGameWindow(swingGui);
             return;
         }
 
@@ -304,11 +310,63 @@ class GameThread extends Thread implements CloseClientListener {
             Sentry.captureException(e);
             LOGGER.error("", e);
         } finally {
-            disconnectGuiSilently();
+            releaseGame();
+        }
+    }
+
+    /**
+     * The game's MegaMek client GUI, which opens MegaMek's native lobby and then the board once the client connects.
+     * Called on this thread once {@link #controller} is made.
+     */
+    protected IClientGUI createGui() {
+        return new ClientGUI(client, controller);
+    }
+
+    /**
+     * Lets go of the client and closes the game's window, as this thread's run ends. Without closing it, MegaMek's
+     * native lobby or board would stay open over MekHQ after the game, with a client that no longer plays.
+     */
+    protected void releaseGame() {
+        disconnectGuiSilently();
+        IClientGUI gui = swingGui;
+        if (client != null) {
             client.die();
-            client = null;
-            swingGui = null;
-            controller = null;
+        }
+        client = null;
+        swingGui = null;
+        controller = null;
+        closeGameWindow(gui);
+    }
+
+    /**
+     * Any thread: closes the game's window now, before MekHQ asks anything about the game, so no question of MekHQ's
+     * opens behind it. Closing it also lets go of the client.
+     */
+    public void closeGameWindow() {
+        closeGameWindow(swingGui);
+    }
+
+    protected void closeGameWindow(@Nullable IClientGUI gui) {
+        if ((gui == null) || !guiClosed.compareAndSet(false, true)) {
+            return;
+        }
+        if (gui instanceof IDisconnectSilently disconnectSilently) {
+            disconnectSilently.setDisconnectQuietly(true);
+        }
+        Runnable close = () -> {
+            try {
+                // The player may already have closed it from MegaMek's own menu
+                if (!((gui instanceof ClientGUI clientGUI) && clientGUI.isDead())) {
+                    gui.die();
+                }
+            } catch (Exception ex) {
+                LOGGER.error(ex, "Failed to close the game's window");
+            }
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            close.run();
+        } else {
+            SwingUtilities.invokeLater(close);
         }
     }
 
