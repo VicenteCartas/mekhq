@@ -78,6 +78,7 @@ import megamek.client.ui.clientGUI.boardview.gpu.GpuHost;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuStartWindow;
 import megamek.client.ui.design.DesignTokens;
 import megamek.client.ui.design.DesignTokens.Palette;
+import megamek.client.ui.design.swing.MegaMekDarkLaf;
 import megamek.client.ui.design.swing.TokenMotion;
 import megamek.client.ui.dialogs.LicensingDialog;
 import megamek.client.ui.dialogs.abstractDialogs.AutoResolveChanceDialog;
@@ -183,7 +184,7 @@ public class MekHQ implements GameListener {
     private final IAutosaveService autosaveService;
     // endregion Variable Declarations
     private static final SanityInputFilter sanityInputFilter = new SanityInputFilter();
-    private static final String defaultTheme = "com.formdev.flatlaf.FlatDarculaLaf";
+    private static final String defaultTheme = MegaMekDarkLaf.class.getName();
 
     public static ResourceBundle getDefaultResourceBundle() {
         return ResourceBundle.getBundle("mekhq.resources.GUI", MekHQ.getMHQOptions().getLocale());
