@@ -35,11 +35,14 @@ package mekhq.gui.baseComponents.roundedComponents;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
 import java.util.Locale;
+import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.LookAndFeel;
 import javax.swing.UIManager;
@@ -49,6 +52,9 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.border.TitledBorder;
 
 import megamek.client.ui.clientGUI.GUIPreferences;
+import megamek.client.ui.design.swing.TokenFrameBorder;
+import megamek.client.ui.design.swing.TokenPanel;
+import megamek.client.ui.design.swing.TokenSections;
 import megamek.client.ui.util.UIUtil;
 
 /**
@@ -64,6 +70,8 @@ import megamek.client.ui.util.UIUtil;
 public class RoundedLineBorder extends AbstractBorder {
     private static final int PADDING = 5;
     private static final int SUBTLE_PADDING = 4;
+    /** The space around a panel border's frame under a design system theme, in unscaled pixels. */
+    private static final int PANEL_MARGIN = 3;
     private static final String TITLE_GAP = "  ";
     private static final String HTML_TITLE_GAP = "&nbsp;&nbsp;";
     private static final String HTML_CLOSE = "</html>";
@@ -148,6 +156,26 @@ public class RoundedLineBorder extends AbstractBorder {
         return new RoundedTitledBorder(border, borderTitle);
     }
 
+    /**
+     * Creates the border of a panel that groups a whole area, such as a card in the campaign's top bar. Under a classic
+     * theme it is {@link #createRoundedLineBorder(String)}, or no border without a title; under a MegaMek design system
+     * theme it is the theme's panel frame, with its surface and corner ticks, and the title as a section header.
+     *
+     * <p>The frame paints the panel's surface over whatever the component paints itself, so use it only on
+     * containers, and make the panels inside them transparent so the surface shows through.</p>
+     *
+     * @param borderTitle the title, which may be HTML, or {@code null} for none
+     *
+     * @return the border
+     */
+    public static TitledBorder createPanelBorder(String borderTitle) {
+        if ((borderTitle == null) || borderTitle.isBlank()) {
+            return new RoundedTitledBorder(null, null, true);
+        }
+        return new RoundedTitledBorder(createRoundedLineBorder(), String.format("<html><b>%s</b></html>",
+              borderTitle), true);
+    }
+
     private static String addTitleGap(String title) {
         if ((title == null) || title.isBlank()) {
             return title;
@@ -194,9 +222,27 @@ public class RoundedLineBorder extends AbstractBorder {
         this.neutral = neutral;
     }
 
+    /**
+     * A titled border that keeps its classic look under a classic theme. Under a MegaMek design system theme it draws
+     * that theme's shapes instead: its line (or, for a panel border, the ticked panel frame) around the whole
+     * component, and the title as a section header inside it, so the theme can change at any time.
+     */
     private static class RoundedTitledBorder extends TitledBorder {
+        private final boolean panel;
+        private final boolean classicNone;
+        private Border panelFrame;
+        private TitledBorder header;
+        private String headerSource;
+
         private RoundedTitledBorder(Border border, String title) {
+            this(border, title, false);
+        }
+
+        /** Under a classic theme, a panel border made with a null {@code border} draws nothing and takes no room. */
+        private RoundedTitledBorder(Border border, String title, boolean panel) {
             super(border);
+            this.panel = panel;
+            classicNone = border == null;
             setTitle(title);
         }
 
@@ -204,6 +250,127 @@ public class RoundedLineBorder extends AbstractBorder {
         public void setTitle(String title) {
             super.setTitle(addTitleGap(title));
         }
+
+        @Override
+        public void paintBorder(Component component, Graphics graphics, int x, int y, int width, int height) {
+            if (!followsDesignSystem()) {
+                if (!classicNone) {
+                    super.paintBorder(component, graphics, x, y, width, height);
+                }
+                return;
+            }
+            Border edge = edge();
+            int margin = margin();
+            edge.paintBorder(component, graphics, x + margin, y + margin, width - 2 * margin, height - 2 * margin);
+            TitledBorder sectionHeader = header();
+            if (sectionHeader != null) {
+                Insets edgeInsets = edge.getBorderInsets(component);
+                int headerY = y + margin + headerOffset(edgeInsets);
+                sectionHeader.paintBorder(component, graphics, x + margin + edgeInsets.left, headerY,
+                      width - 2 * margin - edgeInsets.left - edgeInsets.right, height - headerY + y);
+            }
+        }
+
+        @Override
+        public Insets getBorderInsets(Component component, Insets insets) {
+            if (!followsDesignSystem()) {
+                if (classicNone) {
+                    insets.set(0, 0, 0, 0);
+                    return insets;
+                }
+                return super.getBorderInsets(component, insets);
+            }
+            Insets edgeInsets = edge().getBorderInsets(component);
+            int margin = margin();
+            TitledBorder sectionHeader = header();
+            int top = (sectionHeader == null) ? edgeInsets.top
+                  : headerOffset(edgeInsets) + sectionHeader.getBorderInsets(component).top;
+            insets.set(margin + top, margin + edgeInsets.left, margin + edgeInsets.bottom,
+                  margin + edgeInsets.right);
+            return insets;
+        }
+
+        @Override
+        public Dimension getMinimumSize(Component component) {
+            if (!followsDesignSystem()) {
+                return super.getMinimumSize(component);
+            }
+            Insets insets = getBorderInsets(component);
+            TitledBorder sectionHeader = header();
+            int headerWidth = (sectionHeader == null) ? 0 : sectionHeader.getMinimumSize(component).width;
+            return new Dimension(insets.left + insets.right + headerWidth, insets.top + insets.bottom);
+        }
+
+        @Override
+        public int getBaseline(Component component, int width, int height) {
+            return followsDesignSystem() ? -1 : super.getBaseline(component, width, height);
+        }
+
+        @Override
+        public boolean isBorderOpaque() {
+            return false;
+        }
+
+        /** The space around a panel's frame, so side by side panels keep apart; a section line has none. */
+        private int margin() {
+            return panel ? UIUtil.scaleForGUI(PANEL_MARGIN) : 0;
+        }
+
+        /**
+         * How far below the edge's top the header starts. A panel's header sits in its padding, since the header has
+         * room above its title already.
+         */
+        private int headerOffset(Insets edgeInsets) {
+            return panel ? edgeInsets.top / 3 : edgeInsets.top;
+        }
+
+        /** The line around the component under a design system theme: the panel frame, or the wrapped border's. */
+        private Border edge() {
+            if (!panel) {
+                return getBorder();
+            }
+            if (panelFrame == null) {
+                panelFrame = TokenFrameBorder.panel(TokenPanel.Padding.REGULAR);
+            }
+            return panelFrame;
+        }
+
+        /** The section header for the title as plain text, or {@code null} when there is no title. */
+        private TitledBorder header() {
+            String title = getTitle();
+            if (!Objects.equals(title, headerSource)) {
+                headerSource = title;
+                String plainTitle = plainText(title);
+                header = plainTitle.isEmpty() ? null : TokenSections.titled(plainTitle);
+            }
+            if (header != null) {
+                // The field, not the getter, which falls back to the theme's color
+                header.setTitleColor(titleColor);
+            }
+            return header;
+        }
+    }
+
+    /**
+     * The text of an HTML title as plain text, since the design system's section header draws its title itself.
+     *
+     * @param title the title, which may be HTML
+     *
+     * @return the visible text, trimmed, or an empty string for no title
+     */
+    static String plainText(String title) {
+        if (title == null) {
+            return "";
+        }
+        String text = title.replaceAll("(?i)<br\\s*/?>", " ").replaceAll("<[^>]*>", "");
+        text = text.replace("&nbsp;", " ")
+                     .replace("&lt;", "<")
+                     .replace("&gt;", ">")
+                     .replace("&quot;", "\"")
+                     .replace("&#39;", "'")
+                     .replace("&apos;", "'")
+                     .replace("&amp;", "&");
+        return text.replaceAll("\\s+", " ").trim();
     }
 
     /**

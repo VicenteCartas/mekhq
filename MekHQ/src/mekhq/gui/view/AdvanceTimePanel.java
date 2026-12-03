@@ -158,7 +158,7 @@ public class AdvanceTimePanel extends ScalingWidthConstrainedPanel {
     private void refresh(LocalDate date) {
         String formattedDate = MekHQ.getMHQOptions().getLongDisplayFormattedDate(date);
         Border innerPadding = BorderFactory.createEmptyBorder(CampaignGUI.THIN_GAP, 0, 0, 0);
-        TitledBorder rounded = RoundedLineBorder.createRoundedLineBorder(formattedDate);
+        TitledBorder rounded = RoundedLineBorder.createPanelBorder(formattedDate);
         setBorder(BorderFactory.createCompoundBorder(rounded, innerPadding));
     }
 

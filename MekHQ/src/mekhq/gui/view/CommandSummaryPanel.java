@@ -90,7 +90,7 @@ public class CommandSummaryPanel extends ScalingWidthConstrainedPanel {
         super(minWidth, maxWidth);
         this.campaign = campaign;
 
-        setBorder(RoundedLineBorder.createRoundedLineBorder(getTextAt("panel.title")));
+        setBorder(RoundedLineBorder.createPanelBorder(getTextAt("panel.title")));
         setLayout(new GridBagLayout());
         GridBagConstraints gridBagConstraints = new GridBagConstraints();
 
