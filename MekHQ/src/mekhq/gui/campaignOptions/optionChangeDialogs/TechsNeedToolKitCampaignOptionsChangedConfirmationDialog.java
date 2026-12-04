@@ -58,6 +58,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.personnel.quartermaster.EquipmentKitIssuer;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
@@ -178,6 +179,7 @@ public class TechsNeedToolKitCampaignOptionsChangedConfirmationDialog extends JD
 
         RoundedJButton btnConfirm = new RoundedJButton(getTextAt(RESOURCE_BUNDLE,
               "TechsNeedToolKitCampaignOptionsChangedConfirmationDialog.confirm"));
+        TokenButtons.primaryStyle(btnConfirm);
         btnConfirm.addActionListener(evt -> {
             EquipmentKitIssuer.equipAllTechsWithBasicToolKit(campaign);
             dispose();

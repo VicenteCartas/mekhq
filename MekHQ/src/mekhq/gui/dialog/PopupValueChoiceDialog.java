@@ -46,6 +46,7 @@ import javax.swing.*;
 import javax.swing.text.DefaultFormatter;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import mekhq.MekHQ;
 
 /**
@@ -106,7 +107,7 @@ public class PopupValueChoiceDialog extends JDialog implements WindowListener {
 
     private void initComponents() {
         JPanel pnlButton = new JPanel();
-        btnDone = new JButton();
+        btnDone = TokenButtons.primaryStyle(new JButton());
         JButton btnCancel = new JButton();
         value = new JSpinner(model);
         value.setEditor(new JSpinner.NumberEditor(value, "#")); //prevent digit grouping, e.g. 1,000

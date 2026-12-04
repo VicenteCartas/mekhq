@@ -57,6 +57,7 @@ import javax.swing.event.DocumentListener;
 
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
 import megamek.common.util.sorter.NaturalOrderComparator;
@@ -144,7 +145,8 @@ public class AbilitySelectorDialog extends JDialog {
 
         getContentPane().add(new FastJScrollPane(checklistPanel), BorderLayout.CENTER);
 
-        JButton btnOK = new JButton(getTextAt(getCampaignOptionsResourceBundle(), "btnOK.text"));
+        JButton btnOK = TokenButtons.primaryStyle(new JButton(getTextAt(getCampaignOptionsResourceBundle(),
+              "btnOK.text")));
         btnOK.addActionListener(evt -> confirm());
         JButton btnCancel = new JButton(getTextAt(getCampaignOptionsResourceBundle(), "btnCancel.text"));
         btnCancel.addActionListener(evt -> cancel());

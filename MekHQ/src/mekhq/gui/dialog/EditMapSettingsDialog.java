@@ -57,6 +57,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import javax.swing.*;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.dialogs.minimap.MinimapPanel;
 import megamek.client.ui.panels.phaseDisplay.lobby.LobbyUtility;
 import megamek.common.Configuration;
@@ -261,7 +262,7 @@ public class EditMapSettingsDialog extends JDialog {
         gbc.weighty = 1.0;
         panMain.add(scrChooseMap, gbc);
 
-        JButton btnOK = new JButton(resourceMap.getString("btnOK.text"));
+        JButton btnOK = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnOK.text")));
         btnOK.addActionListener(evt -> done());
         JButton btnCancel = new JButton(resourceMap.getString("btnCancel.text"));
         btnCancel.addActionListener(evt -> cancel());

@@ -67,6 +67,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.event.HyperlinkEvent;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.logging.MMLogger;
 import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.Factions;
@@ -374,6 +375,7 @@ public class AccoladeSelectionDialog extends JDialog {
         pnlCenter.add(Box.createVerticalStrut(PADDING));
 
         RoundedJButton button = new RoundedJButton(getTextAt(RESOURCE_BUNDLE, "gmTools.confirmation.button.confirm"));
+        TokenButtons.primaryStyle(button);
         button.setAlignmentX(Component.CENTER_ALIGNMENT);
         button.addActionListener(evt -> {
             actionWasConfirmed = true;

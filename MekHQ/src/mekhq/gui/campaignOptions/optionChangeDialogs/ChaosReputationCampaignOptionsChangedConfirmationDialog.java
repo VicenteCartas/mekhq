@@ -58,6 +58,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.enums.DailyReportType;
 import mekhq.campaign.reputation.chaosReputation.ChaosReputation;
@@ -180,6 +181,7 @@ public class ChaosReputationCampaignOptionsChangedConfirmationDialog extends JDi
 
         RoundedJButton btnConfirm = new RoundedJButton(getTextAt(RESOURCE_BUNDLE,
               "ChaosReputationCampaignOptionsChangedConfirmationDialog.confirm"));
+        TokenButtons.primaryStyle(btnConfirm);
         btnConfirm.addActionListener(evt -> {
             int reputation = ChaosReputation.applyRetroactiveContractReputation(campaign);
             campaign.addReport(DailyReportType.GENERAL, getFormattedTextAt(RESOURCE_BUNDLE,

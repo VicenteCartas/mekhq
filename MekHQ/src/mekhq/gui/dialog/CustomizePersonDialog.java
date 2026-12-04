@@ -61,6 +61,7 @@ import megamek.client.generator.RandomCallsignGenerator;
 import megamek.client.generator.RandomNameGenerator;
 import megamek.client.ui.clientGUI.DialogOptionListener;
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.panels.DialogOptionComponentYPanel;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -288,7 +289,7 @@ public class CustomizePersonDialog extends JDialog implements DialogOptionListen
         FastJScrollPane scrOptions = new FastJScrollPane();
         FastJScrollPane scrSkills = new FastJScrollPane();
         JPanel panButtons = new JPanel();
-        JButton btnOk = new JButton();
+        JButton btnOk = TokenButtons.primaryStyle(new JButton());
 
         JButton btnClose = new JButton();
         JButton btnRandomName = new JButton();

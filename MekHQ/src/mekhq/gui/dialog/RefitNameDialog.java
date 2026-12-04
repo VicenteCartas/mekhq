@@ -49,6 +49,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JTextField;
 import javax.swing.WindowConstants;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -88,7 +89,7 @@ public class RefitNameDialog extends JDialog {
         JLabel lblChassis = new JLabel();
         txtModel = new JTextField();
         JLabel lblModel = new JLabel();
-        JButton btnOK = new JButton();
+        JButton btnOK = TokenButtons.primaryStyle(new JButton());
         JButton btnCancel = new JButton();
 
         final ResourceBundle resourceMap = ResourceBundle.getBundle("mekhq.resources.RefitNameDialog",

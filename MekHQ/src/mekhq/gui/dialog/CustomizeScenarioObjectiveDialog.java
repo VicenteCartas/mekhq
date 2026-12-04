@@ -44,6 +44,7 @@ import java.util.List;
 import javax.swing.*;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.common.OffBoardDirection;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.MHQConstants;
@@ -266,7 +267,7 @@ public class CustomizeScenarioObjectiveDialog extends JDialog {
         JPanel panButtons = new JPanel(new FlowLayout());
         JButton btnCancel = new JButton(getTextAt(RESOURCE_BUNDLE, "btnCancel.text"));
         btnCancel.addActionListener(e -> this.setVisible(false));
-        JButton btnOK = new JButton(getTextAt(RESOURCE_BUNDLE, "btnOK.text"));
+        JButton btnOK = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE, "btnOK.text")));
         btnOK.addActionListener(e -> this.saveObjectiveAndClose());
         panButtons.add(btnOK);
         panButtons.add(btnCancel);

@@ -58,6 +58,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.personnel.quartermaster.ArmorKitIssuer;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
@@ -181,6 +182,7 @@ public class AerospaceKitCampaignOptionsChangedConfirmationDialog extends JDialo
 
         RoundedJButton btnConfirm = new RoundedJButton(getTextAt(RESOURCE_BUNDLE,
               "AerospaceKitCampaignOptionsChangedConfirmationDialog.confirm"));
+        TokenButtons.primaryStyle(btnConfirm);
         btnConfirm.addActionListener(evt -> {
             ArmorKitIssuer.equipAllAerospacePilotsWithKit(campaign);
             dispose();

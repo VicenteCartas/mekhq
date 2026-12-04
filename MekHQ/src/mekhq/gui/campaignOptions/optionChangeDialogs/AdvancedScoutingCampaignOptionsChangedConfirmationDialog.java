@@ -62,9 +62,11 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.codeUtilities.ObjectUtility;
 import megamek.logging.MMLogger;
 import mekhq.campaign.Campaign;
+import mekhq.campaign.campaignOptions.CampaignOption;
 import mekhq.campaign.log.PerformanceLogger;
 import mekhq.campaign.personnel.Person;
 import mekhq.campaign.personnel.skills.ScoutingSkills;
@@ -72,7 +74,6 @@ import mekhq.campaign.personnel.skills.Skill;
 import mekhq.campaign.personnel.skills.SkillType;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
 import mekhq.gui.baseComponents.roundedComponents.RoundedLineBorder;
-import mekhq.campaign.campaignOptions.CampaignOption;
 
 public class AdvancedScoutingCampaignOptionsChangedConfirmationDialog extends JDialog {
     private static final MMLogger LOGGER = MMLogger.create(AdvancedScoutingCampaignOptionsChangedConfirmationDialog.class);
@@ -185,6 +186,7 @@ public class AdvancedScoutingCampaignOptionsChangedConfirmationDialog extends JD
 
         RoundedJButton btnConfirm = new RoundedJButton(getTextAt(RESOURCE_BUNDLE,
               "AdvancedScoutingCampaignOptionsChangedConfirmationDialog.confirm"));
+        TokenButtons.primaryStyle(btnConfirm);
         btnConfirm.addActionListener(evt -> {
             processFreeSkills(campaign, false);
             dispose();

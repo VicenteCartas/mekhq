@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import javax.swing.*;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.dialogs.UnitLoadingDialog;
 import megamek.client.ui.dialogs.unitSelectorDialogs.AbstractUnitSelectorDialog;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -95,7 +96,7 @@ public class LootDialog extends JDialog {
 
     private void initComponents(CampaignGUI gui) {
         txtName = new JTextField();
-        JButton btnOK = new JButton("Done");
+        JButton btnOK = TokenButtons.primaryStyle(new JButton("Done"));
         JButton btnCancel = new JButton("Cancel");
         JButton btnAddUnit = new JButton("Add");
         btnRemoveUnit = new JButton("Remove");

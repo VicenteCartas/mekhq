@@ -44,6 +44,7 @@ import java.awt.FlowLayout;
 import java.awt.Frame;
 import javax.swing.*;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.utilities.ImageUtilities;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
 import mekhq.gui.baseComponents.roundedComponents.RoundedLineBorder;
@@ -175,6 +176,7 @@ public class NewPlayerQuickstartDialog extends JDialog {
 
         RoundedJButton confirmButton = new RoundedJButton(getFormattedTextAt(RESOURCE_BUNDLE,
               "NewPlayerQuickstartDialog.button.confirm"));
+        TokenButtons.primaryStyle(confirmButton);
         confirmButton.setPreferredSize(BUTTON_SIZE);
         confirmButton.addActionListener(e -> {
             wasCanceled = false;

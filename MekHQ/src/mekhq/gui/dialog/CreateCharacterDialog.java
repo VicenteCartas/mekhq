@@ -70,6 +70,7 @@ import megamek.client.generator.RandomCallsignGenerator;
 import megamek.client.generator.RandomNameGenerator;
 import megamek.client.ui.clientGUI.DialogOptionListener;
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.dialogs.iconChooser.PortraitChooserDialog;
 import megamek.client.ui.panels.DialogOptionComponentYPanel;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -1150,7 +1151,7 @@ public class CreateCharacterDialog extends JDialog implements DialogOptionListen
     private JPanel getButtonPanel() {
         JPanel buttonPanel = new JPanel(new BorderLayout());
 
-        doneButton = new JButton("Done");
+        doneButton = TokenButtons.primaryStyle(new JButton("Done"));
         doneButton.addActionListener(e -> done());
         buttonPanel.add(doneButton, BorderLayout.LINE_END);
 

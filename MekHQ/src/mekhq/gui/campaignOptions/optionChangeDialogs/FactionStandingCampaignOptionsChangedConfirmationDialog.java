@@ -63,6 +63,7 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.HyperlinkEvent;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import mekhq.campaign.mission.contract.AbstractContract;
 import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.factionStanding.FactionStandings;
@@ -280,6 +281,7 @@ public class FactionStandingCampaignOptionsChangedConfirmationDialog extends JDi
 
         RoundedJButton btnConfirm = new RoundedJButton(getTextAt(RESOURCE_BUNDLE,
               "gmTools.confirmation.button.confirm"));
+        TokenButtons.primaryStyle(btnConfirm);
         btnConfirm.addActionListener(evt -> {
             if (isFactionStandingEnabled) {
                 reports.add(getTextAt(RESOURCE_BUNDLE, "gmTools.ZERO_ALL_REGARD.report"));

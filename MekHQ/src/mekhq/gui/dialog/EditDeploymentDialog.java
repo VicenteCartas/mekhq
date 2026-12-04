@@ -56,6 +56,7 @@ import javax.swing.text.DefaultFormatterFactory;
 import javax.swing.text.NumberFormatter;
 
 import megamek.client.ui.GBC;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.util.UIUtil;
 import megamek.client.ui.util.UIUtil.TipButton;
 import megamek.common.Player;
@@ -155,7 +156,7 @@ public class EditDeploymentDialog extends JDialog {
         getContentPane().add(panStartButtons, BorderLayout.PAGE_START);
 
         JPanel panButtons = new JPanel(new FlowLayout());
-        JButton btnOK = new JButton(resourceMap.getString("btnOK.text"));
+        JButton btnOK = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnOK.text")));
         btnOK.addActionListener(this::done);
         JButton btnCancel = new JButton(resourceMap.getString("btnCancel.text"));
         btnCancel.addActionListener(this::cancel);

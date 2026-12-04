@@ -64,6 +64,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.campaignOptions.CampaignOption;
@@ -214,6 +215,7 @@ public class AltAdvancedMedicalCampaignOptionsChangedConfirmationDialog extends 
 
         RoundedJButton btnConfirm = new RoundedJButton(getTextAt(RESOURCE_BUNDLE,
               "AltAdvancedMedicalCampaignOptionsChangedConfirmationDialog.confirm"));
+        TokenButtons.primaryStyle(btnConfirm);
         btnConfirm.addActionListener(evt -> {
             if (chkInjuryTransferal.isSelected()) {
                 processInjuryTransferal(campaign);

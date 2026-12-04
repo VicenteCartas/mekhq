@@ -54,6 +54,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 import megamek.client.generator.RandomNameGenerator;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.dialogs.iconChooser.PortraitChooserDialog;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -62,13 +63,13 @@ import megamek.common.ui.FastJScrollPane;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
+import mekhq.campaign.campaignOptions.CampaignOption;
 import mekhq.campaign.personnel.Person;
 import mekhq.campaign.personnel.enums.PersonnelRole;
 import mekhq.campaign.personnel.enums.Profession;
 import mekhq.gui.CampaignGUI;
 import mekhq.gui.displayWrappers.RankDisplay;
 import mekhq.gui.view.PersonViewPanel;
-import mekhq.campaign.campaignOptions.CampaignOption;
 
 /**
  * This dialog is used to both hire new pilots and to edit existing ones
@@ -141,7 +142,7 @@ public class NewRecruitDialog extends JDialog {
         panButtons.setName("panButtons");
         panButtons.setLayout(new GridBagLayout());
 
-        JButton button = new JButton(resourceMap.getString("btnHire.text"));
+        JButton button = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnHire.text")));
         button.setName("btnOk");
         button.addActionListener(e -> hire());
         GridBagConstraints gridBagConstraints = new GridBagConstraints();

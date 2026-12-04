@@ -45,6 +45,7 @@ import javax.swing.event.DocumentListener;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenFields;
 import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.preferences.JComboBoxPreference;
@@ -203,7 +204,7 @@ public class PartsStoreDialog extends JDialog {
             panButtons.setLayout(new GridBagLayout());
 
             // region Buy
-            JButton btnBuy = new JButton(resourceMap.getString("btnBuy.text"));
+            JButton btnBuy = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnBuy.text")));
             btnBuy.addActionListener(evt -> {
                 if (partsTable.getSelectedRowCount() > 0) {
                     int[] selectedRow = partsTable.getSelectedRows();
@@ -329,7 +330,7 @@ public class PartsStoreDialog extends JDialog {
             // endregion Button Close
         } else {
             // if we aren't adding the unit to the campaign, then different buttons
-            btnAdd = new JButton(resourceMap.getString("btnAdd.text"));
+            btnAdd = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnAdd.text")));
             btnAdd.addActionListener(evt -> {
                 setSelectedPart();
                 setVisible(false);

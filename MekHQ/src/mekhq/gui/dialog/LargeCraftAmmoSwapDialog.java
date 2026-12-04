@@ -40,6 +40,7 @@ import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.dialogs.customMek.BayMunitionsChoicePanel;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -70,7 +71,7 @@ public class LargeCraftAmmoSwapDialog extends JDialog {
         mainPanel = new BayMunitionsChoicePanel(unit.getEntity(), unit.getCampaign().getGame());
         getContentPane().add(new FastJScrollPane(mainPanel), BorderLayout.CENTER);
         JPanel panButtons = new JPanel();
-        JButton button = new JButton("OK");
+        JButton button = TokenButtons.primaryStyle(new JButton("OK"));
         button.addActionListener(ev -> apply());
         panButtons.add(button);
         button = new JButton("Cancel");

@@ -52,6 +52,7 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.dialogs.customMek.BombChoicePanel;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -194,7 +195,7 @@ public class BombsDialog extends JDialog implements ActionListener {
         rearmAfterScenariosBox.setSelected(unit.getPreferredBombLoadout() != null);
         panel.add(rearmAfterScenariosBox);
 
-        okayButton = new JButton("Okay");
+        okayButton = TokenButtons.primaryStyle(new JButton("Okay"));
         okayButton.setMnemonic('o');
         okayButton.addActionListener(this);
         panel.add(okayButton);

@@ -53,6 +53,7 @@ import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.WindowConstants;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -107,7 +108,7 @@ public class EditSpecialAbilityDialog extends JDialog {
 
     // region Initialization
     private void initComponents() {
-        JButton btnOK = new JButton();
+        JButton btnOK = TokenButtons.primaryStyle(new JButton());
         JButton btnClose = new JButton();
 
         spnXP = new JSpinner(new SpinnerNumberModel(currentXP, -100000, 100000, 1));

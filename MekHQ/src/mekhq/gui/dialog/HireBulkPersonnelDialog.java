@@ -52,6 +52,7 @@ import javax.swing.JSpinner.DefaultEditor;
 import javax.swing.JSpinner.NumberEditor;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.compute.Compute;
@@ -128,7 +129,7 @@ public class HireBulkPersonnelDialog extends JDialog {
         choiceType = new JComboBox<>();
         choiceRanks = new JComboBox<>();
 
-        JButton btnHire = new JButton(resourceMap.getString("btnHire.text"));
+        JButton btnHire = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnHire.text")));
         JButton btnGmHire = new JButton(resourceMap.getString("btnGmHire.text"));
         JButton btnClose = new JButton(resourceMap.getString("btnClose.text"));
         JPanel panButtons = new JPanel(new GridBagLayout());

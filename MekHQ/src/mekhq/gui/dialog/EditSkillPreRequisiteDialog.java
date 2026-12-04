@@ -48,6 +48,7 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.WindowConstants;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.enums.SkillLevel;
@@ -80,7 +81,7 @@ public class EditSkillPreRequisiteDialog extends JDialog {
     }
 
     private void initComponents() {
-        JButton btnOK = new JButton();
+        JButton btnOK = TokenButtons.primaryStyle(new JButton());
         JButton btnClose = new JButton();
 
         JPanel panMain = new JPanel(new GridLayout(SkillType.skillList.length, 2));

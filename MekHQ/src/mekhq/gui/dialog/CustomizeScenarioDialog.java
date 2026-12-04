@@ -54,6 +54,7 @@ import javax.swing.*;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.TableColumn;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.clientDialogs.PlanetaryConditionsDialog;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -414,7 +415,7 @@ public class CustomizeScenarioDialog extends JDialog {
             panBtn.add(btnFinalize);
         }
 
-        JButton btnOK = new JButton(resourceMap.getString("btnOkay.text"));
+        JButton btnOK = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnOkay.text")));
         btnOK.addActionListener(this::btnOKActionPerformed);
         panBtn.add(btnOK);
 

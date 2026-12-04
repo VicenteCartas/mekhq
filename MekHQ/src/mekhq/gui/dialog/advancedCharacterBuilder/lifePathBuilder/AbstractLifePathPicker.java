@@ -56,6 +56,7 @@ import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.ui.FastJScrollPane;
@@ -405,7 +406,7 @@ abstract class AbstractLifePathPicker extends JDialog {
             refreshConfirmEnabled();
         });
 
-        btnConfirm = new RoundedJButton(getPickerText("button.confirm"));
+        btnConfirm = TokenButtons.primaryStyle(new RoundedJButton(getPickerText("button.confirm")));
         btnConfirm.addActionListener(actionEvent -> dispose());
 
         buttonPanel.add(Box.createHorizontalGlue());

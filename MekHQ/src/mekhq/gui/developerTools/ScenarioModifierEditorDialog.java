@@ -58,6 +58,7 @@ import java.util.TreeSet;
 import javax.swing.*;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.ui.FastJScrollPane;
 import megamek.logging.MMLogger;
@@ -331,7 +332,7 @@ public class ScenarioModifierEditorDialog extends JDialog {
         });
         JButton btnLoad = new JButton(getTextAt(RESOURCE_BUNDLE, "button.load"));
         btnLoad.addActionListener(e -> loadFromFile());
-        JButton btnSave = new JButton(getTextAt(RESOURCE_BUNDLE, "button.save"));
+        JButton btnSave = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE, "button.save")));
         btnSave.addActionListener(e -> saveToFile());
         btnAddToManifest.addActionListener(e -> addToManifest());
         btnAddToManifest.setToolTipText(getTextAt(RESOURCE_BUNDLE, "modifierEditor.addToManifest.tooltip"));

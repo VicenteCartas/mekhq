@@ -53,6 +53,7 @@ import java.util.List;
 import javax.swing.*;
 
 import jakarta.annotation.Nonnull;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.panels.abstractPanels.AbstractScrollablePanel;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -382,7 +383,7 @@ public class ScenarioTemplateEditorDialog extends JDialog implements ActionListe
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy++;
 
-        JButton btnSave = new JButton(getTextAt(RESOURCE_BUNDLE, "button.save"));
+        JButton btnSave = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE, "button.save")));
         btnSave.setActionCommand(SAVE_TEMPLATE_COMMAND);
         btnSave.addActionListener(this);
         globalPanel.add(btnSave, gridBagConstraints);

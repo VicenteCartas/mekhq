@@ -54,6 +54,7 @@ import javax.swing.JTextField;
 import javax.swing.WindowConstants;
 
 import jakarta.annotation.Nonnull;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -135,7 +136,7 @@ public class EditInjuryEntryDialog extends JDialog {
         ddPermanent = new JComboBox<>(tf);
         ddWorkedOn = new JComboBox<>(tf);
         ddExtended = new JComboBox<>(tf);
-        JButton btnOK = new JButton();
+        JButton btnOK = TokenButtons.primaryStyle(new JButton());
         JButton btnClose = new JButton();
         JPanel panBtn = new JPanel();
         JPanel panMain = new JPanel();

@@ -45,6 +45,7 @@ import java.util.stream.Collectors;
 import javax.swing.*;
 
 import megamek.SuiteOptions;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.equipment.AmmoType;
 import megamek.common.icons.Camouflage;
@@ -262,7 +263,7 @@ public class CampaignExportWizard extends JDialog {
         gbc.gridy++;
 
         if (state != CampaignExportWizardState.DestinationFileSelection) {
-            JButton btnNext = new JButton(resourceMap.getString("btnNext.text"));
+            JButton btnNext = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnNext.text")));
             btnNext.addActionListener(e -> nextButtonHandler(state));
 
             getContentPane().add(btnNext, gbc);

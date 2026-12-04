@@ -54,6 +54,7 @@ import javax.swing.text.DefaultFormatterFactory;
 import javax.swing.text.NumberFormatter;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -379,7 +380,7 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
         panMain.add(panInfo, gridBagConstraints);
 
-        JButton btnAdd = new JButton(resourceMap.getString("btnOkay.text"));
+        JButton btnAdd = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnOkay.text")));
         btnAdd.setName("btnOK");
         btnAdd.addActionListener(evt -> addLoan());
         panBtn.add(btnAdd);

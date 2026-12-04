@@ -52,6 +52,7 @@ import javax.swing.border.LineBorder;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.ui.FastJScrollPane;
@@ -258,7 +259,7 @@ public class MassMothballDialog extends JDialog implements ActionListener, ListS
         gbc.weightx = 0.8;
         gbc.weighty = 0.8;
         gbc.anchor = GridBagConstraints.CENTER;
-        JButton buttonExecute = new JButton();
+        JButton buttonExecute = TokenButtons.primaryStyle(new JButton());
         activating = activate;
         buttonExecute.setText(activating ? "Activate" : "Mothball");
         buttonExecute.setActionCommand(activating ?

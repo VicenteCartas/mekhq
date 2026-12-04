@@ -48,6 +48,7 @@ import java.util.ResourceBundle;
 import java.util.UUID;
 import javax.swing.*;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.ui.FastJScrollPane;
@@ -200,7 +201,7 @@ public class PayCollateralDialog extends JDialog {
 
         // TODO: use cash reserves
 
-        btnPay = new JButton(resourceMap.getString("btnPay.text"));
+        btnPay = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnPay.text")));
         btnPay.addActionListener(evt -> payCollateral());
         btnPay.setEnabled(false);
         panBtn.add(btnPay);

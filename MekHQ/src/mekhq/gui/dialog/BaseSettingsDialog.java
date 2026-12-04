@@ -53,6 +53,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.util.UIUtil;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.FixedLocation;
@@ -197,7 +198,7 @@ public class BaseSettingsDialog extends JDialog {
             cboPlanet.setEnabled(false);
         }
 
-        JButton btnOk = new JButton(getTextAt(RESOURCE_BUNDLE, "button.ok.text"));
+        JButton btnOk = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE, "button.ok.text")));
         btnOk.addActionListener(e -> onOk());
         JButton btnCancel = new JButton(getTextAt(RESOURCE_BUNDLE, "button.cancel.text"));
         btnCancel.addActionListener(e -> dispose());
