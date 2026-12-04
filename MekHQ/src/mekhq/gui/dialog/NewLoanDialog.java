@@ -56,6 +56,7 @@ import javax.swing.text.NumberFormatter;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.design.swing.TokenOptionPane;
@@ -83,6 +84,8 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
     private final int rating;
     private final Money maxCollateralValue;
 
+    private final boolean cardForm;
+    private JPanel panMain;
     private JPanel panInfo;
     private JTextField txtName;
     private JTextField txtNumber;
@@ -118,6 +121,7 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         this.frame = frame;
         this.campaign = campaign;
         this.numberFormatter = new NumberFormatter(NumberFormat.getInstance());
+        cardForm = modal && TokenLafDefaults.isActive();
 
         rating = campaign.getAtBUnitRatingMod();
         loan = Loan.getBaseLoan(rating,
@@ -131,7 +135,7 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
 
     private void initComponents() {
 
-        JPanel panMain = new JPanel();
+        panMain = new JPanel();
         panInfo = new JPanel();
         JPanel panBtn = new JPanel();
         lblAPR = new JLabel();
@@ -399,8 +403,10 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         panBtn.add(btnCancel);
 
         getContentPane().add(panMain, BorderLayout.CENTER);
-        getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnAdd, btnCancel) : panBtn,
-              BorderLayout.PAGE_END);
+        if (!cardForm) {
+            getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnAdd, btnCancel) : panBtn,
+                  BorderLayout.PAGE_END);
+        }
 
         pack();
     }
@@ -583,16 +589,30 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         }
     }
 
-    private void addLoan() {
+    private boolean addLoan() {
         if (maxCollateralValue.isLessThan(loan.determineCollateralAmount())) {
             TokenOptionPane.showMessageDialog(frame,
                   resourceMap.getString("addLoanErrorMessage.text"),
                   resourceMap.getString("addLoanErrorTitle.text"),
                   JOptionPane.ERROR_MESSAGE);
-            return;
+            return false;
         }
         campaign.addLoan(loan);
         this.setVisible(false);
+        return true;
+    }
+
+    /**
+     * Under a MegaMek theme a modal dialog shows as a card over the window in use, so it can't hide behind it, and
+     * waits like a modal dialog.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible && cardForm) {
+            TokenDialogs.form(getOwner(), getTitle(), Width.LARGE, panMain, resourceMap.getString("btnOkay.text"), this::addLoan);
+            return;
+        }
+        super.setVisible(visible);
     }
 
     private void cancel() {

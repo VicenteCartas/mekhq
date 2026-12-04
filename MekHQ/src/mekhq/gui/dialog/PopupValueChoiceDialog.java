@@ -47,6 +47,7 @@ import javax.swing.text.DefaultFormatter;
 
 import jakarta.annotation.Nullable;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import mekhq.MekHQ;
@@ -61,6 +62,8 @@ public class PopupValueChoiceDialog extends JDialog implements WindowListener {
     private boolean wasCanceled = false;
     private final SpinnerNumberModel model;
     private final @Nullable String instructions;
+    private final boolean cardForm;
+    private JPanel panValue;
 
     public boolean wasCanceled() {
         return wasCanceled;
@@ -77,6 +80,7 @@ public class PopupValueChoiceDialog extends JDialog implements WindowListener {
         super(frame, modal);
         model = new SpinnerNumberModel(current, min, null, 1);
         instructions = null;
+        cardForm = modal && TokenLafDefaults.isActive();
         setTitle(title);
         initComponents();
         setLocationRelativeTo(frame);
@@ -100,6 +104,7 @@ public class PopupValueChoiceDialog extends JDialog implements WindowListener {
         super(parent, modal);
         model = new SpinnerNumberModel(current, min, max, 1);
         this.instructions = instructions;
+        cardForm = modal && TokenLafDefaults.isActive();
         setTitle(title);
         initComponents();
         setLocationRelativeTo(parent);
@@ -137,16 +142,20 @@ public class PopupValueChoiceDialog extends JDialog implements WindowListener {
         value.setName("value");
 
         getContentPane().setLayout(new BorderLayout());
+        panValue = new JPanel(new BorderLayout());
 
         if (instructions != null) {
             JLabel lblInstructions = new JLabel(instructions);
             lblInstructions.setBorder(BorderFactory.createEmptyBorder(scaleForGUI(5), scaleForGUI(5), scaleForGUI(5),
                   scaleForGUI(5)));
-            getContentPane().add(lblInstructions, BorderLayout.PAGE_START);
+            panValue.add(lblInstructions, BorderLayout.PAGE_START);
         }
-        getContentPane().add(value, BorderLayout.CENTER);
-        getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnDone, btnCancel) : pnlButton,
-              BorderLayout.PAGE_END);
+        panValue.add(value, BorderLayout.CENTER);
+        getContentPane().add(panValue, BorderLayout.CENTER);
+        if (!cardForm) {
+            getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnDone, btnCancel) : pnlButton,
+                  BorderLayout.PAGE_END);
+        }
         pack();
     }
 
@@ -157,6 +166,20 @@ public class PopupValueChoiceDialog extends JDialog implements WindowListener {
     private void btnCancelActionPerformed(ActionEvent evt) {
         this.wasCanceled = true;
         dispose();
+    }
+
+    /**
+     * Under a MegaMek theme a modal dialog shows as a card over the window in use, so it can't hide behind it, and
+     * waits like a modal dialog.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible && cardForm) {
+            boolean confirmed = TokenDialogs.form(getOwner(), getTitle(), Width.MEDIUM, panValue, btnDone.getText(), () -> true);
+            wasCanceled = !confirmed;
+            return;
+        }
+        super.setVisible(visible);
     }
 
     /**

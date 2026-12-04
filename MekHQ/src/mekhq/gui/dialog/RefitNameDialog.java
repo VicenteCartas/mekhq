@@ -35,6 +35,7 @@ package mekhq.gui.dialog;
 
 import static mekhq.utilities.MHQInternationalization.getTextAt;
 
+import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -46,10 +47,14 @@ import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.WindowConstants;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogPane.Width;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -69,6 +74,8 @@ public class RefitNameDialog extends JDialog {
 
     private final Refit refit;
     private boolean cancelled;
+    private final boolean cardForm;
+    private JPanel panFields;
 
     private JTextField txtChassis;
     private JTextField txtModel;
@@ -76,6 +83,7 @@ public class RefitNameDialog extends JDialog {
     public RefitNameDialog(final JFrame frame, final boolean modal, final Refit refit) {
         super(frame, modal);
         this.refit = refit;
+        cardForm = modal && TokenLafDefaults.isActive();
         // Only OK confirms the name; closing the box with the window X counts as Cancel
         cancelled = true;
         initComponents();
@@ -97,7 +105,9 @@ public class RefitNameDialog extends JDialog {
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setName("Form");
         setTitle(resourceMap.getString("Form.title"));
-        getContentPane().setLayout(new GridBagLayout());
+        getContentPane().setLayout(new BorderLayout());
+        panFields = new JPanel(new GridBagLayout());
+        getContentPane().add(panFields, BorderLayout.CENTER);
 
         lblChassis.setText(resourceMap.getString("lblChassis.text"));
         GridBagConstraints gridBagConstraints = new GridBagConstraints();
@@ -106,7 +116,7 @@ public class RefitNameDialog extends JDialog {
         gridBagConstraints.gridwidth = 1;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(lblChassis, gridBagConstraints);
+        panFields.add(lblChassis, gridBagConstraints);
 
         txtChassis.setText(refit.getNewEntity().getChassis());
         txtChassis.setMinimumSize(new Dimension(150, 28));
@@ -123,7 +133,7 @@ public class RefitNameDialog extends JDialog {
         gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(txtChassis, gridBagConstraints);
+        panFields.add(txtChassis, gridBagConstraints);
 
         lblModel.setText(resourceMap.getString("lblModel.text"));
         gridBagConstraints = new GridBagConstraints();
@@ -132,7 +142,7 @@ public class RefitNameDialog extends JDialog {
         gridBagConstraints.gridwidth = 1;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(lblModel, gridBagConstraints);
+        panFields.add(lblModel, gridBagConstraints);
 
         txtModel.setText(refit.getNewEntity().getModel());
         txtModel.setMinimumSize(new Dimension(150, 28));
@@ -144,7 +154,7 @@ public class RefitNameDialog extends JDialog {
         gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(txtModel, gridBagConstraints);
+        panFields.add(txtModel, gridBagConstraints);
 
         btnOK.setText(resourceMap.getString("btnOK.text"));
         btnOK.setName("btnOK");
@@ -155,7 +165,9 @@ public class RefitNameDialog extends JDialog {
         gridBagConstraints.gridwidth = 1;
         gridBagConstraints.anchor = GridBagConstraints.EAST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(btnOK, gridBagConstraints);
+        if (!cardForm) {
+            panFields.add(btnOK, gridBagConstraints);
+        }
 
         btnCancel.setText(resourceMap.getString("btnCancel.text"));
         btnCancel.setName("btnClose");
@@ -166,7 +178,9 @@ public class RefitNameDialog extends JDialog {
         gridBagConstraints.gridwidth = 1;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(btnCancel, gridBagConstraints);
+        if (!cardForm) {
+            panFields.add(btnCancel, gridBagConstraints);
+        }
 
         pack();
     }
@@ -185,6 +199,13 @@ public class RefitNameDialog extends JDialog {
     }
 
     private void btnOKActionPerformed(ActionEvent evt) {
+        if (acceptName()) {
+            this.setVisible(false);
+        }
+    }
+
+    /** Stores the name on the refit, or says it is taken and gives false. */
+    private boolean acceptName() {
         String chassis = txtChassis.getText().trim();
         String model = txtModel.getText().trim();
         if (chassis.isEmpty()) {
@@ -203,16 +224,29 @@ public class RefitNameDialog extends JDialog {
             // A taken name is fine when the unit saved under it is this same design
             MekSummary sameSavedDesign = RefitDesignMatch.findSameSavedDesign(refit.getNewEntity());
             if (sameSavedDesign == null) {
-                TokenOptionPane.showMessageDialog(null,
+                TokenOptionPane.showMessageDialog(this,
                       getTextAt(RESOURCE_BUNDLE, "nameInUse.text"),
                       getTextAt(RESOURCE_BUNDLE, "nameInUse.title"),
                       JOptionPane.ERROR_MESSAGE);
-                return;
+                return false;
             }
             refit.useSavedDesign(sameSavedDesign);
         }
         cancelled = false;
-        this.setVisible(false);
+        return true;
+    }
+
+    /**
+     * Under a MegaMek theme a modal dialog shows as a card over the window in use, so it can't hide behind it, and
+     * waits like a modal dialog.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible && cardForm) {
+            TokenDialogs.form(getOwner(), getTitle(), Width.SMALL, panFields, getTextAt(RESOURCE_BUNDLE, "btnOK.text"), this::acceptName);
+            return;
+        }
+        super.setVisible(visible);
     }
 
     private void btnCloseActionPerformed(ActionEvent evt) {

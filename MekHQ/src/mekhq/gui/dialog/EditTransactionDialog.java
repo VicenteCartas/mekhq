@@ -54,6 +54,7 @@ import javax.swing.SwingUtilities;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -70,6 +71,8 @@ public class EditTransactionDialog extends JDialog implements ActionListener, Fo
     private final Transaction oldTransaction;
     private final Transaction newTransaction;
     private final JFrame parent;
+    private final boolean cardForm;
+    private JPanel panMain;
 
     private JMoneyTextField amountField;
     private JTextField descriptionField;
@@ -90,6 +93,7 @@ public class EditTransactionDialog extends JDialog implements ActionListener, Fo
         oldTransaction = new Transaction(transaction);
         newTransaction = transaction;
         this.parent = parent;
+        cardForm = modal && TokenLafDefaults.isActive();
 
         initGUI();
         setTitle(resourceMap.getString("dialog.title"));
@@ -100,8 +104,12 @@ public class EditTransactionDialog extends JDialog implements ActionListener, Fo
 
     private void initGUI() {
         setLayout(new BorderLayout());
-        add(buildMainPanel(), BorderLayout.CENTER);
-        add(buildButtonPanel(), BorderLayout.SOUTH);
+        panMain = buildMainPanel();
+        add(panMain, BorderLayout.CENTER);
+        JPanel buttons = buildButtonPanel();
+        if (!cardForm) {
+            add(buttons, BorderLayout.SOUTH);
+        }
     }
 
     /**
@@ -217,10 +225,7 @@ public class EditTransactionDialog extends JDialog implements ActionListener, Fo
     @Override
     public void actionPerformed(ActionEvent e) {
         if (saveButton.equals(e.getSource())) {
-            newTransaction.setAmount(amountField.getMoney());
-            newTransaction.setType(categoryCombo.getSelectedItem());
-            newTransaction.setDescription(descriptionField.getText());
-            newTransaction.setDate(MekHQ.getMHQOptions().parseDisplayFormattedDate(dateButton.getText()));
+            save();
             setVisible(false);
         } else if (cancelButton.equals(e.getSource())) {
             setVisible(false);
@@ -230,6 +235,27 @@ public class EditTransactionDialog extends JDialog implements ActionListener, Fo
                 dateButton.setText(MekHQ.getMHQOptions().getDisplayFormattedDate(chooser.getDate()));
             }
         }
+    }
+
+    private boolean save() {
+        newTransaction.setAmount(amountField.getMoney());
+        newTransaction.setType(categoryCombo.getSelectedItem());
+        newTransaction.setDescription(descriptionField.getText());
+        newTransaction.setDate(MekHQ.getMHQOptions().parseDisplayFormattedDate(dateButton.getText()));
+        return true;
+    }
+
+    /**
+     * Under a MegaMek theme a modal dialog shows as a card over the window in use, so it can't hide behind it, and
+     * waits like a modal dialog.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible && cardForm) {
+            TokenDialogs.form(getOwner(), getTitle(), Width.LARGE, panMain, saveButton.getText(), this::save);
+            return;
+        }
+        super.setVisible(visible);
     }
 
     @Override
