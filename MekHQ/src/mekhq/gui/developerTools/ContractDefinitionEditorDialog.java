@@ -313,7 +313,7 @@ public class ContractDefinitionEditorDialog extends JDialog {
         String fileName = currentFile.getName();
         File manifestFile = new File(currentFile.getParentFile(), CONTRACT_MANIFEST_FILE_NAME);
 
-        ContractObjectiveType type = (ContractObjectiveType) JOptionPane.showInputDialog(this,
+        ContractObjectiveType type = (ContractObjectiveType) TokenOptionPane.showInputDialog(this,
               getTextAt(RESOURCE_BUNDLE, "contractEditor.manifest.pickType.message"),
               getTextAt(RESOURCE_BUNDLE, "contractEditor.manifest.title"),
               JOptionPane.QUESTION_MESSAGE, null, ContractObjectiveType.values(), ContractObjectiveType.GARRISON_DUTY);

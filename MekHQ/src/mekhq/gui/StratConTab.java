@@ -503,7 +503,7 @@ public class StratConTab extends CampaignGuiTab {
      *       that from a deliberate cancel.
      */
     private Integer promptForInt(String promptKey, int currentValue) {
-        String input = JOptionPane.showInputDialog(this, getTextAt(RESOURCE_BUNDLE, promptKey),
+        String input = TokenOptionPane.showInputDialog(this, getTextAt(RESOURCE_BUNDLE, promptKey),
               String.valueOf(currentValue));
         if (input == null) {
             return null;

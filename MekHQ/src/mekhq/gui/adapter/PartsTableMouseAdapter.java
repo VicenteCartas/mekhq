@@ -49,6 +49,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.rolls.TargetRoll;
 import mekhq.MekHQ;
 import mekhq.campaign.LocalWarehouse;
@@ -202,7 +203,7 @@ public class PartsTableMouseAdapter extends JPopupMenuAdapter {
                                        PartQuality.QUALITY_C.toName(reverse), PartQuality.QUALITY_D.toName(reverse),
                                        PartQuality.QUALITY_E.toName(reverse), PartQuality.QUALITY_F.toName(reverse) };
 
-            String quality = (String) JOptionPane.showInputDialog(gui.getFrame(),
+            String quality = (String) TokenOptionPane.showInputDialog(gui.getFrame(),
                   "Choose the new quality level",
                   "Set Quality",
                   JOptionPane.PLAIN_MESSAGE,
