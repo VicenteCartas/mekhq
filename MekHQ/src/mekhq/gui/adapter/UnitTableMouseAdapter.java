@@ -325,7 +325,7 @@ public class UnitTableMouseAdapter extends JPopupMenuAdapter {
             Object[] possibilities = { PartQuality.QUALITY_A.toName(reverse), PartQuality.QUALITY_B.toName(reverse),
                                        PartQuality.QUALITY_C.toName(reverse), PartQuality.QUALITY_D.toName(reverse),
                                        PartQuality.QUALITY_E.toName(reverse), PartQuality.QUALITY_F.toName(reverse) };
-            String quality = (String) JOptionPane.showInputDialog(gui.getFrame(),
+            String quality = (String) TokenOptionPane.showInputDialog(gui.getFrame(),
                   "Choose the new quality level",
                   "Set Quality",
                   JOptionPane.PLAIN_MESSAGE,
@@ -689,7 +689,7 @@ public class UnitTableMouseAdapter extends JPopupMenuAdapter {
             selectedUnit.runDiagnostic(false);
             MekHQ.triggerEvent(new UnitChangedEvent(selectedUnit));
         } else if (command.equals(COMMAND_FLUFF_NAME)) { // Single Unit only
-            String fluffName = (String) JOptionPane.showInputDialog(gui.getFrame(),
+            String fluffName = (String) TokenOptionPane.showInputDialog(gui.getFrame(),
                   getTextAt(RESOURCE_BUNDLE, "editUnitName.message"),
                   getTextAt(RESOURCE_BUNDLE, "editUnitName.title"),
                   JOptionPane.QUESTION_MESSAGE,

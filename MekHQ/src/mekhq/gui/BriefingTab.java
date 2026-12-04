@@ -1127,7 +1127,7 @@ public final class BriefingTab extends CampaignGuiTab {
 
         if (!unDeployed.isEmpty()) {
             final Object[] options = { "Continue", "Cancel" };
-            if (JOptionPane.showOptionDialog(getFrame(),
+            if (TokenOptionPane.showOptionDialog(getFrame(),
                   "The following units could not be deployed:" + unDeployed,
                   "Could not deploy some units",
                   JOptionPane.OK_CANCEL_OPTION,
@@ -1405,7 +1405,7 @@ public final class BriefingTab extends CampaignGuiTab {
 
         var preSelectedOptionIndex = getCampaignOptions().get(CampaignOption.AUTO_RESOLVE_METHOD).ordinal();
 
-        var selectedOption = JOptionPane.showOptionDialog(getFrame(),
+        var selectedOption = TokenOptionPane.showOptionDialog(getFrame(),
               getText("AutoResolveMethod.promptForAutoResolveMethod.text"),
               getText("AutoResolveMethod.promptForAutoResolveMethod.title"),
               JOptionPane.YES_NO_OPTION,
@@ -1618,7 +1618,7 @@ public final class BriefingTab extends CampaignGuiTab {
 
         if (!unDeployed.isEmpty()) {
             Object[] options = { "Continue", "Cancel" };
-            int n = JOptionPane.showOptionDialog(getFrame(),
+            int n = TokenOptionPane.showOptionDialog(getFrame(),
                   "The following units could not be deployed:" + unDeployed,
                   "Could not deploy some units",
                   JOptionPane.OK_CANCEL_OPTION,
@@ -1957,7 +1957,7 @@ public final class BriefingTab extends CampaignGuiTab {
 
         if (!unDeployed.isEmpty()) {
             Object[] options = { "Continue", "Cancel" };
-            int n = JOptionPane.showOptionDialog(getFrame(),
+            int n = TokenOptionPane.showOptionDialog(getFrame(),
                   "The following units could not be deployed:" + unDeployed,
                   "Could not deploy some units",
                   JOptionPane.OK_CANCEL_OPTION,
@@ -2012,7 +2012,7 @@ public final class BriefingTab extends CampaignGuiTab {
 
         if (!unDeployed.isEmpty()) {
             final Object[] options = { "Continue", "Cancel" };
-            if (JOptionPane.showOptionDialog(getFrame(),
+            if (TokenOptionPane.showOptionDialog(getFrame(),
                   "The following units could not be deployed:" + unDeployed,
                   "Could not deploy some units",
                   JOptionPane.OK_CANCEL_OPTION,

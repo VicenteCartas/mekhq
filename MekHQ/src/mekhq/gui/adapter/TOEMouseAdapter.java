@@ -269,7 +269,7 @@ public class TOEMouseAdapter extends JPopupMenuAdapter {
 
         if (command.contains(TOEMouseAdapter.ADD_FORCE)) {
             if (null != singleFormation) {
-                String name = (String) JOptionPane.showInputDialog(null,
+                String name = (String) TokenOptionPane.showInputDialog(null,
                       getTextAt(RESOURCE_BUNDLE, "TOEMouseAdapter.forceName.text"),
                       getTextAt(RESOURCE_BUNDLE, "TOEMouseAdapter.forceName.title"),
                       JOptionPane.PLAIN_MESSAGE,
@@ -461,7 +461,7 @@ public class TOEMouseAdapter extends JPopupMenuAdapter {
             }
         } else if (command.contains(CHANGE_NAME)) {
             if (null != singleFormation) {
-                String name = (String) JOptionPane.showInputDialog(null,
+                String name = (String) TokenOptionPane.showInputDialog(null,
                       getTextAt(RESOURCE_BUNDLE, "TOEMouseAdapter.forceName.text"),
                       getTextAt(RESOURCE_BUNDLE, "TOEMouseAdapter.forceName.title"),
                       JOptionPane.PLAIN_MESSAGE,

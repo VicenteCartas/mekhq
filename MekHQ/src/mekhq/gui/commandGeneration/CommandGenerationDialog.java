@@ -412,7 +412,7 @@ public class CommandGenerationDialog extends AbstractMHQValidationButtonDialog {
         Object[] buttonLabels = { resources.getString("CommandGenerationDialog.settingsChanged.previewed"),
                                    resources.getString("CommandGenerationDialog.settingsChanged.regenerate"),
                                    resources.getString("Cancel.text") };
-        int choice = JOptionPane.showOptionDialog(getFrame(),
+        int choice = TokenOptionPane.showOptionDialog(getFrame(),
               resources.getString("CommandGenerationDialog.settingsChanged.text"),
               resources.getString("CommandGenerationDialog.settingsChanged.title"),
               JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, buttonLabels, buttonLabels[0]);

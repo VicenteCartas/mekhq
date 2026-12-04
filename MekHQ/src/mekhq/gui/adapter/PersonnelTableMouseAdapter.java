@@ -1427,7 +1427,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 break;
             }
             case CMD_CALLSIGN: {
-                String s = (String) JOptionPane.showInputDialog(getFrame(),
+                String s = (String) TokenOptionPane.showInputDialog(getFrame(),
                       resources.getString("enterNewCallsign.text"),
                       resources.getString("editCallsign.text"),
                       JOptionPane.PLAIN_MESSAGE,

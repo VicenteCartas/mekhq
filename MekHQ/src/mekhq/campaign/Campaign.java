@@ -91,6 +91,7 @@ import jakarta.annotation.Nullable;
 import megamek.Version;
 import megamek.client.bot.princess.BehaviorSettings;
 import megamek.client.generator.RandomUnitGenerator;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.codeUtilities.ObjectUtility;
 import megamek.codeUtilities.StringUtility;
 import megamek.common.Player;
@@ -5582,10 +5583,10 @@ public class Campaign implements ITechManager {
             startingSystem = systemList.get(getPlayerForce().getFaction().getStartingPlanet(getLocalDate()));
 
             if (startingSystem == null) {
-                startingSystem = systemList.get(JOptionPane.showInputDialog(
+                startingSystem = systemList.get(TokenOptionPane.showInputDialog(
                       "This faction does not have a starting planet for this era. Please choose a planet."));
                 while (startingSystem == null) {
-                    startingSystem = systemList.get(JOptionPane.showInputDialog(
+                    startingSystem = systemList.get(TokenOptionPane.showInputDialog(
                           "This planet you entered does not exist. Please choose a valid planet."));
                 }
             }
@@ -6172,7 +6173,7 @@ public class Campaign implements ITechManager {
                              resources.getString("turnoverAdvanceRegardless"),
                              resources.getString("turnoverCancel.text") };
 
-        int dialogResult = JOptionPane.showOptionDialog(null,
+        int dialogResult = TokenOptionPane.showOptionDialog(null,
               dialogBody,
               dialogTitle,
               JOptionPane.YES_NO_CANCEL_OPTION,

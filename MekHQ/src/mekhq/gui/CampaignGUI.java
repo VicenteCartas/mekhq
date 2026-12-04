@@ -1282,7 +1282,7 @@ public class CampaignGUI extends JPanel {
             return null;
         }
 
-        String chosenLabel = (String) JOptionPane.showInputDialog(frame,
+        String chosenLabel = (String) TokenOptionPane.showInputDialog(frame,
               getTextAt(REFIT_RESOURCE_BUNDLE, "refitSelectTech.prompt"),
               getTextAt(REFIT_RESOURCE_BUNDLE, "refitSelectTech.title"),
               JOptionPane.PLAIN_MESSAGE,
@@ -1615,7 +1615,7 @@ public class CampaignGUI extends JPanel {
 
         Object[] nameArray = techHash.keySet().toArray();
 
-        String s = (String) JOptionPane.showInputDialog(frame,
+        String s = (String) TokenOptionPane.showInputDialog(frame,
               "Which tech should work on " + desc + '?',
               "Select Tech",
               JOptionPane.PLAIN_MESSAGE,
