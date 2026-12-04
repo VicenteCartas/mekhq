@@ -105,6 +105,7 @@ public class DialogResupplyFocus extends JDialog {
      *                 preferences will be set within this object based on the player's selection.
      */
     public DialogResupplyFocus(Resupply resupply) {
+        super(UIUtil.dialogOwner(null));
         final Campaign campaign = resupply.getCampaign();
         final List<Part> partsPool = resupply.getPartsPool();
         final List<Part> armorPool = resupply.getArmorPool();

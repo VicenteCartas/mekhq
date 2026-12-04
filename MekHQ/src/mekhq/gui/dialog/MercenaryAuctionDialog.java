@@ -201,7 +201,7 @@ public class MercenaryAuctionDialog extends ImmersiveDialogCore {
      * Displays a TRO (Technical Readout) View of the auctioned entity in a modal dialog.
      */
     private void showTROView() {
-        JDialog dialog = new JDialog();
+        JDialog dialog = new JDialog(UIUtil.dialogOwner(this));
 
         // Create the TROView
         TROView troView = TROView.createView(entity, ViewFormatting.HTML);

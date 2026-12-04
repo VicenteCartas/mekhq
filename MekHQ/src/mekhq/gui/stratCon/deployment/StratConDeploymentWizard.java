@@ -202,7 +202,7 @@ public class StratConDeploymentWizard extends JDialog {
     private final HudGuideDrawer guideDrawer;
 
     public StratConDeploymentWizard(StratConPanel owner, Campaign campaign) {
-        super((java.awt.Frame) null, false);
+        super(UIUtil.dialogOwner(owner), ModalityType.MODELESS);
         this.owner = owner;
         this.campaign = campaign;
         this.inspector = new DeploymentInspectorPanel(campaign);

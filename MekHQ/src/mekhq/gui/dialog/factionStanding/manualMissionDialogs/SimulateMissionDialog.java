@@ -58,6 +58,7 @@ import javax.swing.event.HyperlinkEvent;
 import jakarta.annotation.Nullable;
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import mekhq.campaign.mission.contract.contractData.MissionStatus;
 import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.Factions;
@@ -116,6 +117,7 @@ public class SimulateMissionDialog extends JDialog {
      */
     public SimulateMissionDialog(ImageIcon campaignIcon, Faction campaignFaction, LocalDate today,
           MissionStatus defaultStatusChoice) {
+        super(UIUtil.dialogOwner(null));
         this.campaignIcon = campaignIcon;
         this.campaignFaction = campaignFaction;
         this.today = today;
@@ -135,6 +137,7 @@ public class SimulateMissionDialog extends JDialog {
      * @since 0.50.07
      */
     public SimulateMissionDialog(JFrame parent, ImageIcon campaignIcon, Faction campaignFaction, LocalDate today) {
+        super(UIUtil.dialogOwner(parent));
         this.campaignIcon = campaignIcon;
         this.campaignFaction = campaignFaction;
         this.today = today;
@@ -221,7 +224,6 @@ public class SimulateMissionDialog extends JDialog {
         pack();
         setLocationRelativeTo(parent);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 

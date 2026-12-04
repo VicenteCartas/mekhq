@@ -62,6 +62,7 @@ import javax.swing.border.EmptyBorder;
 
 import jakarta.annotation.Nullable;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import megamek.logging.MMLogger;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.personnel.enums.PersonnelRole;
@@ -109,6 +110,7 @@ public class SupportCapabilityGrantDialog extends JDialog {
      * @param capability the capability the player has just switched on
      */
     public SupportCapabilityGrantDialog(Campaign campaign, SupportCapability capability) {
+        super(UIUtil.dialogOwner(null));
         this.campaignIcon = campaign.getCampaignFactionIcon();
         this.campaign = campaign;
         this.capability = capability;
@@ -124,7 +126,6 @@ public class SupportCapabilityGrantDialog extends JDialog {
         pack();
         setLocationRelativeTo(null);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 

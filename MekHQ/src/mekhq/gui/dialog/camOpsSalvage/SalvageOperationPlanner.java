@@ -46,7 +46,6 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Frame;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -69,6 +68,7 @@ import megamek.client.ui.preferences.JComboBoxPreference;
 import megamek.client.ui.preferences.JToggleButtonPreference;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
+import megamek.client.ui.util.UIUtil;
 import megamek.common.enums.SkillLevel;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
@@ -276,7 +276,7 @@ public class SalvageOperationPlanner extends JDialog {
      * @param draft    the plan to edit, started from the scenario's current salvage assignments
      */
     public SalvageOperationPlanner(Campaign campaign, SalvageOperationDraft draft) {
-        super((Frame) null, text("title"), true);
+        super(UIUtil.dialogOwner(null), text("title"), ModalityType.APPLICATION_MODAL);
         this.campaign = campaign;
         this.techJobs = TechJobs.find(campaign);
         this.draft = draft;

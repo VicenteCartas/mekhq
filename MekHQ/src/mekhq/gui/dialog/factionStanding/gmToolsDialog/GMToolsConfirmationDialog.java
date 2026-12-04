@@ -61,6 +61,7 @@ import javax.swing.event.HyperlinkEvent;
 
 import jakarta.annotation.Nullable;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import mekhq.campaign.universe.Faction;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
 import mekhq.gui.baseComponents.roundedComponents.RoundedLineBorder;
@@ -104,6 +105,7 @@ public class GMToolsConfirmationDialog extends JDialog {
      */
     public GMToolsConfirmationDialog(JDialog parent, ImageIcon campaignIcon,
           FactionStandingsGMToolsActionType actionType, @Nullable Faction selectedFaction, int currentGameYear) {
+        super(UIUtil.dialogOwner(parent));
         this.campaignIcon = campaignIcon;
         this.actionType = actionType;
         this.selectedFaction = selectedFaction;
@@ -141,7 +143,6 @@ public class GMToolsConfirmationDialog extends JDialog {
         pack();
         setLocationRelativeTo(parent);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 

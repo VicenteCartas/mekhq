@@ -334,7 +334,7 @@ public class CampaignOptionsDialog extends AbstractButtonDialog {
         CampaignPreset preset = null;
 
         while (true) {
-            final CreateCampaignPreset createCampaignPresetDialog = new CreateCampaignPreset(null, campaign, preset);
+            final CreateCampaignPreset createCampaignPresetDialog = new CreateCampaignPreset(getFrame(), campaign, preset);
 
             if (!createCampaignPresetDialog.showDialog().isConfirmed()) {
                 return;

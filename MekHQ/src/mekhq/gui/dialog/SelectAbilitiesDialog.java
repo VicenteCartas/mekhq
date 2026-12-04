@@ -35,6 +35,7 @@ package mekhq.gui.dialog;
 
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
+import java.awt.Window;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -42,13 +43,13 @@ import java.util.Vector;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
-import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.WindowConstants;
 
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
+import megamek.client.ui.util.UIUtil;
 import megamek.common.util.sorter.NaturalOrderComparator;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
@@ -67,8 +68,8 @@ public class SelectAbilitiesDialog extends JDialog {
 
     private final Map<String, SpecialAbility> allSPA;
 
-    public SelectAbilitiesDialog(JFrame parent, Vector<String> s, Map<String, SpecialAbility> hash) {
-        super(parent, true);
+    public SelectAbilitiesDialog(Window parent, Vector<String> s, Map<String, SpecialAbility> hash) {
+        super(UIUtil.dialogOwner(parent), ModalityType.APPLICATION_MODAL);
         selected = s;
         allSPA = hash;
         cancelled = false;

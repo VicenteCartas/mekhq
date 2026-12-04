@@ -59,6 +59,7 @@ import javax.swing.*;
 
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
+import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
 import megamek.logging.MMLogger;
 import mekhq.IconPackage;
@@ -105,7 +106,7 @@ public class MedicalViewDialog extends JDialog {
           MekHQ.getMHQOptions().getLocale());
 
     public MedicalViewDialog(Window parent, Campaign campaign, Person person, IconPackage iconPackage) {
-        super();
+        super(UIUtil.dialogOwner(parent));
         this.campaign = Objects.requireNonNull(campaign);
         this.person = Objects.requireNonNull(person);
         gatherRelevantInjuries(person.getInjuries());

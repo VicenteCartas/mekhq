@@ -34,8 +34,10 @@ package mekhq.campaign.storyArc.storypoint;
 
 import java.io.PrintWriter;
 import java.text.ParseException;
+import javax.swing.JFrame;
 
 import megamek.Version;
+import megamek.client.ui.util.UIUtil;
 import megamek.logging.MMLogger;
 import mekhq.campaign.Campaign;
 import mekhq.gui.dialog.StoryNarrativeDialog;
@@ -68,7 +70,8 @@ public class NarrativeStoryPoint extends DialogStoryPoint {
     @Override
     public void start() {
         super.start();
-        final StoryNarrativeDialog narrativeDialog = new StoryNarrativeDialog(null, this);
+        JFrame ownerFrame = UIUtil.dialogOwnerFrame(null) instanceof JFrame frame ? frame : null;
+        final StoryNarrativeDialog narrativeDialog = new StoryNarrativeDialog(ownerFrame, this);
         narrativeDialog.setVisible(true);
         complete();
     }

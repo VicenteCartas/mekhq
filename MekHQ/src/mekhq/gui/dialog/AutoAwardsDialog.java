@@ -55,6 +55,7 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
@@ -92,6 +93,7 @@ public class AutoAwardsDialog extends JDialog {
           MekHQ.getMHQOptions().getLocale());
 
     public AutoAwardsDialog(Campaign c, Map<Integer, Map<Integer, List<Object>>> allAwardData, int ceremonyCount) {
+        super(UIUtil.dialogOwner(null));
         campaign = c;
         gui = campaign.getGUI();
         allData = allAwardData;

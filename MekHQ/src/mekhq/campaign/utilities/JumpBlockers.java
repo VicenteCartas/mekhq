@@ -42,7 +42,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.StringJoiner;
+import javax.swing.JFrame;
 
+import megamek.client.ui.util.UIUtil;
 import megamek.common.units.BuildingEntity;
 import megamek.common.units.Entity;
 import megamek.common.units.Jumpship;
@@ -225,7 +227,8 @@ public class JumpBlockers {
             if (choiceIndex == leaveAtNewBase) {
                 PlanetarySystem currentSystem = campaign.getCurrentSystem();
                 Planet currentPlanet = campaign.getPlayerForce().getForceDetachment().getPlanet();
-                BaseSettingsDialog baseDialog = new BaseSettingsDialog(null, campaign,
+                JFrame ownerFrame = UIUtil.dialogOwnerFrame(null) instanceof JFrame frame ? frame : null;
+                BaseSettingsDialog baseDialog = new BaseSettingsDialog(ownerFrame, campaign,
                       currentSystem, currentPlanet, true);
                 baseDialog.setVisible(true);
                 Optional<PlayerBase> baseResult = baseDialog.getResult();

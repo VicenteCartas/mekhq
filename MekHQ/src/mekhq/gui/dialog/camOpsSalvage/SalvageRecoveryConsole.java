@@ -45,7 +45,6 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Frame;
 import java.awt.GridBagLayout;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
@@ -66,6 +65,7 @@ import megamek.client.ui.comboBoxes.SearchableComboBox;
 import megamek.client.ui.dialogs.unitSelectorDialogs.EntityReadoutDialog;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
+import megamek.client.ui.util.UIUtil;
 import megamek.common.units.Entity;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
@@ -208,7 +208,7 @@ public class SalvageRecoveryConsole extends JDialog {
     }
 
     private SalvageRecoveryConsole(Campaign campaign, Scenario scenario, SalvageRecoverySession session) {
-        super((Frame) null, text("title"), true);
+        super(UIUtil.dialogOwner(null), text("title"), ModalityType.APPLICATION_MODAL);
         this.campaign = campaign;
         this.isInSpace = scenario.getBoardType() == AtBScenario.T_SPACE;
         this.session = session;
@@ -1158,7 +1158,8 @@ public class SalvageRecoveryConsole extends JDialog {
         if (entity == null) {
             return;
         }
-        new EntityReadoutDialog(null, true, entity).setVisible(true);
+        JFrame ownerFrame = UIUtil.dialogOwnerFrame(this) instanceof JFrame jFrame ? jFrame : null;
+        new EntityReadoutDialog(ownerFrame, true, entity).setVisible(true);
     }
 
     private void confirm() {

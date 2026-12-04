@@ -57,6 +57,7 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.campaignOptions.CampaignOption;
 import mekhq.campaign.universe.commandGeneration.SupportCarrierReconciler;
@@ -92,6 +93,7 @@ public class SupportTeamsCampaignOptionsChangedConfirmationDialog extends JDialo
      *                         made once rather than at every load
      */
     public SupportTeamsCampaignOptionsChangedConfirmationDialog(Campaign campaign, boolean disableOnDecline) {
+        super(UIUtil.dialogOwner(null));
         this.campaignIcon = campaign.getCampaignFactionIcon();
         this.campaign = campaign;
         this.looseStaffCount = SupportCarrierReconciler.looseSupportStaff(campaign).size();

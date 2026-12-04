@@ -56,6 +56,7 @@ import java.util.Locale;
 import javax.swing.*;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.util.UIUtil;
 import mekhq.gui.baseComponents.hud.HudButton;
 import mekhq.gui.baseComponents.hud.HudCard.Tag;
 import mekhq.gui.baseComponents.hud.HudChip;
@@ -158,7 +159,7 @@ public class UltimatumSidePickerDialog extends JDialog {
      * @since 0.51.01
      */
     public UltimatumSidePickerDialog(@Nullable JFrame owner, PickerContent content) {
-        super(owner, true);
+        super(UIUtil.dialogOwner(owner), ModalityType.APPLICATION_MODAL);
         this.content = content;
         setTitle(getTextAt(RESOURCE_BUNDLE, KEY_PREFIX + "title"));
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);

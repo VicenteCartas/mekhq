@@ -396,7 +396,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
             }
             case CMD_MEDICAL_RECORDS: {
                 MedicalViewDialog medDialog =
-                      new MedicalViewDialog(null, getCampaign(), selectedPerson, gui.getIconPackage());
+                      new MedicalViewDialog(getFrame(), getCampaign(), selectedPerson, gui.getIconPackage());
                 medDialog.setModalityType(Dialog.ModalityType.APPLICATION_MODAL);
                 medDialog.setVisible(true);
                 break;

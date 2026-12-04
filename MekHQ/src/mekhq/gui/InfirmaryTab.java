@@ -210,7 +210,7 @@ public final class InfirmaryTab extends CampaignGuiTab {
                         listAssignedPatient.setSelectedIndex(index);
                         Person selectedPatient = listAssignedPatient.getSelectedValue();
                         if (selectedPatient != null) {
-                            MedicalViewDialog medicalViewDialog = new MedicalViewDialog(null,
+                            MedicalViewDialog medicalViewDialog = new MedicalViewDialog(getFrame(),
                                   getCampaign(), selectedPatient, getCampaignGui().getIconPackage());
                             medicalViewDialog.setVisible(true);
                         }
@@ -259,7 +259,7 @@ public final class InfirmaryTab extends CampaignGuiTab {
                         listUnassignedPatient.setSelectedIndex(index);
                         Person selectedPatient = listUnassignedPatient.getSelectedValue();
                         if (selectedPatient != null) {
-                            MedicalViewDialog medicalViewDialog = new MedicalViewDialog(null,
+                            MedicalViewDialog medicalViewDialog = new MedicalViewDialog(getFrame(),
                                   getCampaign(), selectedPatient, getCampaignGui().getIconPackage());
                             medicalViewDialog.setVisible(true);
                         }

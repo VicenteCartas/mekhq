@@ -63,6 +63,7 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import megamek.codeUtilities.ObjectUtility;
 import megamek.logging.MMLogger;
 import mekhq.campaign.Campaign;
@@ -87,6 +88,7 @@ public class AdvancedScoutingCampaignOptionsChangedConfirmationDialog extends JD
     private final Campaign campaign;
 
     public AdvancedScoutingCampaignOptionsChangedConfirmationDialog(Campaign campaign) {
+        super(UIUtil.dialogOwner(null));
         this.campaignIcon = campaign.getCampaignFactionIcon();
         this.campaign = campaign;
 
@@ -101,7 +103,6 @@ public class AdvancedScoutingCampaignOptionsChangedConfirmationDialog extends JD
         pack();
         setLocationRelativeTo(null);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 

@@ -176,7 +176,6 @@ public class EditPersonnelInjuriesDialog extends JDialog {
         EditInjuryEntryDialog editInjuryEntryDialog = new EditInjuryEntryDialog(frame,
               true,
               new Injury(campaign.getLocalDate()));
-        editInjuryEntryDialog.setAlwaysOnTop(true);
         editInjuryEntryDialog.setVisible(true);
         if (null != editInjuryEntryDialog.getEntry()) {
             person.addInjury(editInjuryEntryDialog.getEntry());
@@ -188,7 +187,6 @@ public class EditPersonnelInjuriesDialog extends JDialog {
         Injury entry = injuryModel.getEntryAt(injuriesTable.getSelectedRow());
         if (null != entry) {
             EditInjuryEntryDialog editInjuryEntryDialog = new EditInjuryEntryDialog(frame, true, entry);
-            editInjuryEntryDialog.setAlwaysOnTop(true);
             editInjuryEntryDialog.setVisible(true);
             refreshTable();
         }
