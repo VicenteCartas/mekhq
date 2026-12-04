@@ -60,6 +60,7 @@ import javax.swing.event.HyperlinkEvent;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import megamek.logging.MMLogger;
 import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.Factions;
@@ -112,6 +113,7 @@ public class FactionSelectionDialog extends JDialog {
      */
     public FactionSelectionDialog(JDialog parent, ImageIcon campaignIcon, FactionStandings factionStandings,
           LocalDate today) {
+        super(UIUtil.dialogOwner(parent));
         this.campaignIcon = campaignIcon;
         this.today = today;
         this.factionStandings = factionStandings;
@@ -205,7 +207,6 @@ public class FactionSelectionDialog extends JDialog {
         pack();
         setLocationRelativeTo(parent);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 

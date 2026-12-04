@@ -163,7 +163,7 @@ public class EditSpecialAbilityDialog extends JDialog {
         panAbility.add(new JLabel("<html><b>Invalid Abilities</b></html>"), gridBagConstraints);
         JButton btnEditInvalid = new JButton("Edit Invalid Abilities");
         btnEditInvalid.addActionListener(evt -> {
-            SelectAbilitiesDialog sad = new SelectAbilitiesDialog(null, invalidAbilities, allSPAs);
+            SelectAbilitiesDialog sad = new SelectAbilitiesDialog(this, invalidAbilities, allSPAs);
             sad.setVisible(true);
             if (!sad.wasCancelled()) {
                 invalidAbilities = sad.getSelected();
@@ -195,7 +195,7 @@ public class EditSpecialAbilityDialog extends JDialog {
         panAbility.add(new JLabel("<html><b>Removed Abilities</b></html>"), gridBagConstraints);
         JButton btnEditRemove = new JButton("Edit Removed Abilities");
         btnEditRemove.addActionListener(evt -> {
-            SelectAbilitiesDialog sad = new SelectAbilitiesDialog(null, removeAbilities, allSPAs);
+            SelectAbilitiesDialog sad = new SelectAbilitiesDialog(this, removeAbilities, allSPAs);
             sad.setVisible(true);
             if (!sad.wasCancelled()) {
                 removeAbilities = sad.getSelected();
@@ -286,7 +286,7 @@ public class EditSpecialAbilityDialog extends JDialog {
     private JButton getBtnEditPreparerAbility() {
         JButton btnEditPreparerAbility = new JButton("Edit Prerequisite Abilities");
         btnEditPreparerAbility.addActionListener(evt -> {
-            SelectAbilitiesDialog sad = new SelectAbilitiesDialog(null, prerequisiteAbilities, allSPAs);
+            SelectAbilitiesDialog sad = new SelectAbilitiesDialog(this, prerequisiteAbilities, allSPAs);
             sad.setVisible(true);
             if (!sad.wasCancelled()) {
                 prerequisiteAbilities = sad.getSelected();
@@ -400,7 +400,7 @@ public class EditSpecialAbilityDialog extends JDialog {
     private JButton getBtnAddSkillPrerequisite() {
         JButton btnAddSkillPrerequisite = new JButton("Add Skill Prerequisite");
         btnAddSkillPrerequisite.addActionListener(evt -> {
-            EditSkillPreRequisiteDialog newSkillPrerequisiteDialog = new EditSkillPreRequisiteDialog(null,
+            EditSkillPreRequisiteDialog newSkillPrerequisiteDialog = new EditSkillPreRequisiteDialog(this,
                   new SkillPrerequisite());
             newSkillPrerequisiteDialog.setVisible(true);
             if (!newSkillPrerequisiteDialog.wasCancelled() && !newSkillPrerequisiteDialog.getPrereq().isEmpty()) {
@@ -509,7 +509,7 @@ public class EditSpecialAbilityDialog extends JDialog {
     }
 
     private void editSkillPreRequisite(int i) {
-        EditSkillPreRequisiteDialog newSkillPrerequisiteDialog = new EditSkillPreRequisiteDialog(null,
+        EditSkillPreRequisiteDialog newSkillPrerequisiteDialog = new EditSkillPreRequisiteDialog(this,
               prerequisiteSkills.get(i));
         newSkillPrerequisiteDialog.setVisible(true);
         if (!newSkillPrerequisiteDialog.wasCancelled() && !newSkillPrerequisiteDialog.getPrereq().isEmpty()) {

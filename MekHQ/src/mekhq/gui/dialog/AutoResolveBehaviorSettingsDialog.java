@@ -73,7 +73,6 @@ public class AutoResolveBehaviorSettingsDialog
      */
     public AutoResolveBehaviorSettingsDialog(final JFrame frame, final Campaign campaign) {
         super(frame, campaign.getPlayerForce().getName() + "@AI", campaign.getAutoResolveBehaviorSettings(), null);
-        setAlwaysOnTop(true);
         setCampaign(campaign);
     }
 

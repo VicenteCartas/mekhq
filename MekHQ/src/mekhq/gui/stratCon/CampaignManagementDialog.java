@@ -69,6 +69,7 @@ public class CampaignManagementDialog extends JDialog {
           MekHQ.getMHQOptions().getLocale());
 
     public CampaignManagementDialog(StratConTab parent) {
+        super(UIUtil.dialogOwner(parent));
         this.parent = parent;
         this.setTitle("Manage SP/CVP");
         initializeUI();

@@ -38,8 +38,10 @@ import java.io.PrintWriter;
 import java.text.ParseException;
 import java.util.Enumeration;
 import java.util.UUID;
+import javax.swing.JFrame;
 
 import megamek.Version;
+import megamek.client.ui.util.UIUtil;
 import megamek.common.options.IOption;
 import megamek.common.options.IOptionGroup;
 import megamek.logging.MMLogger;
@@ -226,7 +228,8 @@ public class CreateCharacterStoryPoint extends StoryPoint {
     public void start() {
         super.start();
         Person person = createPerson();
-        final CreateCharacterDialog personDialog = new CreateCharacterDialog(null,
+        JFrame ownerFrame = UIUtil.dialogOwnerFrame(null) instanceof JFrame frame ? frame : null;
+        final CreateCharacterDialog personDialog = new CreateCharacterDialog(ownerFrame,
               true,
               person,
               getCampaign(),

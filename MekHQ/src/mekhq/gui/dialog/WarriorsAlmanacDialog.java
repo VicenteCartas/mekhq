@@ -56,6 +56,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
 
+import megamek.client.ui.util.UIUtil;
 import megamek.common.enums.TechBase;
 import megamek.common.ui.EnhancedTabbedPane;
 import mekhq.campaign.Campaign;
@@ -166,7 +167,7 @@ public class WarriorsAlmanacDialog {
 
     private void showAlmanac(int gameYear, List<WarriorsAlmanacEntry> partsEntries,
           List<WarriorsAlmanacEntry> unitsEntries) {
-        final JDialog dialog = new JDialog();
+        final JDialog dialog = new JDialog(UIUtil.dialogOwner(null));
         dialog.setTitle(getFormattedTextAt(RESOURCE_BUNDLE, "WarriorsAlmanacDialog.dialogTitle",
               String.valueOf(gameYear)));
         dialog.setLayout(new BorderLayout());

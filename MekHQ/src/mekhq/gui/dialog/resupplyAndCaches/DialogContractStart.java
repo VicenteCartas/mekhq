@@ -40,6 +40,7 @@ import static mekhq.utilities.MHQInternationalization.getFormattedTextAt;
 import java.util.UUID;
 import javax.swing.JDialog;
 
+import megamek.client.ui.util.UIUtil;
 import megamek.common.units.Entity;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.force.Formation;
@@ -70,6 +71,7 @@ public class DialogContractStart extends JDialog {
      * @param contract the active contract.
      */
     public DialogContractStart(Campaign campaign, AbstractContract contract) {
+        super(UIUtil.dialogOwner(null));
         this.campaign = campaign;
         this.contract = contract;
 

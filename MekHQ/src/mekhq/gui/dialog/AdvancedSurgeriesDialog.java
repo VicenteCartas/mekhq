@@ -83,6 +83,7 @@ import jakarta.annotation.Nullable;
 import megamek.client.ui.WrapLayout;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
+import megamek.client.ui.util.UIUtil;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
 import mekhq.Utilities;
@@ -418,6 +419,7 @@ public class AdvancedSurgeriesDialog extends JDialog {
      */
     public AdvancedSurgeriesDialog(Campaign campaign, CampaignGUI campaignGUI, @Nullable Person patient,
           boolean isGMMode) {
+        super(UIUtil.dialogOwner(campaignGUI == null ? null : campaignGUI.getFrame()));
         this.patient = patient;
         this.campaign = campaign;
         this.currentLocation = patient == null ?

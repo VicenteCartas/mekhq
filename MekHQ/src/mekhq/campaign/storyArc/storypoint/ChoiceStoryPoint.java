@@ -37,8 +37,10 @@ import java.text.ParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Map.Entry;
+import javax.swing.JFrame;
 
 import megamek.Version;
+import megamek.client.ui.util.UIUtil;
 import megamek.logging.MMLogger;
 import mekhq.campaign.Campaign;
 import mekhq.gui.dialog.StoryChoiceDialog;
@@ -81,7 +83,8 @@ public class ChoiceStoryPoint extends DialogStoryPoint {
     @Override
     public void start() {
         super.start();
-        final StoryChoiceDialog choiceDialog = new StoryChoiceDialog(null, this);
+        JFrame ownerFrame = UIUtil.dialogOwnerFrame(null) instanceof JFrame frame ? frame : null;
+        final StoryChoiceDialog choiceDialog = new StoryChoiceDialog(ownerFrame, this);
         choiceDialog.setVisible(true);
         chosen = choiceDialog.getChoice();
         complete();

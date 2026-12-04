@@ -57,6 +57,7 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.HyperlinkEvent;
 
+import megamek.client.ui.util.UIUtil;
 import megamek.logging.MMLogger;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.campaignOptions.CampaignOption;
@@ -112,6 +113,7 @@ public class GMTools extends JDialog {
      * @since 0.50.07
      */
     public GMTools(JDialog parent, Campaign campaign) {
+        super(UIUtil.dialogOwner(parent));
         this.campaign = campaign;
         this.campaignIcon = campaign.getCampaignFactionIcon();
         this.campaignFaction = campaign.getPlayerForce().getFaction();
@@ -152,7 +154,6 @@ public class GMTools extends JDialog {
         pack();
         setLocationRelativeTo(parent);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 

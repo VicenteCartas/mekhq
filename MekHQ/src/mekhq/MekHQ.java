@@ -496,7 +496,7 @@ public class MekHQ implements GameListener {
 
         // on Mac, override standard behavior of the added main menu, this is different for MML and MHQ
         if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_ABOUT)) {
-            Desktop.getDesktop().setAboutHandler(e -> new MekHQAboutDialog(null).show());
+            Desktop.getDesktop().setAboutHandler(e -> new MekHQAboutDialog(UIUtil.dialogOwner(null)).show());
         }
 
         // Finally, let's handle startup

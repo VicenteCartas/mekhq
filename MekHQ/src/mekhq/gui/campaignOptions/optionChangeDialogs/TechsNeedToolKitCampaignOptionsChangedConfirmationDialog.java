@@ -59,6 +59,7 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.personnel.quartermaster.EquipmentKitIssuer;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
@@ -80,6 +81,7 @@ public class TechsNeedToolKitCampaignOptionsChangedConfirmationDialog extends JD
     private final Campaign campaign;
 
     public TechsNeedToolKitCampaignOptionsChangedConfirmationDialog(Campaign campaign) {
+        super(UIUtil.dialogOwner(null));
         this.campaignIcon = campaign.getCampaignFactionIcon();
         this.campaign = campaign;
 
@@ -94,7 +96,6 @@ public class TechsNeedToolKitCampaignOptionsChangedConfirmationDialog extends JD
         pack();
         setLocationRelativeTo(null);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 

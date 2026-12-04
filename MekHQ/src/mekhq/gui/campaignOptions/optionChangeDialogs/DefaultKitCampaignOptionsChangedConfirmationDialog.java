@@ -57,6 +57,7 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.enums.DailyReportType;
@@ -95,6 +96,7 @@ public class DefaultKitCampaignOptionsChangedConfirmationDialog extends JDialog 
      * @since 0.51.01
      */
     public DefaultKitCampaignOptionsChangedConfirmationDialog(Campaign campaign, List<Change> changes) {
+        super(UIUtil.dialogOwner(null));
         this.campaignIcon = campaign.getCampaignFactionIcon();
         this.campaign = campaign;
         this.changes = changes;
@@ -110,7 +112,6 @@ public class DefaultKitCampaignOptionsChangedConfirmationDialog extends JDialog 
         pack();
         setLocationRelativeTo(null);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 

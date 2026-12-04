@@ -38,19 +38,20 @@ import static mekhq.utilities.MHQInternationalization.getText;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridLayout;
+import java.awt.Window;
 import java.util.Hashtable;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
-import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.WindowConstants;
 
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
+import megamek.client.ui.util.UIUtil;
 import megamek.common.enums.SkillLevel;
 import megamek.common.ui.FastJScrollPane;
 import megamek.logging.MMLogger;
@@ -71,8 +72,8 @@ public class EditSkillPreRequisiteDialog extends JDialog {
     private final Hashtable<String, JComboBox<SkillLevel>> skillLevels = new Hashtable<>();
     private final Hashtable<String, JCheckBox> skillChecks = new Hashtable<>();
 
-    public EditSkillPreRequisiteDialog(final JFrame frame, final SkillPrerequisite pre) {
-        super(frame, true);
+    public EditSkillPreRequisiteDialog(final Window frame, final SkillPrerequisite pre) {
+        super(UIUtil.dialogOwner(frame), ModalityType.APPLICATION_MODAL);
         cancelled = false;
         prereq = pre;
         initComponents();

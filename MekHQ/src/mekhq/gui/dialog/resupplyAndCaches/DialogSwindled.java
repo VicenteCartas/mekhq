@@ -54,6 +54,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
 import megamek.client.generator.RandomCallsignGenerator;
+import megamek.client.ui.util.UIUtil;
 import megamek.common.compute.Compute;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.mission.resupplyAndCaches.Resupply;
@@ -110,6 +111,7 @@ public class DialogSwindled extends JDialog {
      *                 the player's information.
      */
     public DialogSwindled(Resupply resupply) {
+        super(UIUtil.dialogOwner(null));
         final Campaign campaign = resupply.getCampaign();
 
         setTitle(getFormattedTextAt(RESOURCE_BUNDLE, "incomingTransmission.title"));

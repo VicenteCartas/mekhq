@@ -237,7 +237,6 @@ public class RetirementDefectionDialog extends JDialog {
 
         setLocationRelativeTo(gui.getFrame());
         setUserPreferences(doRetirement);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 
@@ -997,7 +996,6 @@ public class RetirementDefectionDialog extends JDialog {
         // Formating
         dialog.setSize(UIUtil.scaleForGUI(400, 200));
         dialog.setLocationRelativeTo(gui.getFrame());
-        dialog.setAlwaysOnTop(true);
         dialog.setVisible(true);
     }
 }

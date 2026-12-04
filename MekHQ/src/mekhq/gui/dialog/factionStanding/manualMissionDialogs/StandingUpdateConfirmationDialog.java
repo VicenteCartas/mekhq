@@ -53,6 +53,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
+import megamek.client.ui.util.UIUtil;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
 import mekhq.gui.baseComponents.roundedComponents.RoundedLineBorder;
 
@@ -82,6 +83,7 @@ public class StandingUpdateConfirmationDialog extends JDialog {
      * @since 0.50.07
      */
     public StandingUpdateConfirmationDialog(JDialog parent, ImageIcon campaignIcon, boolean updateWasSuccess) {
+        super(UIUtil.dialogOwner(parent));
         this.campaignIcon = campaignIcon;
         this.updateWasSuccess = updateWasSuccess;
 
@@ -103,7 +105,6 @@ public class StandingUpdateConfirmationDialog extends JDialog {
         pack();
         setLocationRelativeTo(parent);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 

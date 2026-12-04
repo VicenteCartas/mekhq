@@ -61,6 +61,7 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.personnel.Person;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
@@ -79,6 +80,7 @@ public class VeterancyAwardsCampaignOptionsChangedConfirmationDialog extends JDi
     private final List<String> reports = new ArrayList<>();
 
     public VeterancyAwardsCampaignOptionsChangedConfirmationDialog(Campaign campaign) {
+        super(UIUtil.dialogOwner(null));
         this.campaignIcon = campaign.getCampaignFactionIcon();
         this.campaign = campaign;
 
@@ -93,7 +95,6 @@ public class VeterancyAwardsCampaignOptionsChangedConfirmationDialog extends JDi
         pack();
         setLocationRelativeTo(null);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 

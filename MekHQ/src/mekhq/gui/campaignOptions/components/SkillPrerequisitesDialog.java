@@ -292,7 +292,7 @@ public class SkillPrerequisitesDialog extends JDialog {
     }
 
     private void addSkillSet() {
-        EditSkillPreRequisiteDialog dialog = new EditSkillPreRequisiteDialog(null, new SkillPrerequisite());
+        EditSkillPreRequisiteDialog dialog = new EditSkillPreRequisiteDialog(this, new SkillPrerequisite());
         dialog.setVisible(true);
         if (!dialog.wasCancelled() && !dialog.getPrereq().isEmpty()) {
             prerequisiteSkills.add(dialog.getPrereq());
@@ -308,7 +308,7 @@ public class SkillPrerequisitesDialog extends JDialog {
     }
 
     private void editSkillSet(int index) {
-        EditSkillPreRequisiteDialog dialog = new EditSkillPreRequisiteDialog(null, prerequisiteSkills.get(index));
+        EditSkillPreRequisiteDialog dialog = new EditSkillPreRequisiteDialog(this, prerequisiteSkills.get(index));
         dialog.setVisible(true);
         if (!dialog.wasCancelled() && !dialog.getPrereq().isEmpty()) {
             prerequisiteSkills.set(index, dialog.getPrereq());

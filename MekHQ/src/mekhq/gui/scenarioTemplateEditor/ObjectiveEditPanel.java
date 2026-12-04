@@ -47,6 +47,7 @@ import javax.swing.border.LineBorder;
 
 import jakarta.annotation.Nullable;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import megamek.common.OffBoardDirection;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.mission.scenarios.ObjectiveEffect;
@@ -110,6 +111,7 @@ public class ObjectiveEditPanel extends JDialog {
      */
     public ObjectiveEditPanel(List<ScenarioObjective> objectives, Collection<String> forceIds, Component owner,
           Runnable onSaved) {
+        super(UIUtil.dialogOwner(owner));
         this.objectives = objectives;
         this.forceIds = forceIds;
         originalObjective = null;
@@ -135,6 +137,7 @@ public class ObjectiveEditPanel extends JDialog {
      */
     public ObjectiveEditPanel(List<ScenarioObjective> objectives, ScenarioObjective objective,
           Collection<String> forceIds, Component owner, Runnable onSaved) {
+        super(UIUtil.dialogOwner(owner));
         this.objectives = objectives;
         this.forceIds = forceIds;
         originalObjective = objective;

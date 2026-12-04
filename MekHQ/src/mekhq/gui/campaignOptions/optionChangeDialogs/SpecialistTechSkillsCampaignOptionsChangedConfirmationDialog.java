@@ -59,6 +59,7 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.events.persons.PersonChangedEvent;
@@ -85,6 +86,7 @@ public class SpecialistTechSkillsCampaignOptionsChangedConfirmationDialog extend
     private final Campaign campaign;
 
     public SpecialistTechSkillsCampaignOptionsChangedConfirmationDialog(Campaign campaign) {
+        super(UIUtil.dialogOwner(null));
         this.campaignIcon = campaign.getCampaignFactionIcon();
         this.campaign = campaign;
 
@@ -99,7 +101,6 @@ public class SpecialistTechSkillsCampaignOptionsChangedConfirmationDialog extend
         pack();
         setLocationRelativeTo(null);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 

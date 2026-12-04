@@ -59,6 +59,7 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.enums.DailyReportType;
 import mekhq.campaign.reputation.chaosReputation.ChaosReputation;
@@ -82,6 +83,7 @@ public class ChaosReputationCampaignOptionsChangedConfirmationDialog extends JDi
     private final Campaign campaign;
 
     public ChaosReputationCampaignOptionsChangedConfirmationDialog(Campaign campaign) {
+        super(UIUtil.dialogOwner(null));
         this.campaignIcon = campaign.getCampaignFactionIcon();
         this.campaign = campaign;
 
@@ -96,7 +98,6 @@ public class ChaosReputationCampaignOptionsChangedConfirmationDialog extends JDi
         pack();
         setLocationRelativeTo(null);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 

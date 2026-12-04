@@ -153,6 +153,7 @@ public class FactionStandingReport extends JDialog {
      * @since 0.50.07
      */
     public FactionStandingReport(final JFrame frame, final Campaign campaign) {
+        super(UIUtil.dialogOwner(frame));
         this.frame = frame;
         this.campaign = campaign;
         this.today = campaign.getLocalDate();

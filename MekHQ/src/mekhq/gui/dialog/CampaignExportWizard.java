@@ -47,6 +47,7 @@ import javax.swing.*;
 import megamek.SuiteOptions;
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
+import megamek.client.ui.util.UIUtil;
 import megamek.common.equipment.AmmoType;
 import megamek.common.icons.Camouflage;
 import megamek.common.ui.FastJScrollPane;
@@ -119,6 +120,7 @@ public class CampaignExportWizard extends JDialog {
     }
 
     public CampaignExportWizard(MekHQ app, Campaign c) {
+        super(UIUtil.dialogOwner(null));
         this.app = app;
         chkExportState.setText(resourceMap.getString("chkExportSettings.text"));
         chkExportState.setToolTipText(resourceMap.getString("chkExportSettings.tooltip"));

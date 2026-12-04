@@ -60,6 +60,7 @@ import javax.swing.text.DefaultFormatterFactory;
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
+import megamek.client.ui.util.UIUtil;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
 
@@ -130,7 +131,8 @@ public class DateChooser extends JDialog implements ActionListener, FocusListene
      * @param date         LocalDate instance that will be the initial date for this dialog
      */
     public DateChooser(JDialog parentDialog, LocalDate date) {
-        super(parentDialog, resources.getString("DateChooser.title"), true);
+        super(UIUtil.dialogOwner(parentDialog), resources.getString("DateChooser.title"),
+              ModalityType.APPLICATION_MODAL);
         initialize(parentDialog, date);
     }
 
@@ -141,7 +143,8 @@ public class DateChooser extends JDialog implements ActionListener, FocusListene
      * @param date  LocalDate instance that will be the initial date for this dialog
      */
     public DateChooser(JFrame owner, LocalDate date) {
-        super(owner, resources.getString("DateChooser.title"), true);
+        super(UIUtil.dialogOwner(owner), resources.getString("DateChooser.title"),
+              ModalityType.APPLICATION_MODAL);
         initialize(owner, date);
     }
 
@@ -595,8 +598,7 @@ public class DateChooser extends JDialog implements ActionListener, FocusListene
             JOptionPane optionPane = new JOptionPane(message, JOptionPane.WARNING_MESSAGE, JOptionPane.DEFAULT_OPTION);
 
             // Creating a JDialog from the optionPane and setting it always on top
-            JDialog dialog = optionPane.createDialog(resources.getString("invalidDate.title"));
-            dialog.setAlwaysOnTop(true);
+            JDialog dialog = optionPane.createDialog(this, resources.getString("invalidDate.title"));
             dialog.setVisible(true);
 
             setVisible(true);
@@ -665,7 +667,7 @@ public class DateChooser extends JDialog implements ActionListener, FocusListene
               resources.getString(reference + ".tooltip")));
         panelDescriptionContainer.add(panelDescription);
 
-        JDialog turningPointsDialog = new JDialog();
+        JDialog turningPointsDialog = new JDialog(UIUtil.dialogOwner(this));
         turningPointsDialog.setTitle(resources.getString("turningPoints.title"));
         turningPointsDialog.setModalityType(ModalityType.APPLICATION_MODAL);
 
@@ -706,7 +708,6 @@ public class DateChooser extends JDialog implements ActionListener, FocusListene
 
         // set turningPointsDialog size and location, and make it visible
         turningPointsDialog.setResizable(false);
-        turningPointsDialog.setAlwaysOnTop(true);
         turningPointsDialog.pack();
         turningPointsDialog.setMinimumSize(turningPointsDialog.getSize());
         turningPointsDialog.setLocationRelativeTo(null);

@@ -53,6 +53,7 @@ import javax.swing.ListSelectionModel;
 
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
+import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.MekHQ;
 import mekhq.campaign.events.DeploymentChangedEvent;
@@ -95,6 +96,7 @@ public class ForceTemplateAssignmentDialog extends JDialog {
     public ForceTemplateAssignmentDialog(CampaignGUI gui, Vector<Formation> assignedFormations,
           Vector<Unit> assignedUnits,
           AtBDynamicScenario scenario) {
+        super(UIUtil.dialogOwner(gui.getFrame()));
         currentFormationVector = assignedFormations;
         currentUnitVector = assignedUnits;
 

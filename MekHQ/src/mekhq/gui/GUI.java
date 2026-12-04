@@ -32,11 +32,15 @@
  */
 package mekhq.gui;
 
+import java.awt.Dialog;
 import java.awt.FileDialog;
+import java.awt.Frame;
+import java.awt.Window;
 import java.io.File;
 import java.util.Optional;
 import javax.swing.JFrame;
 
+import megamek.client.ui.util.UIUtil;
 import mekhq.io.FileType;
 
 /**
@@ -75,7 +79,9 @@ public class GUI {
 
     private static Optional<File> awtFileDialog(JFrame parent, String title, FileType fileType, String directoryPath,
           String saveFilename) {
-        FileDialog fd = new FileDialog(parent, title);
+        Window owner = UIUtil.dialogOwner(parent);
+        FileDialog fd = (owner instanceof Dialog dialog) ? new FileDialog(dialog, title)
+              : new FileDialog((owner instanceof Frame frame) ? frame : null, title);
         fd.setDirectory(directoryPath);
         if (saveFilename != null) {
             fd.setMode(FileDialog.SAVE);

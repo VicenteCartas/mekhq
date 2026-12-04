@@ -64,6 +64,7 @@ import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import megamek.logging.MMLogger;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.universe.Faction;
@@ -121,6 +122,7 @@ public class SupportCapabilityShortfallDialog extends JDialog {
     }
 
     private SupportCapabilityShortfallDialog(Campaign campaign, Faction faction, List<CapabilityShortfall> shortfalls) {
+        super(UIUtil.dialogOwner(null));
         this.campaignIcon = campaign.getCampaignFactionIcon();
         this.campaign = campaign;
         this.faction = faction;

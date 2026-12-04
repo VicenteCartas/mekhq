@@ -64,6 +64,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.ScrollPaneConstants;
 
+import megamek.client.ui.util.UIUtil;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.mission.contract.AbstractContract;
 import mekhq.campaign.mission.contract.contractData.ContractMoraleLevel;
@@ -111,7 +112,7 @@ public class DialogItinerary {
         String title = getFormattedTextAt(RESOURCE_BUNDLE, "dialog.title");
 
         // Create a custom dialog
-        JDialog dialog = new JDialog();
+        JDialog dialog = new JDialog(UIUtil.dialogOwner(null));
         dialog.setTitle(title);
         dialog.setLayout(new BorderLayout());
         dialog.setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);

@@ -75,6 +75,7 @@ import megamek.client.ui.dialogs.iconChooser.PortraitChooserDialog;
 import megamek.client.ui.panels.DialogOptionComponentYPanel;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
+import megamek.client.ui.util.UIUtil;
 import megamek.codeUtilities.MathUtility;
 import megamek.common.enums.Gender;
 import megamek.common.equipment.EquipmentType;
@@ -1136,8 +1137,8 @@ public class CreateCharacterDialog extends JDialog implements DialogOptionListen
         portraitButton.setPreferredSize(new Dimension(72, 72));
         portraitButton.setName("portrait");
         portraitButton.addActionListener(e -> {
-            final PortraitChooserDialog portraitDialog = new PortraitChooserDialog(null, portrait);
-            portraitDialog.setAlwaysOnTop(true);
+            JFrame ownerFrame = UIUtil.dialogOwnerFrame(this) instanceof JFrame jFrame ? jFrame : null;
+            final PortraitChooserDialog portraitDialog = new PortraitChooserDialog(ownerFrame, portrait);
             if (portraitDialog.showDialog().isConfirmed()) {
                 portrait = portraitDialog.getSelectedItem();
                 portraitButton.setIcon(portraitDialog.getSelectedItem().getImageIcon());

@@ -65,6 +65,7 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.campaignOptions.CampaignOption;
@@ -102,6 +103,7 @@ public class AltAdvancedMedicalCampaignOptionsChangedConfirmationDialog extends 
     private JCheckBox chkProtoMekPilots;
 
     public AltAdvancedMedicalCampaignOptionsChangedConfirmationDialog(Campaign campaign) {
+        super(UIUtil.dialogOwner(null));
         this.campaignIcon = campaign.getCampaignFactionIcon();
         this.campaign = campaign;
 
@@ -115,7 +117,6 @@ public class AltAdvancedMedicalCampaignOptionsChangedConfirmationDialog extends 
         pack();
         setLocationRelativeTo(null);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 

@@ -69,6 +69,7 @@ import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
+import megamek.client.ui.util.UIUtil;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
@@ -153,6 +154,7 @@ public class PersonnelMarketDialog extends JDialog {
      * @since 0.50.06
      */
     public PersonnelMarketDialog(NewPersonnelMarket market) {
+        super(UIUtil.dialogOwner(market.getCampaign().getGUI().getFrame()));
         this.market = market;
         this.campaign = market.getCampaign();
         this.campaignOptions = campaign.getCampaignOptions();

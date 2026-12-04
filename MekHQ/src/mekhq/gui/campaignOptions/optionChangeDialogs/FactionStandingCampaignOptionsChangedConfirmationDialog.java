@@ -64,6 +64,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.event.HyperlinkEvent;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.util.UIUtil;
 import mekhq.campaign.mission.contract.AbstractContract;
 import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.factionStanding.FactionStandings;
@@ -120,6 +121,7 @@ public class FactionStandingCampaignOptionsChangedConfirmationDialog extends JDi
     public FactionStandingCampaignOptionsChangedConfirmationDialog(ImageIcon campaignIcon, Faction campaignFaction,
           LocalDate today, FactionStandings factionStandings, Collection<AbstractContract> missions,
           boolean isFactionStandingEnabled, double regardMultiplier) {
+        super(UIUtil.dialogOwner(null));
         this.campaignIcon = campaignIcon;
         this.campaignFaction = campaignFaction;
         this.today = today;
@@ -158,7 +160,6 @@ public class FactionStandingCampaignOptionsChangedConfirmationDialog extends JDi
         pack();
         setLocationRelativeTo(null);
         setModal(true);
-        setAlwaysOnTop(true);
         setVisible(true);
     }
 
