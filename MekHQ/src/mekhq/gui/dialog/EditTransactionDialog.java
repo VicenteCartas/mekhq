@@ -56,6 +56,7 @@ import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenFormField;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -195,6 +196,14 @@ public class EditTransactionDialog extends JDialog implements ActionListener, Fo
         l.setConstraints(descriptionField, c);
         panel.add(descriptionField);
 
+        if (cardForm) {
+            // The card shows the same inputs with their labels above them
+            return TokenFormField.column(
+                  TokenFormField.row(new TokenFormField(amountLabel.getText(), amountField),
+                        new TokenFormField(dateLabel.getText(), dateButton)),
+                  TokenFormField.row(new TokenFormField(categoryLabel.getText(), categoryCombo),
+                        new TokenFormField(descriptionLabel.getText(), descriptionField)));
+        }
         return panel;
     }
 
@@ -252,7 +261,7 @@ public class EditTransactionDialog extends JDialog implements ActionListener, Fo
     @Override
     public void setVisible(boolean visible) {
         if (visible && cardForm) {
-            TokenDialogs.form(getOwner(), getTitle(), Width.LARGE, panMain, saveButton.getText(), this::save);
+            TokenDialogs.form(getOwner(), getTitle(), Width.MEDIUM, panMain, saveButton.getText(), this::save);
             return;
         }
         super.setVisible(visible);

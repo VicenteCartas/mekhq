@@ -42,7 +42,6 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -53,6 +52,7 @@ import javax.swing.ListSelectionModel;
 
 import megamek.client.ratgenerator.MissionRole;
 import megamek.common.ui.FastJScrollPane;
+import mekhq.gui.utilities.SectionBorders;
 
 /**
  * Editor for a force's role choices. The user selects one or more {@link MissionRole}s (filtered to those valid for the
@@ -77,7 +77,7 @@ public class RoleSetEditorPanel extends JPanel {
     }
 
     private void initComponents() {
-        setBorder(BorderFactory.createTitledBorder(getTextAt(RESOURCE_BUNDLE, "RoleSetEditorPanel.title")));
+        setBorder(SectionBorders.titled(getTextAt(RESOURCE_BUNDLE, "RoleSetEditorPanel.title")));
 
         lstRolePicker.setModel(new DefaultListModel<>());
         lstRolePicker.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);

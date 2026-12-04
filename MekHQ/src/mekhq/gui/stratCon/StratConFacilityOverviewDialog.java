@@ -45,7 +45,6 @@ import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import javax.swing.BorderFactory;
 import javax.swing.JDialog;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -71,6 +70,7 @@ import mekhq.campaign.digitalGM.stratCon.facility.StratConFacilitySupply;
 import mekhq.campaign.mission.contract.AbstractContract;
 import mekhq.gui.StratConTab;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
+import mekhq.gui.utilities.SectionBorders;
 
 /**
  * Lists every facility the player knows of on a contract's StratCon map, with who holds it, its state and what is
@@ -129,9 +129,9 @@ public class StratConFacilityOverviewDialog extends JDialog {
         JTable eventTable = createTable(eventModel, eventLocations, false);
 
         JScrollPane facilityPane = new JScrollPane(facilityTable);
-        facilityPane.setBorder(BorderFactory.createTitledBorder(getTextAt(RESOURCE_BUNDLE, "overview.facilities")));
+        facilityPane.setBorder(SectionBorders.titled(getTextAt(RESOURCE_BUNDLE, "overview.facilities")));
         JScrollPane eventPane = new JScrollPane(eventTable);
-        eventPane.setBorder(BorderFactory.createTitledBorder(getTextAt(RESOURCE_BUNDLE, "overview.upcoming")));
+        eventPane.setBorder(SectionBorders.titled(getTextAt(RESOURCE_BUNDLE, "overview.upcoming")));
 
         JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, facilityPane, eventPane);
         splitPane.setResizeWeight(0.6);

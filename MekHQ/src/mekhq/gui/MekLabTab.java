@@ -39,7 +39,6 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.io.File;
 import java.util.ResourceBundle;
-import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -111,6 +110,7 @@ import mekhq.campaign.parts.Refit;
 import mekhq.campaign.unit.Unit;
 import mekhq.campaign.work.WorkTimeEstimate;
 import mekhq.gui.enums.MHQTabType;
+import mekhq.gui.utilities.SectionBorders;
 import mekhq.utilities.ReportingUtilities;
 
 public class MekLabTab extends CampaignGuiTab {
@@ -196,7 +196,7 @@ public class MekLabTab extends CampaignGuiTab {
         GridBagConstraints c = new GridBagConstraints();
         JPanel refitPanel = new JPanel();
         refitPanel.setLayout(new BoxLayout(refitPanel, BoxLayout.PAGE_AXIS));
-        refitPanel.setBorder(BorderFactory.createTitledBorder("Refit Statistics"));
+        refitPanel.setBorder(SectionBorders.titled("Refit Statistics"));
 
         lblRefit = new JLabel();
         lblTime = new JLabel();
@@ -207,7 +207,7 @@ public class MekLabTab extends CampaignGuiTab {
 
         JPanel statPanel = new JPanel();
         statPanel.setLayout(new BoxLayout(statPanel, BoxLayout.PAGE_AXIS));
-        statPanel.setBorder(BorderFactory.createTitledBorder("Unit Statistics"));
+        statPanel.setBorder(SectionBorders.titled("Unit Statistics"));
         lblMove = new JLabel();
         lblBV = new JLabel();
         lblTons = new JLabel();
@@ -219,7 +219,7 @@ public class MekLabTab extends CampaignGuiTab {
 
         shoppingPanel = new JPanel();
         shoppingPanel.setLayout(new BoxLayout(shoppingPanel, BoxLayout.PAGE_AXIS));
-        shoppingPanel.setBorder(BorderFactory.createTitledBorder("Needed Parts"));
+        shoppingPanel.setBorder(SectionBorders.titled("Needed Parts"));
 
         lblName = new JLabel();
         c.gridx = 0;

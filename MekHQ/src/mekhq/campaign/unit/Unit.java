@@ -178,6 +178,7 @@ import mekhq.campaign.unit.enums.TransporterType;
 import mekhq.campaign.utilities.CampaignTransportUtilities;
 import mekhq.campaign.work.IAcquisitionWork;
 import mekhq.campaign.work.IPartWork;
+import mekhq.gui.utilities.RowFlag;
 import mekhq.utilities.MHQXMLUtility;
 import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
@@ -5877,62 +5878,45 @@ public class Unit implements ITechnology, ILocatable {
     }
 
     public Color determineForegroundColor(String type) {
-        if (isDeployed()) {
-            return MekHQ.getMHQOptions().getDeployedForeground();
-        } else if (!isPresent()) {
-            return MekHQ.getMHQOptions().getInTransitForeground();
-        } else if (isQueuedForTravel(getCampaign().getCampaignLocationManager())) {
-            return MekHQ.getMHQOptions().getQueuedForTravelForeground();
-        } else if (isPendingRefit()) {
-            return MekHQ.getMHQOptions().getPendingRefitForeground();
-        } else if (isRefitting()) {
-            return MekHQ.getMHQOptions().getRefittingForeground();
-        } else if (isMothballing()) {
-            return MekHQ.getMHQOptions().getMothballingForeground();
-        } else if (isMothballed()) {
-            return MekHQ.getMHQOptions().getMothballedForeground();
-        } else if (getCampaign().getCampaignOptions().get(CampaignOption.CHECK_MAINTENANCE) && isUnmaintained()) {
-            return MekHQ.getMHQOptions().getUnmaintainedForeground();
-        } else if (!isRepairable()) {
-            return MekHQ.getMHQOptions().getNotRepairableForeground();
-        } else if (!isFunctional()) {
-            return MekHQ.getMHQOptions().getNonFunctionalForeground();
-        } else if (hasPartsNeedingFixing()) {
-            return MekHQ.getMHQOptions().getNeedsPartsFixedForeground();
-        } else if (getTotalCrewSize() < getFullCrewSize()) {
-            return MekHQ.getMHQOptions().getUncrewedForeground();
-        } else {
-            return UIManager.getColor(type + ".Foreground");
-        }
+        RowFlag flag = determineRowFlag();
+        return (flag == null) ? UIManager.getColor(type + ".Foreground") : flag.foreground();
     }
 
     public Color determineBackgroundColor(String type) {
+        RowFlag flag = determineRowFlag();
+        return (flag == null) ? UIManager.getColor(type + ".Background") : flag.background();
+    }
+
+    /**
+     * @return the most important state that flags this unit's row, or {@code null} if none applies
+     */
+    public @Nullable RowFlag determineRowFlag() {
         if (isDeployed()) {
-            return MekHQ.getMHQOptions().getDeployedBackground();
+            return RowFlag.DEPLOYED;
         } else if (!isPresent()) {
-            return MekHQ.getMHQOptions().getInTransitBackground();
+            return RowFlag.IN_TRANSIT;
         } else if (isQueuedForTravel(getCampaign().getCampaignLocationManager())) {
-            return MekHQ.getMHQOptions().getQueuedForTravelBackground();
+            return RowFlag.QUEUED_FOR_TRAVEL;
         } else if (isPendingRefit()) {
-            return MekHQ.getMHQOptions().getPendingRefitBackground();
+            return RowFlag.PENDING_REFIT;
         } else if (isRefitting()) {
-            return MekHQ.getMHQOptions().getRefittingBackground();
+            return RowFlag.REFITTING;
         } else if (isMothballing()) {
-            return MekHQ.getMHQOptions().getMothballingBackground();
+            return RowFlag.MOTHBALLING;
         } else if (isMothballed()) {
-            return MekHQ.getMHQOptions().getMothballedBackground();
+            return RowFlag.MOTHBALLED;
         } else if (getCampaign().getCampaignOptions().get(CampaignOption.CHECK_MAINTENANCE) && isUnmaintained()) {
-            return MekHQ.getMHQOptions().getUnmaintainedBackground();
+            return RowFlag.UNMAINTAINED;
         } else if (!isRepairable()) {
-            return MekHQ.getMHQOptions().getNotRepairableBackground();
+            return RowFlag.NOT_REPAIRABLE;
         } else if (!isFunctional()) {
-            return MekHQ.getMHQOptions().getNonFunctionalBackground();
+            return RowFlag.NON_FUNCTIONAL;
         } else if (hasPartsNeedingFixing()) {
-            return MekHQ.getMHQOptions().getNeedsPartsFixedBackground();
+            return RowFlag.NEEDS_PARTS_FIXED;
         } else if (getTotalCrewSize() < getFullCrewSize()) {
-            return MekHQ.getMHQOptions().getUncrewedBackground();
+            return RowFlag.UNCREWED;
         } else {
-            return UIManager.getColor(type + ".Background");
+            return null;
         }
     }
 

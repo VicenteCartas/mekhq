@@ -46,6 +46,7 @@ import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.UUID;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -54,6 +55,10 @@ import javax.swing.WindowConstants;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogPane.Width;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenFormField;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -72,6 +77,8 @@ public class AddOrEditKillEntryDialog extends JDialog {
 
     private final JFrame frame;
     private final int operationType;
+    private final boolean cardForm;
+    private ResourceBundle resourceMap;
     private Kill kill;
     private LocalDate date;
     private final UUID missionId;
@@ -111,6 +118,7 @@ public class AddOrEditKillEntryDialog extends JDialog {
         this.scenarioId = this.kill.getScenarioId();
         this.forceId = this.kill.getForceId();
         this.operationType = operationType;
+        cardForm = modal && TokenLafDefaults.isActive();
         initComponents();
         setLocationRelativeTo(parent);
         setUserPreferences();
@@ -123,7 +131,7 @@ public class AddOrEditKillEntryDialog extends JDialog {
     private void initComponents() {
         GridBagConstraints gridBagConstraints;
 
-        final ResourceBundle resourceMap = ResourceBundle.getBundle("mekhq.resources.AddOrEditKillEntryDialog",
+        resourceMap = ResourceBundle.getBundle("mekhq.resources.AddOrEditKillEntryDialog",
               MekHQ.getMHQOptions().getLocale());
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setName("Form");
@@ -347,6 +355,33 @@ public class AddOrEditKillEntryDialog extends JDialog {
         }
 
         this.setVisible(false);
+    }
+
+    /**
+     * Under a MegaMek theme a modal dialog shows as a card over the window in use, so it can't hide behind it, with
+     * the same inputs and their labels above them.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible && cardForm) {
+            JComponent body = TokenFormField.column(
+                  TokenFormField.row(new TokenFormField(resourceMap.getString("lblKill.text"), txtKill),
+                        new TokenFormField(resourceMap.getString("lblKiller.text"), txtKiller)),
+                  TokenFormField.row(new TokenFormField(resourceMap.getString("lblDate.text"), btnDate),
+                        new TokenFormField(resourceMap.getString("lblMissionId.text"), cboMissionId)),
+                  new TokenFormField(resourceMap.getString("lblScenarioId.text"), cboScenarioId));
+            boolean confirmed = TokenDialogs.form(getOwner(), getTitle(), Width.LARGE, body,
+                  resourceMap.getString("btnOK.text"), () -> {
+                      btnOKActionPerformed(null);
+                      return true;
+                  });
+            if (!confirmed) {
+                kill = null;
+            }
+            dispose();
+            return;
+        }
+        super.setVisible(visible);
     }
 
     private void btnCloseActionPerformed(ActionEvent evt) {

@@ -43,6 +43,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 
 import mekhq.MekHQ;
 import mekhq.campaign.finances.Loan;
+import mekhq.gui.utilities.RowFlag;
 
 /**
  * A table model for displaying active loans
@@ -157,8 +158,8 @@ public class LoanTableModel extends DataTableModel<Loan> {
                 setToolTipText(null);
             } else {
                 if (loan.isOverdue()) {
-                    setForeground(MekHQ.getMHQOptions().getLoanOverdueForeground());
-                    setBackground(MekHQ.getMHQOptions().getLoanOverdueBackground());
+                    setForeground(RowFlag.LOAN_OVERDUE.foreground());
+                    setBackground(RowFlag.LOAN_OVERDUE.background());
                     setToolTipText(getTextAt(GUI_RESOURCE_BUNDLE, "colorReason.loan.overdue"));
                 } else {
                     setBackground(UIManager.getColor("Table.background"));

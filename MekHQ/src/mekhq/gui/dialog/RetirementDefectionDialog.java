@@ -88,6 +88,7 @@ import mekhq.gui.model.UnitAssignmentTableModel;
 import mekhq.gui.sorter.FormattedNumberSorter;
 import mekhq.gui.sorter.PersonRankStringSorter;
 import mekhq.gui.sorter.WeightClassSorter;
+import mekhq.gui.utilities.SectionBorders;
 import mekhq.utilities.ReportingUtilities;
 
 /**
@@ -275,8 +276,7 @@ public class RetirementDefectionDialog extends JDialog {
             txtInstructions.setText(resourceMap.getString("txtInstructions.Results.text"));
         }
 
-        txtInstructions.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "txtInstructions.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtInstructions.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtInstructions.title")));
 
         /* Overview Panel */
         if (doRetirement) {

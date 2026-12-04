@@ -58,6 +58,7 @@ import javax.swing.text.html.HTMLDocument;
 import javax.swing.text.html.HTMLEditorKit;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenBadge;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.design.swing.TokenToast;
@@ -889,6 +890,9 @@ public final class RepairTab extends CampaignGuiTab implements ITechWorkPanel {
         ignoreUnitTable = true;
         servicedUnitModel.setData(serviceable);
         ignoreUnitTable = false;
+        if (getCampaignGui() != null) {
+            getCampaignGui().setTabCount(this, serviceable.size(), TokenBadge.Tone.ACCENT);
+        }
 
         if (!focusOnUnit(uuid)) {
             refreshTaskList();

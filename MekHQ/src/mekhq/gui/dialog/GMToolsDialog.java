@@ -94,6 +94,7 @@ import mekhq.gui.baseComponents.DefaultMHQScrollablePanel;
 import mekhq.gui.displayWrappers.ClanDisplay;
 import mekhq.gui.displayWrappers.FactionDisplay;
 import mekhq.gui.panels.LayeredFormationIconCreationPanel;
+import mekhq.gui.utilities.SectionBorders;
 
 public class GMToolsDialog extends AbstractMHQDialogBasic {
     private static final MMLogger LOGGER = MMLogger.create(GMToolsDialog.class);
@@ -602,7 +603,7 @@ public class GMToolsDialog extends AbstractMHQDialogBasic {
     private JPanel createDicePanel() {
         // Create the Panel
         final JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString("dicePanel.title")));
+        panel.setBorder(SectionBorders.titled(resources.getString("dicePanel.title")));
         panel.setName("dicePanel");
 
         // Create the Constraints
@@ -685,7 +686,7 @@ public class GMToolsDialog extends AbstractMHQDialogBasic {
     private JPanel createRATPanel() {
         // Create the Panel
         final JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString("ratPanel.title")));
+        panel.setBorder(SectionBorders.titled(resources.getString("ratPanel.title")));
         panel.setName("ratPanel");
 
         // Create the Constraints
@@ -840,7 +841,7 @@ public class GMToolsDialog extends AbstractMHQDialogBasic {
     private JPanel createNamePanel() {
         // Create the Panel
         final JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString("namePanel.title")));
+        panel.setBorder(SectionBorders.titled(resources.getString("namePanel.title")));
         panel.setName("namePanel");
 
         // Create the Constraints
@@ -983,7 +984,7 @@ public class GMToolsDialog extends AbstractMHQDialogBasic {
     private JPanel createCallsignPanel() {
         // Create the Panel
         final JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString("callsignPanel.title")));
+        panel.setBorder(SectionBorders.titled(resources.getString("callsignPanel.title")));
         panel.setName("callsignPanel");
 
         // Create the Constraints
@@ -1075,7 +1076,7 @@ public class GMToolsDialog extends AbstractMHQDialogBasic {
     private JPanel createCompanyName() {
         // Create the Panel
         final JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString("companyNamePanel.title")));
+        panel.setBorder(SectionBorders.titled(resources.getString("companyNamePanel.title")));
         panel.setName("companyNamePanel");
 
         // Create the Constraints
@@ -1166,7 +1167,7 @@ public class GMToolsDialog extends AbstractMHQDialogBasic {
     private JPanel createBloodnamePanel() {
         // Create the Panel
         final JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString("bloodnamePanel.title")));
+        panel.setBorder(SectionBorders.titled(resources.getString("bloodnamePanel.title")));
         panel.setName("bloodnamePanel");
 
         // Create the Constraints

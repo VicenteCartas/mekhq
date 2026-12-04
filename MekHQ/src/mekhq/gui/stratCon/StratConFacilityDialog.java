@@ -63,6 +63,7 @@ import mekhq.campaign.digitalGM.stratCon.facility.StratConFacilitySupply.SupplyS
 import mekhq.campaign.mission.contract.AbstractContract;
 import mekhq.campaign.mission.scenarios.ScenarioForceTemplate.ForceAlignment;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
+import mekhq.gui.utilities.SectionBorders;
 
 /**
  * Shows everything about one StratCon facility in one place: who holds it and its state, as far as the player knows
@@ -323,7 +324,7 @@ public class StratConFacilityDialog extends JDialog {
     private JComponent createOrdersPanel() {
         JPanel ordersPanel = new JPanel();
         ordersPanel.setLayout(new BoxLayout(ordersPanel, BoxLayout.Y_AXIS));
-        ordersPanel.setBorder(BorderFactory.createTitledBorder(getTextAt(RESOURCE_BUNDLE, "dialog.orders")));
+        ordersPanel.setBorder(SectionBorders.titled(getTextAt(RESOURCE_BUNDLE, "dialog.orders")));
         ordersPanel.setAlignmentX(LEFT_ALIGNMENT);
 
         if (!StratConFacilityOperations.isEnabled(campaign)) {
@@ -433,7 +434,7 @@ public class StratConFacilityDialog extends JDialog {
 
         JPanel underwayPanel = new JPanel();
         underwayPanel.setLayout(new BoxLayout(underwayPanel, BoxLayout.Y_AXIS));
-        underwayPanel.setBorder(BorderFactory.createTitledBorder(getTextAt(RESOURCE_BUNDLE, "dialog.underway")));
+        underwayPanel.setBorder(SectionBorders.titled(getTextAt(RESOURCE_BUNDLE, "dialog.underway")));
         underwayPanel.setAlignmentX(LEFT_ALIGNMENT);
         for (StratConFacilityOrder order : ordersHere) {
             JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT));

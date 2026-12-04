@@ -37,7 +37,6 @@ import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.event.ActionEvent;
 import java.util.ResourceBundle;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JSpinner;
@@ -46,12 +45,14 @@ import javax.swing.WindowConstants;
 
 import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenFormField;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
 import mekhq.campaign.personnel.Person;
+import mekhq.gui.utilities.SectionBorders;
 
 /**
  * Provides an editor for the number of hits sustained by a person, when advanced medical rules are not in use.
@@ -64,6 +65,7 @@ public class EditPersonnelHitsDialog extends JDialog {
     private final transient ResourceBundle resourceMap = ResourceBundle.getBundle(
           "mekhq.resources.EditPersonnelHitsDialog", MekHQ.getMHQOptions().getLocale());
     private JSpinner spinnerHits;
+    private TokenFormField hitsField;
 
     public EditPersonnelHitsDialog(final Frame frame, final boolean modal, final Person person) {
         super(frame, modal);
@@ -86,9 +88,12 @@ public class EditPersonnelHitsDialog extends JDialog {
 
         SpinnerNumberModel spinnerModel = new SpinnerNumberModel(person.getHits(), 0, 5, 1);
         spinnerHits.setModel(spinnerModel);
-        spinnerHits.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "spinnerHits.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
-        getContentPane().add(spinnerHits, BorderLayout.CENTER);
+        if (cardForm) {
+            hitsField = new TokenFormField(resourceMap.getString("spinnerHits.title"), spinnerHits);
+        } else {
+            spinnerHits.setBorder(SectionBorders.titledPadded(resourceMap.getString("spinnerHits.title")));
+            getContentPane().add(spinnerHits, BorderLayout.CENTER);
+        }
 
         btnOK.setText(resourceMap.getString("btnOK.text"));
         btnOK.setName("btnOK");
@@ -126,7 +131,7 @@ public class EditPersonnelHitsDialog extends JDialog {
     @Override
     public void setVisible(boolean visible) {
         if (visible && cardForm) {
-            TokenDialogs.form(getOwner(), getTitle(), Width.SMALL, spinnerHits, resourceMap.getString("btnOK.text"), () -> {
+            TokenDialogs.form(getOwner(), getTitle(), Width.SMALL, hitsField, resourceMap.getString("btnOK.text"), () -> {
                 person.setHits((Integer) spinnerHits.getModel().getValue());
                 return true;
             });

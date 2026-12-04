@@ -79,6 +79,7 @@ import mekhq.gui.model.BotForceTableModel;
 import mekhq.gui.model.LootTableModel;
 import mekhq.gui.model.ObjectiveTableModel;
 import mekhq.gui.utilities.MarkdownEditorPanel;
+import mekhq.gui.utilities.SectionBorders;
 
 /**
  * @author Taharqa
@@ -355,14 +356,12 @@ public class CustomizeScenarioDialog extends JDialog {
         initObjectivesPanel(resourceMap);
         panObjectives.setPreferredSize(new Dimension(400, 150));
         panObjectives.setMinimumSize(new Dimension(400, 150));
-        panObjectives.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "panObjectives.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        panObjectives.setBorder(SectionBorders.titledPadded(resourceMap.getString("panObjectives.title")));
 
         initLootPanel(resourceMap, gui);
         panLoot.setPreferredSize(new Dimension(400, 150));
         panLoot.setMinimumSize(new Dimension(400, 150));
-        panLoot.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "panLoot.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        panLoot.setBorder(SectionBorders.titledPadded(resourceMap.getString("panLoot.title")));
 
         initOtherForcesPanel(resourceMap);
         panOtherForces.setPreferredSize(new Dimension(600, 300));
@@ -588,7 +587,7 @@ public class CustomizeScenarioDialog extends JDialog {
 
         panDeploymentLimits = new JPanel(new GridBagLayout());
         panDeploymentLimits.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0),
-              BorderFactory.createTitledBorder(resourceMap.getString("panDeploymentLimits.title"))));
+              SectionBorders.titled(resourceMap.getString("panDeploymentLimits.title"))));
 
         JPanel panButtons = new JPanel(new GridLayout(0, 2));
         JButton btnEditLimits = new JButton(resourceMap.getString("btnEditLimits.text"));
@@ -698,7 +697,7 @@ public class CustomizeScenarioDialog extends JDialog {
         panPlanetaryConditions.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(0,
               0,
               10,
-              0), BorderFactory.createTitledBorder(resourceMap.getString("panPlanetaryConditions.title"))));
+              0), SectionBorders.titled(resourceMap.getString("panPlanetaryConditions.title"))));
 
         JButton btnPlanetaryConditions = new JButton(resourceMap.getString("btnPlanetaryConditions.text"));
         btnPlanetaryConditions.addActionListener(evt -> changePlanetaryConditions());
@@ -838,7 +837,7 @@ public class CustomizeScenarioDialog extends JDialog {
     private void initMapPanel(ResourceBundle resourceMap) {
         panMap = new JPanel(new GridBagLayout());
         panMap.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0),
-              BorderFactory.createTitledBorder(resourceMap.getString("panMap.title"))));
+              SectionBorders.titled(resourceMap.getString("panMap.title"))));
 
         JButton btnMapSettings = new JButton(resourceMap.getString("btnMapSettings.text"));
         btnMapSettings.addActionListener(evt -> changeMapSettings());

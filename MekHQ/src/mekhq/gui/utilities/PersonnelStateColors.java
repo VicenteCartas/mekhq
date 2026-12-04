@@ -38,7 +38,6 @@ import java.util.List;
 
 import jakarta.annotation.Nullable;
 import mekhq.MHQOptions;
-import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.campaignOptions.CampaignOption;
 import mekhq.campaign.campaignOptions.CampaignOptions;
@@ -51,7 +50,8 @@ import mekhq.utilities.MHQInternationalization;
  * Picks the row colors used to flag a person's state (absent, deployed, injured, fatigued, and so on) in personnel
  * tables, so every table highlights the same states in the same way.
  *
- * <p>The colors themselves are user-configurable through {@link MHQOptions}.</p>
+ * <p>The colors come from {@link RowFlag}: user-configurable through {@link MHQOptions}, or the status washes of the
+ * MegaMek themes.</p>
  *
  * @author Illiani
  * @since 0.51.01
@@ -118,52 +118,51 @@ public class PersonnelStateColors {
           List<ColorReason> colorReasons, List<String> jobs) {
         // Set color based on priority (first match wins for display color)
         // But collect ALL applicable reasons for tooltip
-        MHQOptions mhqOptions = MekHQ.getMHQOptions();
         CampaignOptions campaignOptions = campaign.getCampaignOptions();
 
         ComponentColors cellColors = null;
         if (person.getStatus().isAbsent()) {
             colorReasons.add(new ColorReason("colorReason.personnel.absent"));
-            cellColors = mhqOptions.getAbsentColors();
+            cellColors = RowFlag.ABSENT.colors();
         }
         if (person.getStatus().isDepartedUnit()) {
             colorReasons.add(new ColorReason("colorReason.personnel.departed"));
-            cellColors = (cellColors == null) ? mhqOptions.getGoneColors() : cellColors;
+            cellColors = (cellColors == null) ? RowFlag.GONE.colors() : cellColors;
         }
         if (person.isDeployed()) {
             colorReasons.add(new ColorReason("colorReason.personnel.deployed"));
-            cellColors = (cellColors == null) ? mhqOptions.getDeployedColors() : cellColors;
+            cellColors = (cellColors == null) ? RowFlag.DEPLOYED.colors() : cellColors;
         }
         if (person.isQueuedForTravel(campaign.getCampaignLocationManager())) {
             colorReasons.add(new ColorReason("colorReason.personnel.queuedForTravel"));
-            cellColors = (cellColors == null) ? mhqOptions.getQueuedForTravelColors() : cellColors;
+            cellColors = (cellColors == null) ? RowFlag.QUEUED_FOR_TRAVEL.colors() : cellColors;
         }
         if (PersonnelStatus.computeIsAwayFromMainForce(campaign, person)) {
             colorReasons.add(new ColorReason("colorReason.personnel.awayFromMainForce"));
-            cellColors = (cellColors == null) ? mhqOptions.getAwayFromMainForceColors() : cellColors;
+            cellColors = (cellColors == null) ? RowFlag.AWAY_FROM_MAIN_FORCE.colors() : cellColors;
         }
         if (campaignOptions.isUseAdvancedMedical() ? person.hasInjuries(true) : (person.getHits() > 0)) {
             colorReasons.add(new ColorReason(INJURED_REASON_KEY));
-            cellColors = (cellColors == null) ? mhqOptions.getInjuredColors() : cellColors;
+            cellColors = (cellColors == null) ? RowFlag.INJURED.colors() : cellColors;
         }
         if (person.isPregnant()) {
             colorReasons.add(new ColorReason("colorReason.personnel.pregnant"));
-            cellColors = (cellColors == null) ? mhqOptions.getPregnantColors() : cellColors;
+            cellColors = (cellColors == null) ? RowFlag.PREGNANT.colors() : cellColors;
         }
         if (campaignOptions.get(CampaignOption.USE_FATIGUE) &&
                   (getEffectiveFatigue(person, campaign) >= FATIGUE_HIGHLIGHT_THRESHOLD)) {
             colorReasons.add(new ColorReason("colorReason.personnel.fatigued"));
-            cellColors = (cellColors == null) ? mhqOptions.getFatiguedColors() : cellColors;
+            cellColors = (cellColors == null) ? RowFlag.FATIGUED.colors() : cellColors;
         }
         // A tech in the middle of a job keeps spending time on it every day until it is done
         for (String job : jobs) {
             colorReasons.add(new ColorReason(WORKING_REASON_KEY, List.of(job)));
-            cellColors = (cellColors == null) ? mhqOptions.getWorkingColors() : cellColors;
+            cellColors = (cellColors == null) ? RowFlag.WORKING.colors() : cellColors;
         }
         boolean isUseAlternativeAdvancedMedical = campaignOptions.get(CampaignOption.USE_ALTERNATIVE_ADVANCED_MEDICAL);
         if (person.hasNonProstheticPermanentInjuries(isUseAlternativeAdvancedMedical)) {
             colorReasons.add(new ColorReason("colorReason.personnel.healedInjuries"));
-            cellColors = (cellColors == null) ? mhqOptions.getHealedInjuriesColors() : cellColors;
+            cellColors = (cellColors == null) ? RowFlag.HEALED_INJURIES.colors() : cellColors;
         }
         return cellColors;
     }

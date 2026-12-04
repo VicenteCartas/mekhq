@@ -49,6 +49,7 @@ import jakarta.annotation.Nullable;
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenFormField;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import mekhq.MekHQ;
 
@@ -144,13 +145,18 @@ public class PopupValueChoiceDialog extends JDialog implements WindowListener {
         getContentPane().setLayout(new BorderLayout());
         panValue = new JPanel(new BorderLayout());
 
-        if (instructions != null) {
+        if (cardForm) {
+            // The card's title asks the question, and the instructions label the value
+            panValue.add(instructions != null ? new TokenFormField(instructions, value) : value, BorderLayout.CENTER);
+        } else if (instructions != null) {
             JLabel lblInstructions = new JLabel(instructions);
             lblInstructions.setBorder(BorderFactory.createEmptyBorder(scaleForGUI(5), scaleForGUI(5), scaleForGUI(5),
                   scaleForGUI(5)));
             panValue.add(lblInstructions, BorderLayout.PAGE_START);
         }
-        panValue.add(value, BorderLayout.CENTER);
+        if (!cardForm) {
+            panValue.add(value, BorderLayout.CENTER);
+        }
         getContentPane().add(panValue, BorderLayout.CENTER);
         if (!cardForm) {
             getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnDone, btnCancel) : pnlButton,

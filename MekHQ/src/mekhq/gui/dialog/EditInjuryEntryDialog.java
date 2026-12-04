@@ -40,22 +40,26 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
+import java.util.List;
 import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.UUID;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.WindowConstants;
 
 import jakarta.annotation.Nonnull;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenFormField;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -65,6 +69,7 @@ import mekhq.campaign.personnel.Injury;
 import mekhq.campaign.personnel.InjuryType;
 import mekhq.campaign.personnel.medical.BodyLocation;
 import mekhq.gui.model.FilterableComboBoxModel;
+import mekhq.gui.utilities.SectionBorders;
 
 /**
  * @author Ralgith
@@ -85,9 +90,16 @@ public class EditInjuryEntryDialog extends JDialog {
 
     private FilterableComboBoxModel<InjuryTypeChoice> ddTypeModel;
 
+    private final boolean cardForm;
+    private JPanel cardBody;
+    private TokenFormField daysField;
+    private TokenFormField hitsField;
+    private ResourceBundle resourceMap;
+
     public EditInjuryEntryDialog(final JFrame frame, final boolean modal, final Injury injury) {
         super(frame, modal);
         this.injury = injury;
+        cardForm = TokenLafDefaults.isActive();
         initComponents();
         setLocationRelativeTo(frame);
         setUserPreferences();
@@ -143,7 +155,7 @@ public class EditInjuryEntryDialog extends JDialog {
         JPanel panBtn = new JPanel();
         JPanel panMain = new JPanel();
 
-        final ResourceBundle resourceMap = ResourceBundle.getBundle("mekhq.resources.EditInjuryEntryDialog",
+        resourceMap = ResourceBundle.getBundle("mekhq.resources.EditInjuryEntryDialog",
               MekHQ.getMHQOptions().getLocale());
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setName("Form");
@@ -155,8 +167,7 @@ public class EditInjuryEntryDialog extends JDialog {
         txtDays.setText(Integer.toString(injury.getTime()));
         txtDays.setName("txtDays");
         txtDays.setEditable(true);
-        txtDays.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder("Days Remaining"),
-              BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtDays.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtDays.title")));
         txtDays.setPreferredSize(new Dimension(250, 75));
         txtDays.setMinimumSize(new Dimension(250, 75));
         gridBagConstraints = new GridBagConstraints();
@@ -171,8 +182,7 @@ public class EditInjuryEntryDialog extends JDialog {
 
         ddLocation.setName("ddLocation");
         ddLocation.setEditable(false);
-        ddLocation.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder("Location on Body"),
-              BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        ddLocation.setBorder(SectionBorders.titledPadded(resourceMap.getString("ddLocation.title")));
         ddLocation.setPreferredSize(new Dimension(250, 75));
         ddLocation.setMinimumSize(new Dimension(250, 75));
         ddLocation.addActionListener(evt -> {
@@ -197,8 +207,7 @@ public class EditInjuryEntryDialog extends JDialog {
 
         ddType.setName("ddType");
         ddType.setEditable(false);
-        ddType.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder("Type of Injury"),
-              BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        ddType.setBorder(SectionBorders.titledPadded(resourceMap.getString("ddType.title")));
         ddType.setPreferredSize(new Dimension(250, 75));
         ddType.setMinimumSize(new Dimension(250, 75));
         gridBagConstraints = new GridBagConstraints();
@@ -216,8 +225,7 @@ public class EditInjuryEntryDialog extends JDialog {
         txtFluff.setEditable(true);
         txtFluff.setLineWrap(true);
         txtFluff.setWrapStyleWord(true);
-        txtFluff.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder("Fluff Message"),
-              BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtFluff.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtFluff.title")));
         txtFluff.setPreferredSize(new Dimension(250, 75));
         txtFluff.setMinimumSize(new Dimension(250, 75));
         gridBagConstraints = new GridBagConstraints();
@@ -233,8 +241,7 @@ public class EditInjuryEntryDialog extends JDialog {
         txtHits.setText(Integer.toString(injury.getHits()));
         txtHits.setName("txtHits");
         txtHits.setEditable(true);
-        txtHits.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder("Number of Hits"),
-              BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtHits.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtHits.title")));
         txtHits.setPreferredSize(new Dimension(250, 75));
         txtHits.setMinimumSize(new Dimension(250, 75));
         gridBagConstraints = new GridBagConstraints();
@@ -250,8 +257,7 @@ public class EditInjuryEntryDialog extends JDialog {
         ddPermanent.setSelectedIndex(injury.isPermanent() ? 0 : 1);
         ddPermanent.setName("ddPermanent");
         ddPermanent.setEditable(false);
-        ddPermanent.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder("Is Permanent"),
-              BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        ddPermanent.setBorder(SectionBorders.titledPadded(resourceMap.getString("ddPermanent.title")));
         ddPermanent.setPreferredSize(new Dimension(250, 75));
         ddPermanent.setMinimumSize(new Dimension(250, 75));
         gridBagConstraints = new GridBagConstraints();
@@ -267,8 +273,7 @@ public class EditInjuryEntryDialog extends JDialog {
         ddWorkedOn.setSelectedIndex(injury.isWorkedOn() ? 0 : 1);
         ddWorkedOn.setName("ddWorkedOn");
         ddWorkedOn.setEditable(false);
-        ddWorkedOn.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder("Doctor Has Worked On"),
-              BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        ddWorkedOn.setBorder(SectionBorders.titledPadded(resourceMap.getString("ddWorkedOn.title")));
         ddWorkedOn.setPreferredSize(new Dimension(250, 75));
         ddWorkedOn.setMinimumSize(new Dimension(250, 75));
         gridBagConstraints = new GridBagConstraints();
@@ -284,8 +289,7 @@ public class EditInjuryEntryDialog extends JDialog {
         ddExtended.setSelectedIndex(injury.getExtended() ? 0 : 1);
         ddExtended.setName("ddExtended");
         ddExtended.setEditable(true);
-        ddExtended.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder("Was Extended Time"),
-              BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        ddExtended.setBorder(SectionBorders.titledPadded(resourceMap.getString("ddExtended.title")));
         ddExtended.setPreferredSize(new Dimension(250, 75));
         ddExtended.setMinimumSize(new Dimension(250, 75));
         gridBagConstraints = new GridBagConstraints();
@@ -315,7 +319,71 @@ public class EditInjuryEntryDialog extends JDialog {
 
         getContentPane().add(panMain, BorderLayout.CENTER);
         getContentPane().add(panBtn, BorderLayout.PAGE_END);
+        if (cardForm) {
+            buildCardBody();
+        }
         pack();
+    }
+
+    /** The card shows the same inputs with their labels above them, in place of their titled borders. */
+    private void buildCardBody() {
+        for (JComponent input : List.of(txtDays, ddLocation, ddType, txtFluff, txtHits, ddPermanent, ddWorkedOn,
+              ddExtended)) {
+            input.setBorder(null);
+            input.updateUI();
+            input.setPreferredSize(null);
+            input.setMinimumSize(null);
+        }
+        txtFluff.setRows(4);
+        daysField = new TokenFormField(resourceMap.getString("txtDays.title"), txtDays);
+        hitsField = new TokenFormField(resourceMap.getString("txtHits.title"), txtHits);
+        cardBody = TokenFormField.column(
+              TokenFormField.row(new TokenFormField(resourceMap.getString("ddLocation.title"), ddLocation),
+                    new TokenFormField(resourceMap.getString("ddType.title"), ddType)),
+              TokenFormField.row(daysField, hitsField),
+              TokenFormField.row(new TokenFormField(resourceMap.getString("ddPermanent.title"), ddPermanent),
+                    new TokenFormField(resourceMap.getString("ddWorkedOn.title"), ddWorkedOn),
+                    new TokenFormField(resourceMap.getString("ddExtended.title"), ddExtended)),
+              new TokenFormField(resourceMap.getString("txtFluff.title"), new JScrollPane(txtFluff)));
+    }
+
+    /**
+     * Under a MegaMek theme a modal dialog shows as a card over the window in use, so it can't hide behind it, and
+     * waits like a modal dialog.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible && cardForm) {
+            if (!TokenDialogs.form(getOwner(), getTitle(), Width.LARGE, cardBody,
+                  resourceMap.getString("btnOkay.text"), this::acceptCard)) {
+                injury = null;
+            }
+            dispose();
+            return;
+        }
+        super.setVisible(visible);
+    }
+
+    private boolean acceptCard() {
+        boolean daysValid = isWholeNumber(daysField, txtDays);
+        boolean hitsValid = isWholeNumber(hitsField, txtHits);
+        if (!daysValid || !hitsValid) {
+            (daysValid ? txtHits : txtDays).requestFocusInWindow();
+            return false;
+        }
+        btnOKActionPerformed(null);
+        return true;
+    }
+
+    private boolean isWholeNumber(TokenFormField field, JTextField input) {
+        try {
+            Integer.parseInt(input.getText().trim());
+            field.setError(null);
+            return true;
+        } catch (NumberFormatException ex) {
+            field.setError(resourceMap.getString("notANumber.error"));
+            return false;
+        }
     }
 
     /**
@@ -333,8 +401,8 @@ public class EditInjuryEntryDialog extends JDialog {
 
     private void btnOKActionPerformed(ActionEvent evt) {
         try {
-            injury.setTime(Integer.parseInt(txtDays.getText()));
-            injury.setHits(Integer.parseInt(txtHits.getText()));
+            injury.setTime(Integer.parseInt(txtDays.getText().trim()));
+            injury.setHits(Integer.parseInt(txtHits.getText().trim()));
             injury.setFluff(txtFluff.getText());
             injury.setLocation(((BodyLocationChoice) Objects.requireNonNull(ddLocation.getSelectedItem())).loc);
             injury.setType(((InjuryTypeChoice) Objects.requireNonNull(ddType.getSelectedItem())).type);

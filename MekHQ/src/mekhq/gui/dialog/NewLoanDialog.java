@@ -58,6 +58,7 @@ import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenFormField;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -69,6 +70,7 @@ import mekhq.campaign.campaignOptions.CampaignOption;
 import mekhq.campaign.finances.Loan;
 import mekhq.campaign.finances.Money;
 import mekhq.campaign.finances.enums.FinancialTerm;
+import mekhq.gui.utilities.SectionBorders;
 import mekhq.gui.utilities.SliderReadouts;
 
 /**
@@ -85,6 +87,8 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
     private final Money maxCollateralValue;
 
     private final boolean cardForm;
+    private JPanel cardBody;
+    private TokenFormField collateralField;
     private JPanel panMain;
     private JPanel panInfo;
     private JTextField txtName;
@@ -284,6 +288,9 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         choiceSchedule = new MMComboBox<>("choiceSchedule", FinancialTerm.values());
         choiceSchedule.setSelectedItem(loan.getFinancialTerm());
         choiceSchedule.addActionListener(this);
+        JComponent interestInput = withReadout(sldInterest, "sldInterest.readout");
+        JComponent collateralInput = withReadout(sldCollateral, "sldCollateral.readout");
+        JComponent lengthInput = withReadout(sldLength, "sldLength.readout");
 
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
@@ -324,7 +331,7 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        panMain.add(withReadout(sldInterest, "sldInterest.readout"), gridBagConstraints);
+        panMain.add(interestInput, gridBagConstraints);
 
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
@@ -341,7 +348,7 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        panMain.add(withReadout(sldCollateral, "sldCollateral.readout"), gridBagConstraints);
+        panMain.add(collateralInput, gridBagConstraints);
 
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
@@ -359,7 +366,7 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        panMain.add(withReadout(sldLength, "sldLength.readout"), gridBagConstraints);
+        panMain.add(lengthInput, gridBagConstraints);
 
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
@@ -403,6 +410,20 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         panBtn.add(btnCancel);
 
         getContentPane().add(panMain, BorderLayout.CENTER);
+        if (cardForm) {
+            // The card shows the same inputs with their labels above them
+            collateralField = new TokenFormField(resourceMap.getString("lblCollateral.text"), collateralInput);
+            cardBody = TokenFormField.column(
+                  TokenFormField.row(new TokenFormField(resourceMap.getString("lblName.text"), txtName),
+                        new TokenFormField(resourceMap.getString("lblReference.text"), txtNumber)),
+                  new TokenFormField(resourceMap.getString("lblPrincipal.text"), txtPrincipal),
+                  plusPanel,
+                  TokenFormField.row(new TokenFormField(resourceMap.getString("lblAnnualInterest.text"), interestInput),
+                        collateralField),
+                  TokenFormField.row(new TokenFormField(resourceMap.getString("lblLengthYears.text"), lengthInput),
+                        new TokenFormField(resourceMap.getString("lblPaymentSchedule.text"), choiceSchedule)),
+                  panInfo);
+        }
         if (!cardForm) {
             getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnAdd, btnCancel) : panBtn,
                   BorderLayout.PAGE_END);
@@ -429,7 +450,7 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
 
     private void setUpInfo() {
         panInfo.setLayout(new GridLayout());
-        panInfo.setBorder(BorderFactory.createTitledBorder(resourceMap.getString("detailsTitle.text")));
+        panInfo.setBorder(SectionBorders.titled(resourceMap.getString("detailsTitle.text")));
         refreshValues();
 
         JPanel panLeft = new JPanel(new GridBagLayout());
@@ -590,7 +611,11 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
     }
 
     private boolean addLoan() {
-        if (maxCollateralValue.isLessThan(loan.determineCollateralAmount())) {
+        if (collateralTooHigh()) {
+            if (cardForm) {
+                sldCollateral.requestFocusInWindow();
+                return false;
+            }
             TokenOptionPane.showMessageDialog(frame,
                   resourceMap.getString("addLoanErrorMessage.text"),
                   resourceMap.getString("addLoanErrorTitle.text"),
@@ -602,6 +627,15 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         return true;
     }
 
+    /** Whether the collateral is worth more than the campaign's assets; on the card it says so under the slider. */
+    private boolean collateralTooHigh() {
+        boolean tooHigh = maxCollateralValue.isLessThan(loan.determineCollateralAmount());
+        if (collateralField != null) {
+            collateralField.setError(tooHigh ? resourceMap.getString("addLoanErrorField.text") : null);
+        }
+        return tooHigh;
+    }
+
     /**
      * Under a MegaMek theme a modal dialog shows as a card over the window in use, so it can't hide behind it, and
      * waits like a modal dialog.
@@ -609,7 +643,7 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
     @Override
     public void setVisible(boolean visible) {
         if (visible && cardForm) {
-            TokenDialogs.form(getOwner(), getTitle(), Width.LARGE, panMain, resourceMap.getString("btnOkay.text"), this::addLoan);
+            TokenDialogs.form(getOwner(), getTitle(), Width.LARGE, cardBody, resourceMap.getString("btnOkay.text"), this::addLoan);
             return;
         }
         super.setVisible(visible);
@@ -696,12 +730,14 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
             }
         }
         refreshLoan(loan.getPrincipal());
+        collateralTooHigh();
     }
 
     private void adjustPrincipal(Money value) {
         Money newPrincipal = loan.getPrincipal().plus(value);
         refreshLoan(newPrincipal);
         checkMinusButtons();
+        collateralTooHigh();
     }
 
     private void checkMinusButtons() {

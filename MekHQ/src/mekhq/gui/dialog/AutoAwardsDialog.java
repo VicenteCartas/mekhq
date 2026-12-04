@@ -68,6 +68,7 @@ import mekhq.gui.CampaignGUI;
 import mekhq.gui.enums.PersonnelFilter;
 import mekhq.gui.model.AutoAwardsTableModel;
 import mekhq.gui.sorter.PersonRankStringSorter;
+import mekhq.gui.utilities.SectionBorders;
 
 public class AutoAwardsDialog extends JDialog {
     private static final MMLogger logger = MMLogger.create(AutoAwardsDialog.class);
@@ -138,9 +139,7 @@ public class AutoAwardsDialog extends JDialog {
         txtInstructions.setWrapStyleWord(true);
         txtInstructions.setLineWrap(true);
         txtInstructions.setText(resourceMap.getString("txtInstructions.text"));
-        txtInstructions.setBorder(BorderFactory.createCompoundBorder(
-              BorderFactory.createTitledBorder(resourceMap.getString("txtInstructions.title")),
-              BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtInstructions.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtInstructions.title")));
 
         imageAndInstructionsPanel.add(txtInstructions, BorderLayout.SOUTH);
         add(imageAndInstructionsPanel, BorderLayout.PAGE_START);

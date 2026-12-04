@@ -50,6 +50,7 @@ import mekhq.campaign.universe.Planet;
 import mekhq.campaign.universe.PlanetarySystem;
 import mekhq.gui.baseComponents.AbstractMHQPanel;
 import mekhq.gui.displayWrappers.FactionDisplay;
+import mekhq.gui.utilities.SectionBorders;
 
 /**
  * This is used to select a set of RandomOriginOptions. It requires either the faction or the ComboBox from which a
@@ -352,7 +353,7 @@ public class RandomOriginOptionsPanel extends AbstractMHQPanel {
         getChkRandomizeOrigin().doClick();
 
         // Layout the UI
-        setBorder(BorderFactory.createTitledBorder(resources.getString("RandomOriginOptionsPanel.title")));
+        setBorder(SectionBorders.titled(resources.getString("RandomOriginOptionsPanel.title")));
         setName("personnelRandomizationPanel");
         final GroupLayout layout = new GroupLayout(this);
         setLayout(layout);

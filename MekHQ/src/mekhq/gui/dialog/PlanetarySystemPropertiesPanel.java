@@ -62,6 +62,7 @@ import mekhq.campaign.universe.PlanetarySystem;
 import mekhq.campaign.universe.Satellite;
 import mekhq.campaign.universe.SourceableValue;
 import mekhq.campaign.universe.enums.PlanetaryType;
+import mekhq.gui.utilities.SectionBorders;
 
 /**
  * Form panel for editing low-risk static fields on a planetary system and its currently selected planet. Used by
@@ -216,8 +217,7 @@ final class PlanetarySystemPropertiesPanel extends JPanel {
 
     private JPanel buildGameplaySection() {
         JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString(
-              "PlanetarySystemEditorDialog.properties.gameplaySection")));
+        panel.setBorder(SectionBorders.titled(resources.getString("PlanetarySystemEditorDialog.properties.gameplaySection")));
         int row = 0;
         GridBagConstraints warningConstraints = new GridBagConstraints();
         warningConstraints.gridx = 0;
@@ -237,8 +237,7 @@ final class PlanetarySystemPropertiesPanel extends JPanel {
 
     private JPanel buildFlavorSection() {
         JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString(
-              "PlanetarySystemEditorDialog.properties.flavorSection")));
+        panel.setBorder(SectionBorders.titled(resources.getString("PlanetarySystemEditorDialog.properties.flavorSection")));
         int row = 0;
         addRow(panel, row++, "PlanetarySystemEditorDialog.properties.planetName", txtPlanetName);
         addRow(panel, row++, "PlanetarySystemEditorDialog.properties.planetType", cboPlanetType);
@@ -256,8 +255,7 @@ final class PlanetarySystemPropertiesPanel extends JPanel {
 
     private JPanel buildLandMassesSection() {
         JPanel panel = new JPanel(new BorderLayout(PADDING, PADDING));
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString(
-              "PlanetarySystemEditorDialog.properties.landmassSection")));
+        panel.setBorder(SectionBorders.titled(resources.getString("PlanetarySystemEditorDialog.properties.landmassSection")));
         FastJScrollPane scroll = new FastJScrollPane(tblLandMasses);
         scroll.setPreferredSize(new Dimension(0, UIUtil.scaleForGUI(110)));
         panel.add(scroll, BorderLayout.CENTER);
@@ -270,8 +268,7 @@ final class PlanetarySystemPropertiesPanel extends JPanel {
 
     private JPanel buildSatellitesSection() {
         JPanel panel = new JPanel(new BorderLayout(PADDING, PADDING));
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString(
-              "PlanetarySystemEditorDialog.properties.satelliteSection")));
+        panel.setBorder(SectionBorders.titled(resources.getString("PlanetarySystemEditorDialog.properties.satelliteSection")));
         FastJScrollPane scroll = new FastJScrollPane(tblSatellites);
         scroll.setPreferredSize(new Dimension(0, UIUtil.scaleForGUI(110)));
         panel.add(scroll, BorderLayout.CENTER);
@@ -290,8 +287,7 @@ final class PlanetarySystemPropertiesPanel extends JPanel {
 
     private JPanel buildSourcePanel() {
         JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString(
-              "PlanetarySystemEditorDialog.properties.sourceSection")));
+        panel.setBorder(SectionBorders.titled(resources.getString("PlanetarySystemEditorDialog.properties.sourceSection")));
         addRow(panel, 0, "PlanetarySystemEditorDialog.eventEditor.source", txtSource);
         addRow(panel, 1, "PlanetarySystemEditorDialog.eventEditor.version", txtVersion);
         return panel;

@@ -55,6 +55,7 @@ import mekhq.campaign.unit.ITransportAssignment;
 import mekhq.campaign.unit.Unit;
 import mekhq.gui.utilities.C3NetworkBadge;
 import mekhq.gui.utilities.EnhancedImagingBadge;
+import mekhq.gui.utilities.RowFlag;
 import mekhq.utilities.ReportingUtilities;
 
 public class ForceRenderer extends DefaultTreeCellRenderer {
@@ -193,16 +194,16 @@ public class ForceRenderer extends DefaultTreeCellRenderer {
             setText("<html>" + text + "</html>");
             getAccessibleContext().setAccessibleName((unit.isDeployed() ? "Deployed Unit: " : "Unit: ") + text);
             if (!sel && unit.isDeployed()) {
-                setForeground(MekHQ.getMHQOptions().getDeployedForeground());
-                setBackground(MekHQ.getMHQOptions().getDeployedBackground());
+                setForeground(RowFlag.DEPLOYED.foreground());
+                setBackground(RowFlag.DEPLOYED.background());
                 setOpaque(true);
             }
         } else if (value instanceof Formation formation) {
             getAccessibleContext().setAccessibleName((
                   formation.isDeployed() ? "Deployed Force: " : "Force: ") + formation.getFullName());
             if (!sel && formation.isDeployed()) {
-                setForeground(MekHQ.getMHQOptions().getDeployedForeground());
-                setBackground(MekHQ.getMHQOptions().getDeployedBackground());
+                setForeground(RowFlag.DEPLOYED.foreground());
+                setBackground(RowFlag.DEPLOYED.background());
                 setOpaque(true);
             }
 

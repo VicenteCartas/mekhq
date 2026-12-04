@@ -73,6 +73,7 @@ import mekhq.gui.baseComponents.DefaultMHQScrollablePanel;
 import mekhq.gui.baseComponents.SortedComboBoxModel;
 import mekhq.gui.dialog.CustomRankSystemCreationDialog;
 import mekhq.gui.model.RankTableModel;
+import mekhq.gui.utilities.SectionBorders;
 
 public class RankSystemsPane extends AbstractMHQScrollPane {
     private static final MMLogger LOGGER = MMLogger.create(RankSystemsPane.class);
@@ -317,7 +318,7 @@ public class RankSystemsPane extends AbstractMHQScrollPane {
 
         // Layout the UI
         final JPanel panel = new JPanel();
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString("rankSystemPanel.title")));
+        panel.setBorder(SectionBorders.titled(resources.getString("rankSystemPanel.title")));
         panel.setName("rankSystemPanel");
         final GroupLayout layout = new GroupLayout(panel);
         panel.setLayout(layout);
@@ -569,7 +570,7 @@ public class RankSystemsPane extends AbstractMHQScrollPane {
 
     private JPanel createRankSystemFileButtonsPanel() {
         final JPanel panel = new JPanel(new GridLayout(0, 3));
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString("rankSystemButtonsPanel.title")));
+        panel.setBorder(SectionBorders.titled(resources.getString("rankSystemButtonsPanel.title")));
         panel.setName("rankSystemFileButtonsPanel");
 
         // Create the Buttons

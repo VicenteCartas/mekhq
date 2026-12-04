@@ -244,8 +244,11 @@ public class CampaignGUI extends JPanel {
     private final RoundedJButton btnUnitMarket = new RoundedJButton(resourceMap.getString("btnUnitMarket.market"));
     /** The offers waiting on the Contract Market button; null under a classic theme. */
     private TokenBadge contractOffersBadge;
-    /** The patients waiting in the Infirmary, shown on its tab. */
-    private int infirmaryCount;
+    /** The counts shown on tabs, such as the patients waiting in the Infirmary, by tab. */
+    private final Map<Component, TabCount> tabCounts = new HashMap<>();
+
+    /** A count shown on a tab, and the tone of its badge. */
+    private record TabCount(int count, TokenBadge.Tone tone) {}
 
     ReportHyperlinkListener reportHLL;
 
@@ -429,7 +432,7 @@ public class CampaignGUI extends JPanel {
             @Override
             public void onTabReattached(int tabIndex, Component component) {
                 recordTabOrder();
-                applyInfirmaryCount();
+                applyTabCounts();
             }
         });
 
@@ -746,18 +749,34 @@ public class CampaignGUI extends JPanel {
      * @param patients the patients without a doctor
      */
     public void setInfirmaryCount(int patients) {
-        infirmaryCount = patients;
-        applyInfirmaryCount();
+        setTabCount(infirmaryTab, patients, TokenBadge.Tone.WARNING);
     }
 
-    private void applyInfirmaryCount() {
-        if ((tabMain == null) || (infirmaryTab == null)) {
+    /**
+     * Shows {@code count} on {@code tab}'s tab as a count badge under a MegaMek theme; 0 or less shows none.
+     *
+     * @param tab   one of the main tabs
+     * @param count what the tab counts, such as the scenarios due today in the Briefing Room
+     * @param tone  the badge's tone
+     */
+    public void setTabCount(Component tab, int count, TokenBadge.Tone tone) {
+        if (tab == null) {
             return;
         }
-        int index = tabMain.indexOfComponent(infirmaryTab);
-        if (index >= 0) {
-            TokenTabs.count(tabMain, index, infirmaryCount, TokenBadge.Tone.WARNING);
+        tabCounts.put(tab, new TabCount(count, tone));
+        applyTabCounts();
+    }
+
+    private void applyTabCounts() {
+        if (tabMain == null) {
+            return;
         }
+        tabCounts.forEach((tab, tabCount) -> {
+            int index = tabMain.indexOfComponent(tab);
+            if (index >= 0) {
+                TokenTabs.count(tabMain, index, tabCount.count(), tabCount.tone());
+            }
+        });
     }
 
     private JPanel createCampaignControlPanel(int minWidth, int maxWidth) {
@@ -1870,7 +1889,7 @@ public class CampaignGUI extends JPanel {
                 CommandCenterTab.markNag(tabMain, commandCenterIndex, true);
             }
         }
-        applyInfirmaryCount();
+        applyTabCounts();
     }
 
     /**

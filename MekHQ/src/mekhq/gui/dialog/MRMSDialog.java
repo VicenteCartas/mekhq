@@ -80,6 +80,7 @@ import mekhq.gui.model.UnitTableModel;
 import mekhq.gui.sorter.PartsDetailSorter;
 import mekhq.gui.sorter.UnitStatusSorter;
 import mekhq.gui.sorter.UnitTypeSorter;
+import mekhq.gui.utilities.SectionBorders;
 import mekhq.service.enums.MRMSMode;
 import mekhq.service.mrms.MRMSConfiguredOptions;
 import mekhq.service.mrms.MRMSOption;
@@ -330,8 +331,7 @@ public class MRMSDialog extends JDialog {
 
     private JPanel createUnitsPanel() {
         pnlUnits = new JPanel(new GridBagLayout());
-        pnlUnits.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resources.getString(
-              "UnitsPanel.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        pnlUnits.setBorder(SectionBorders.titledPadded(resources.getString("UnitsPanel.title")));
 
         unitTableModel = new UnitTableModel(campaignGUI.getCampaign());
 
@@ -388,8 +388,7 @@ public class MRMSDialog extends JDialog {
 
     private JPanel createPartsPanel() {
         pnlParts = new JPanel(new GridBagLayout());
-        pnlParts.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resources.getString(
-              "PartsPanel.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        pnlParts.setBorder(SectionBorders.titledPadded(resources.getString("PartsPanel.title")));
 
         partsTableModel = new PartsTableModel();
         partsTableModel.setData(new ArrayList<>());
@@ -438,8 +437,7 @@ public class MRMSDialog extends JDialog {
 
     private JPanel createOptionsPanel() {
         JPanel pnlOptions = new JPanel(new GridBagLayout());
-        pnlOptions.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resources.getString(
-              "OptionsPanel.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        pnlOptions.setBorder(SectionBorders.titledPadded(resources.getString("OptionsPanel.title")));
 
         int gridRowIdx = 0;
 

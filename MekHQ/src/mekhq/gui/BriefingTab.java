@@ -69,6 +69,7 @@ import megamek.client.bot.princess.PrincessException;
 import megamek.client.generator.ReconfigurationParameters;
 import megamek.client.generator.TeamLoadOutGenerator;
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenBadge;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.codeUtilities.ObjectUtility;
 import megamek.common.containers.MunitionTree;
@@ -2320,6 +2321,25 @@ public final class BriefingTab extends CampaignGuiTab {
 
         scenarioTable.setFillsViewportHeight(true);
         refreshScenarioView();
+        if (getCampaignGui() != null) {
+            getCampaignGui().setTabCount(this, countScenariosDue(), TokenBadge.Tone.WARNING);
+        }
+    }
+
+    /**
+     * @return the current scenarios of every active mission that are due today, or overdue
+     */
+    private int countScenariosDue() {
+        LocalDate today = getCampaign().getLocalDate();
+        int due = 0;
+        for (AbstractContract mission :         getCampaign().getActiveContracts(true)) {
+            for (Scenario scenario : mission.getCurrentScenarios()) {
+                if ((scenario.getDate() != null) && !scenario.getDate().isAfter(today)) {
+                    due++;
+                }
+            }
+        }
+        return due;
     }
 
     /**

@@ -34,7 +34,6 @@ package mekhq.gui;
 
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -42,6 +41,8 @@ import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
+
+import mekhq.gui.utilities.SectionBorders;
 
 @SuppressWarnings("unused") // FIXME!
 public class PlanetEditorGUI extends JPanel {
@@ -191,7 +192,7 @@ public class PlanetEditorGUI extends JPanel {
 
         gbc.gridx = 0;
         gbc.gridy = 0;
-        pnlGeneral.setBorder(BorderFactory.createTitledBorder("General"));
+        pnlGeneral.setBorder(SectionBorders.titled("General"));
         add(pnlGeneral, gbc);
         // End General Panel
     }

@@ -58,6 +58,7 @@ import mekhq.campaign.mission.scenarios.ScenarioObjective;
 import mekhq.campaign.mission.scenarios.ScenarioObjective.ObjectiveAmountType;
 import mekhq.campaign.mission.scenarios.ScenarioObjective.ObjectiveCriterion;
 import mekhq.campaign.mission.scenarios.ScenarioObjective.TimeLimitType;
+import mekhq.gui.utilities.SectionBorders;
 
 public class CustomizeScenarioObjectiveDialog extends JDialog {
 
@@ -371,9 +372,7 @@ public class CustomizeScenarioObjectiveDialog extends JDialog {
      */
     private void initObjectiveEffectPanel() {
         panObjectiveEffect = new JPanel(new GridBagLayout());
-        panObjectiveEffect.setBorder(BorderFactory.createCompoundBorder(
-              BorderFactory.createTitledBorder(getTextAt(RESOURCE_BUNDLE, "panObjectiveEffect.title")),
-              BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        panObjectiveEffect.setBorder(SectionBorders.titledPadded(getTextAt(RESOURCE_BUNDLE, "panObjectiveEffect.title")));
 
         GridBagConstraints gbcLeft = new GridBagConstraints();
         gbcLeft.gridx = 0;
