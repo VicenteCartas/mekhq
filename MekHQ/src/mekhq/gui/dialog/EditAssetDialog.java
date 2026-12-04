@@ -33,6 +33,7 @@
  */
 package mekhq.gui.dialog;
 
+import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -43,11 +44,15 @@ import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.WindowConstants;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogPane.Width;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -69,6 +74,8 @@ public class EditAssetDialog extends JDialog {
     private JMoneyTextField assetIncomeField;
     private MMComboBox<FinancialTerm> choiceSchedule;
     boolean cancelled;
+    private final boolean cardForm;
+    private JPanel panFields;
 
     private final transient ResourceBundle resourceMap = ResourceBundle.getBundle("mekhq.resources.EditAssetDialog",
           MekHQ.getMHQOptions().getLocale());
@@ -76,6 +83,7 @@ public class EditAssetDialog extends JDialog {
     public EditAssetDialog(final JFrame frame, final Asset asset) {
         super(frame, true);
         this.asset = asset;
+        cardForm = TokenLafDefaults.isActive();
         cancelled = false;
         initComponents();
         setLocationRelativeTo(frame);
@@ -84,7 +92,9 @@ public class EditAssetDialog extends JDialog {
 
     private void initComponents() {
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        getContentPane().setLayout(new GridBagLayout());
+        getContentPane().setLayout(new BorderLayout());
+        panFields = new JPanel(new GridBagLayout());
+        getContentPane().add(panFields, BorderLayout.CENTER);
 
         GridBagConstraints gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
@@ -92,7 +102,7 @@ public class EditAssetDialog extends JDialog {
         gridBagConstraints.gridwidth = 1;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(new JLabel(resourceMap.getString("labelName.text")), gridBagConstraints);
+        panFields.add(new JLabel(resourceMap.getString("labelName.text")), gridBagConstraints);
 
         txtName = new JTextField();
         txtName.setText(asset.getName());
@@ -105,7 +115,7 @@ public class EditAssetDialog extends JDialog {
         gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(txtName, gridBagConstraints);
+        panFields.add(txtName, gridBagConstraints);
 
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
@@ -113,7 +123,7 @@ public class EditAssetDialog extends JDialog {
         gridBagConstraints.gridwidth = 1;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(new JLabel(resourceMap.getString("labelValue.text")), gridBagConstraints);
+        panFields.add(new JLabel(resourceMap.getString("labelValue.text")), gridBagConstraints);
 
         assetValueField = new JMoneyTextField();
         assetValueField.setMoney(asset.getValue());
@@ -128,7 +138,7 @@ public class EditAssetDialog extends JDialog {
         gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(assetValueField, gridBagConstraints);
+        panFields.add(assetValueField, gridBagConstraints);
 
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
@@ -136,7 +146,7 @@ public class EditAssetDialog extends JDialog {
         gridBagConstraints.gridwidth = 1;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(new JLabel(resourceMap.getString("labelIncome.text")), gridBagConstraints);
+        panFields.add(new JLabel(resourceMap.getString("labelIncome.text")), gridBagConstraints);
 
         assetIncomeField = new JMoneyTextField();
         assetIncomeField.setMoney(asset.getIncome());
@@ -151,7 +161,7 @@ public class EditAssetDialog extends JDialog {
         gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(assetIncomeField, gridBagConstraints);
+        panFields.add(assetIncomeField, gridBagConstraints);
 
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
@@ -159,7 +169,7 @@ public class EditAssetDialog extends JDialog {
         gridBagConstraints.gridwidth = 1;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(new JLabel("Income Schedule:"), gridBagConstraints);
+        panFields.add(new JLabel("Income Schedule:"), gridBagConstraints);
 
         choiceSchedule = new MMComboBox<>("choiceSchedule", FinancialTerm.values());
         choiceSchedule.setSelectedItem(asset.getFinancialTerm());
@@ -171,7 +181,7 @@ public class EditAssetDialog extends JDialog {
         gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(choiceSchedule, gridBagConstraints);
+        panFields.add(choiceSchedule, gridBagConstraints);
 
         JButton btnOK = TokenButtons.primaryStyle(new JButton());
         btnOK.setText(resourceMap.getString("btnOK.text"));
@@ -184,7 +194,9 @@ public class EditAssetDialog extends JDialog {
         gridBagConstraints.gridwidth = 1;
         gridBagConstraints.anchor = GridBagConstraints.EAST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(btnOK, gridBagConstraints);
+        if (!cardForm) {
+            panFields.add(btnOK, gridBagConstraints);
+        }
 
         JButton btnClose = new JButton();
         btnClose.setText(resourceMap.getString("btnClose.text"));
@@ -197,7 +209,9 @@ public class EditAssetDialog extends JDialog {
         gridBagConstraints.gridwidth = 1;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        getContentPane().add(btnClose, gridBagConstraints);
+        if (!cardForm) {
+            panFields.add(btnClose, gridBagConstraints);
+        }
 
         pack();
     }
@@ -216,6 +230,11 @@ public class EditAssetDialog extends JDialog {
     }
 
     private void btnOKActionPerformed(ActionEvent evt) {
+        save();
+        setVisible(false);
+    }
+
+    private boolean save() {
         asset.setName(txtName.getText());
         try {
             asset.setValue(assetValueField.getMoney());
@@ -229,7 +248,21 @@ public class EditAssetDialog extends JDialog {
         }
 
         asset.setFinancialTerm(choiceSchedule.getSelectedItem());
-        setVisible(false);
+        return true;
+    }
+
+    /**
+     * Under a MegaMek theme a modal dialog shows as a card over the window in use, so it can't hide behind it, and
+     * waits like a modal dialog.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible && cardForm) {
+            boolean confirmed = TokenDialogs.form(getOwner(), getTitle(), Width.MEDIUM, panFields, resourceMap.getString("btnOK.text"), this::save);
+            cancelled = !confirmed;
+            return;
+        }
+        super.setVisible(visible);
     }
 
     private void btnCloseActionPerformed(ActionEvent evt) {

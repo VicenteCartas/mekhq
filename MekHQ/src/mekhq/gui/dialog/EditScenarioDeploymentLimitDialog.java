@@ -45,6 +45,7 @@ import javax.swing.*;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.common.units.UnitType;
@@ -57,6 +58,9 @@ public class EditScenarioDeploymentLimitDialog extends JDialog {
 
     private ScenarioDeploymentLimit deploymentLimit;
     private final boolean newLimit;
+    private final boolean cardForm;
+    private JPanel panMain;
+    private String okText;
 
     private JSpinner spnQuantity;
     private MMComboBox<QuantityType> choiceQuantityType;
@@ -66,6 +70,7 @@ public class EditScenarioDeploymentLimitDialog extends JDialog {
 
     public EditScenarioDeploymentLimitDialog(JFrame parent, boolean modal, ScenarioDeploymentLimit limit) {
         super(parent, modal);
+        cardForm = modal && TokenLafDefaults.isActive();
         if (limit == null) {
             deploymentLimit = new ScenarioDeploymentLimit();
             newLimit = true;
@@ -85,7 +90,7 @@ public class EditScenarioDeploymentLimitDialog extends JDialog {
         setTitle(resourceMap.getString("dialog.title"));
 
         getContentPane().setLayout(new BorderLayout());
-        JPanel panMain = new JPanel(new GridBagLayout());
+        panMain = new JPanel(new GridBagLayout());
         JPanel panButtons = new JPanel(new FlowLayout());
 
         GridBagConstraints leftGbc = new GridBagConstraints();
@@ -160,7 +165,8 @@ public class EditScenarioDeploymentLimitDialog extends JDialog {
         gbc.gridheight = 3;
         panMain.add(panAllowedUnits, gbc);
 
-        JButton btnOk = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnOK.text")));
+        okText = resourceMap.getString("btnOK.text");
+        JButton btnOk = TokenButtons.primaryStyle(new JButton(okText));
         btnOk.addActionListener(this::complete);
         JButton btnClose = new JButton(resourceMap.getString("btnCancel.text"));
         btnClose.addActionListener(this::cancel);
@@ -172,7 +178,9 @@ public class EditScenarioDeploymentLimitDialog extends JDialog {
         }
 
         getContentPane().add(panMain, BorderLayout.CENTER);
-        getContentPane().add(panButtons, BorderLayout.PAGE_END);
+        if (!cardForm) {
+            getContentPane().add(panButtons, BorderLayout.PAGE_END);
+        }
     }
 
     private void checkAllUnits(ActionEvent evt) {
@@ -208,6 +216,11 @@ public class EditScenarioDeploymentLimitDialog extends JDialog {
     }
 
     private void complete(ActionEvent evt) {
+        save();
+        this.setVisible(false);
+    }
+
+    private boolean save() {
         deploymentLimit.setQuantityLimit((int) spnQuantity.getValue());
         deploymentLimit.setQuantityType(choiceQuantityType.getSelectedItem());
         deploymentLimit.setCountType(choiceCountType.getSelectedItem());
@@ -220,7 +233,7 @@ public class EditScenarioDeploymentLimitDialog extends JDialog {
             }
         }
         deploymentLimit.setAllowedUnitTypes(allowed);
-        this.setVisible(false);
+        return true;
     }
 
     private void cancel(ActionEvent evt) {
@@ -228,6 +241,22 @@ public class EditScenarioDeploymentLimitDialog extends JDialog {
             deploymentLimit = null;
         }
         this.setVisible(false);
+    }
+
+    /**
+     * Under a MegaMek theme a modal dialog shows as a card over the window in use, so it can't hide behind it, and
+     * waits like a modal dialog.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible && cardForm) {
+            boolean confirmed = TokenDialogs.form(getOwner(), getTitle(), Width.MEDIUM, panMain, okText, this::save);
+            if (!confirmed) {
+                cancel(null);
+            }
+            return;
+        }
+        super.setVisible(visible);
     }
 
     public ScenarioDeploymentLimit getDeploymentLimit() {

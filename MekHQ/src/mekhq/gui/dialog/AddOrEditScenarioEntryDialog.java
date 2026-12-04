@@ -50,6 +50,7 @@ import javax.swing.JTextField;
 import javax.swing.WindowConstants;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -70,6 +71,9 @@ public class AddOrEditScenarioEntryDialog extends JDialog {
 
     private final JFrame frame;
     private final int operationType;
+    private final boolean cardForm;
+    private JPanel panMain;
+    private String btnOkText;
     private LogEntry entry;
     private final LocalDate originalDate;
     private final String originalDescription;
@@ -92,6 +96,7 @@ public class AddOrEditScenarioEntryDialog extends JDialog {
 
         this.frame = parent;
         this.operationType = operationType;
+        cardForm = modal && TokenLafDefaults.isActive();
         this.entry = entry;
 
         newDate = this.entry.getDate();
@@ -112,7 +117,7 @@ public class AddOrEditScenarioEntryDialog extends JDialog {
               MekHQ.getMHQOptions().getLocale());
         GridBagConstraints gridBagConstraints;
 
-        JPanel panMain = new JPanel();
+        panMain = new JPanel();
         btnDate = new JButton();
         txtDesc = new JTextField();
 
@@ -151,7 +156,9 @@ public class AddOrEditScenarioEntryDialog extends JDialog {
         txtDesc.setEditable(true);
         txtDesc.setColumns(30);
         txtDesc.grabFocus();
-        txtDesc.addActionListener(this::btnOKActionPerformed);
+        if (!cardForm) {
+            txtDesc.addActionListener(this::btnOKActionPerformed);
+        }
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy = 1;
@@ -162,7 +169,8 @@ public class AddOrEditScenarioEntryDialog extends JDialog {
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
         panMain.add(txtDesc, gridBagConstraints);
 
-        btnOK.setText(resourceMap.getString("btnOkay.text"));
+        btnOkText = resourceMap.getString("btnOkay.text");
+        btnOK.setText(btnOkText);
         btnOK.setName("btnOK");
         btnOK.addActionListener(this::btnOKActionPerformed);
 
@@ -178,7 +186,9 @@ public class AddOrEditScenarioEntryDialog extends JDialog {
         }
 
         getContentPane().add(panMain, BorderLayout.CENTER);
-        getContentPane().add(panBtn, BorderLayout.PAGE_END);
+        if (!cardForm) {
+            getContentPane().add(panBtn, BorderLayout.PAGE_END);
+        }
         pack();
     }
 
@@ -204,14 +214,35 @@ public class AddOrEditScenarioEntryDialog extends JDialog {
     }
 
     private void btnOKActionPerformed(ActionEvent evt) {
+        save();
+        this.setVisible(false);
+    }
+
+    private boolean save() {
         entry.setDate(newDate);
         entry.setDesc(txtDesc.getText());
         entry.onLogEntryEdited(originalDate, newDate, originalDescription, txtDesc.getText(), null);
-        this.setVisible(false);
+        return true;
     }
 
     private void btnCloseActionPerformed(ActionEvent evt) {
         entry = null;
         this.setVisible(false);
+    }
+
+    /**
+     * Under a MegaMek theme a modal dialog shows as a card over the window in use, so it can't hide behind it, and
+     * waits like a modal dialog.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible && cardForm) {
+            boolean confirmed = TokenDialogs.form(getOwner(), getTitle(), Width.MEDIUM, panMain, btnOkText, this::save);
+            if (!confirmed) {
+                entry = null;
+            }
+            return;
+        }
+        super.setVisible(visible);
     }
 }

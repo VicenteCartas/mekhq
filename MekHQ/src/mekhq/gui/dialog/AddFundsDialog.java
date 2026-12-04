@@ -52,6 +52,9 @@ import javax.swing.WindowConstants;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogPane.Width;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -70,11 +73,14 @@ public class AddFundsDialog extends JDialog implements FocusListener {
     private JFormattedTextField descriptionField;
     private MMComboBox<TransactionType> categoryCombo;
     private int closedType = JOptionPane.CLOSED_OPTION;
+    private final boolean cardForm;
+    private JPanel panFields;
     private final transient ResourceBundle resourceMap = ResourceBundle.getBundle("mekhq.resources.AddFundsDialog",
           MekHQ.getMHQOptions().getLocale());
 
     public AddFundsDialog(final JFrame frame, final boolean modal) {
         super(frame, modal);
+        cardForm = modal && TokenLafDefaults.isActive();
         initComponents();
         setUserPreferences();
     }
@@ -90,8 +96,11 @@ public class AddFundsDialog extends JDialog implements FocusListener {
         btnAddFunds.setName("btnAddFunds");
         btnAddFunds.addActionListener(this::btnAddFundsActionPerformed);
 
-        getContentPane().add(buildFieldsPanel(), BorderLayout.NORTH);
-        getContentPane().add(btnAddFunds, BorderLayout.PAGE_END);
+        panFields = buildFieldsPanel();
+        getContentPane().add(panFields, BorderLayout.NORTH);
+        if (!cardForm) {
+            getContentPane().add(btnAddFunds, BorderLayout.PAGE_END);
+        }
 
         setLocationRelativeTo(getParent());
         pack();
@@ -127,7 +136,9 @@ public class AddFundsDialog extends JDialog implements FocusListener {
         panel.add(categoryCombo);
 
         descriptionField = new JFormattedTextField("Rich Uncle");
-        descriptionField.addActionListener(x -> this.btnAddFundsActionPerformed(null));
+        if (!cardForm) {
+            descriptionField.addActionListener(x -> this.btnAddFundsActionPerformed(null));
+        }
         descriptionField.addFocusListener(this);
         descriptionField.setToolTipText("Description of the transaction.");
         descriptionField.setName("descriptionField");
@@ -167,6 +178,20 @@ public class AddFundsDialog extends JDialog implements FocusListener {
     private void btnAddFundsActionPerformed(ActionEvent evt) {
         this.closedType = JOptionPane.OK_OPTION;
         this.setVisible(false);
+    }
+
+    /**
+     * Under a MegaMek theme a modal dialog shows as a card over the window in use, so it can't hide behind it, and
+     * waits like a modal dialog.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible && cardForm) {
+            boolean confirmed = TokenDialogs.form(getOwner(), getTitle(), Width.MEDIUM, panFields, resourceMap.getString("btnAddFunds.text"), () -> true);
+            closedType = confirmed ? JOptionPane.OK_OPTION : JOptionPane.CLOSED_OPTION;
+            return;
+        }
+        super.setVisible(visible);
     }
 
     /**

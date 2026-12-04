@@ -44,6 +44,7 @@ import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.WindowConstants;
 
+import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -59,11 +60,15 @@ public class EditPersonnelHitsDialog extends JDialog {
     private static final MMLogger LOGGER = MMLogger.create(EditPersonnelHitsDialog.class);
 
     private final Person person;
+    private final boolean cardForm;
+    private final transient ResourceBundle resourceMap = ResourceBundle.getBundle(
+          "mekhq.resources.EditPersonnelHitsDialog", MekHQ.getMHQOptions().getLocale());
     private JSpinner spinnerHits;
 
     public EditPersonnelHitsDialog(final Frame frame, final boolean modal, final Person person) {
         super(frame, modal);
         this.person = person;
+        cardForm = modal && TokenLafDefaults.isActive();
         initComponents();
         setLocationRelativeTo(frame);
         setUserPreferences();
@@ -73,8 +78,6 @@ public class EditPersonnelHitsDialog extends JDialog {
         spinnerHits = new JSpinner();
         JButton btnOK = new JButton();
 
-        final ResourceBundle resourceMap = ResourceBundle.getBundle("mekhq.resources.EditPersonnelHitsDialog",
-              MekHQ.getMHQOptions().getLocale());
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setName("Form");
         setTitle(resourceMap.getString("Form.title") + ' ' + person.getFullName());
@@ -90,7 +93,10 @@ public class EditPersonnelHitsDialog extends JDialog {
         btnOK.setText(resourceMap.getString("btnOK.text"));
         btnOK.setName("btnOK");
         btnOK.addActionListener(this::btnOKActionPerformed);
-        getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnOK) : btnOK, BorderLayout.PAGE_END);
+        if (!cardForm) {
+            getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnOK) : btnOK,
+                  BorderLayout.PAGE_END);
+        }
 
         pack();
     }
@@ -111,5 +117,21 @@ public class EditPersonnelHitsDialog extends JDialog {
     private void btnOKActionPerformed(ActionEvent evt) {
         person.setHits((Integer) spinnerHits.getModel().getValue());
         this.setVisible(false);
+    }
+
+    /**
+     * Under a MegaMek theme a modal dialog shows as a card over the window in use, so it can't hide behind it, and
+     * waits like a modal dialog.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible && cardForm) {
+            TokenDialogs.form(getOwner(), getTitle(), Width.SMALL, spinnerHits, resourceMap.getString("btnOK.text"), () -> {
+                person.setHits((Integer) spinnerHits.getModel().getValue());
+                return true;
+            });
+            return;
+        }
+        super.setVisible(visible);
     }
 }
