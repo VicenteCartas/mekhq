@@ -55,6 +55,7 @@ import javax.swing.table.TableColumn;
 
 import megamek.client.ui.design.swing.TokenDialogs;
 import megamek.client.ui.design.swing.TokenLafDefaults;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.ui.FastJScrollPane;
@@ -122,6 +123,7 @@ public class ManageAssetsDialog extends JDialog {
         getContentPane().add(panButtons, BorderLayout.PAGE_START);
 
         assetTable = new JTable(assetModel);
+        TokenTables.emptyText(assetTable, resourceMap.getString("assetTable.emptyText"));
         TableColumn column;
         for (int i = 0; i < AssetTableModel.N_COL; i++) {
             column = assetTable.getColumnModel().getColumn(i);

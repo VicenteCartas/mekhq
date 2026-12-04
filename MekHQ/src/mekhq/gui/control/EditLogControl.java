@@ -49,6 +49,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.TableColumn;
 
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.log.LogEntry;
 import mekhq.campaign.personnel.Person;
@@ -195,6 +196,7 @@ public class EditLogControl extends JPanel {
      */
     private void initLogsTable() {
         logsTable = new JTable(logModel);
+        TokenTables.emptyText(logsTable, getFormattedText("logController.emptyText"));
         logsTable.setName("logsTable.name");
         logsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         logsTable.setIntercellSpacing(new Dimension(0, 0));

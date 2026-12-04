@@ -60,6 +60,8 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 
+import megamek.client.ui.design.swing.TokenLists;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.event.Subscribe;
 import megamek.common.ui.FastJScrollPane;
@@ -127,6 +129,7 @@ public final class InfirmaryTab extends CampaignGuiTab {
 
         doctorsModel = new DocTableModel(getCampaign());
         docTable = new JTable(doctorsModel);
+        TokenTables.emptyText(docTable, resourceMap.getString("docTable.emptyText"));
         docTable.setRowHeight(UIUtil.scaleForGUI(60));
         docTable.getColumnModel().getColumn(0).setCellRenderer(doctorsModel.getRenderer());
         docTable.getSelectionModel().addListSelectionListener(ev -> docTableValueChanged());
@@ -196,6 +199,7 @@ public final class InfirmaryTab extends CampaignGuiTab {
 
         assignedPatientModel = new PatientTableModel(getCampaign());
         listAssignedPatient = new JList<>(assignedPatientModel);
+        TokenLists.emptyText(listAssignedPatient, resourceMap.getString("listAssignedPatient.emptyText"));
         listAssignedPatient.setCellRenderer(assignedPatientModel.getRenderer());
         listAssignedPatient.setLayoutOrientation(JList.HORIZONTAL_WRAP);
         listAssignedPatient.setVisibleRowCount(-1);
@@ -245,6 +249,7 @@ public final class InfirmaryTab extends CampaignGuiTab {
 
         unassignedPatientModel = new PatientTableModel(getCampaign());
         listUnassignedPatient = new JList<>(unassignedPatientModel);
+        TokenLists.emptyText(listUnassignedPatient, resourceMap.getString("listUnassignedPatient.emptyText"));
         listUnassignedPatient.setCellRenderer(unassignedPatientModel.getRenderer());
         listUnassignedPatient.setLayoutOrientation(JList.HORIZONTAL_WRAP);
         listUnassignedPatient.setVisibleRowCount(-1);

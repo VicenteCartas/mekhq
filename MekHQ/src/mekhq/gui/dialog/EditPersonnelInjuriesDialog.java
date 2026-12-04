@@ -56,6 +56,7 @@ import javax.swing.table.TableColumn;
 
 import megamek.client.ui.design.swing.TokenDialogs;
 import megamek.client.ui.design.swing.TokenLafDefaults;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.ui.FastJScrollPane;
@@ -123,6 +124,7 @@ public class EditPersonnelInjuriesDialog extends JDialog {
         getContentPane().add(panButtons, BorderLayout.PAGE_START);
 
         injuriesTable = new JTable(injuryModel);
+        TokenTables.emptyText(injuriesTable, resourceMap.getString("injuriesTable.emptyText"));
         injuriesTable.setName("injuriesTable");
         TableColumn column;
         int width = 0;

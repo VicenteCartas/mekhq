@@ -45,6 +45,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.TableColumn;
 
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
@@ -104,6 +105,7 @@ public class EditScenarioLogControl extends JPanel {
         this.add(panButtons, BorderLayout.PAGE_START);
 
         logsTable = new JTable(logModel);
+        TokenTables.emptyText(logsTable, resourceMap.getString("logsTable.emptyText"));
         logsTable.setName(resourceMap.getString("logsTable.name"));
         TableColumn column;
         for (int i = 0; i < LogTableModel.N_COL; i++) {

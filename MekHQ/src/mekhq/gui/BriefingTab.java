@@ -71,6 +71,7 @@ import megamek.client.generator.TeamLoadOutGenerator;
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenBadge;
 import megamek.client.ui.design.swing.TokenOptionPane;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.codeUtilities.ObjectUtility;
 import megamek.common.containers.MunitionTree;
 import megamek.common.event.Subscribe;
@@ -569,6 +570,7 @@ public final class BriefingTab extends CampaignGuiTab {
 
     private JTable createScenarioTable(ScenarioTableModel model) {
         JTable table = new JTable(model);
+        TokenTables.emptyText(table, getTextAt(RESOURCE_BUNDLE, "scenarioTable.emptyText"));
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         table.setRowSorter(createScenarioSorter(model));
