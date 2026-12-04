@@ -50,6 +50,7 @@ import javax.swing.SwingConstants;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.client.ui.util.UIUtil;
@@ -103,6 +104,7 @@ public class ShoppingListPriorityDialog extends JDialog {
         this.shoppingList = campaign.getPlayerForce().getShoppingList();
         this.tableModel = new ShoppingListTableModel(campaign, shoppingList);
         this.shoppingTable = new JTable(tableModel);
+        TokenTables.emptyText(shoppingTable, getTextAt(RESOURCE_BUNDLE, "shoppingTable.emptyText"));
 
         initialize();
     }
