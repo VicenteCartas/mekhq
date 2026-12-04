@@ -54,6 +54,7 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
 import javax.swing.table.TableRowSorter;
 
+import megamek.client.ui.design.swing.TokenFields;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.MekHQ;
@@ -335,6 +336,7 @@ public class PartsReportDialog extends JDialog {
 
         txtPartsSearch = new JTextField(15);
         txtPartsSearch.setToolTipText(getTextAt(RESOURCE_BUNDLE, "lblPartsSearch.tooltip"));
+        TokenFields.searchStyle(txtPartsSearch, getTextAt(RESOURCE_BUNDLE, "lblPartsSearch.placeholder"));
         txtPartsSearch.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent event) {

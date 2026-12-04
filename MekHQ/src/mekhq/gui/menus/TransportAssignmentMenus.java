@@ -47,6 +47,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.lobby.TrainOrderDialog;
 import megamek.client.ui.util.MenuScroller;
 import megamek.common.equipment.TankTrailerHitch;
@@ -305,7 +306,7 @@ public final class TransportAssignmentMenus {
         }
 
         if (!connectTrain(campaign, head, orderedTrailers)) {
-            JOptionPane.showMessageDialog(frame,
+            TokenOptionPane.showMessageDialog(frame,
                   MHQInternationalization.getTextAt(RESOURCE_BUNDLE,
                         "TransportAssignmentMenus.connectTrainFailed.text"),
                   MHQInternationalization.getTextAt(RESOURCE_BUNDLE,

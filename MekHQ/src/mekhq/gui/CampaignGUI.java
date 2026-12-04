@@ -64,6 +64,7 @@ import javax.swing.*;
 import javax.swing.border.Border;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.UnitLoadingDialog;
 import megamek.client.ui.dialogs.unitSelectorDialogs.AbstractUnitSelectorDialog;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -1065,7 +1066,7 @@ public class CampaignGUI extends JPanel {
 
     public void showContractMarket() {
         if (isContractMarketBlockedByActiveContract()) {
-            JOptionPane.showMessageDialog(frame,
+            TokenOptionPane.showMessageDialog(frame,
                   getTextAt(resourceMap.getBaseBundleName(), "contractMarketBlocked.text"),
                   getTextAt(resourceMap.getBaseBundleName(), "contractMarketBlocked.title"),
                   JOptionPane.INFORMATION_MESSAGE);
@@ -1183,7 +1184,7 @@ public class CampaignGUI extends JPanel {
             logger.info("Campaign saved to {}", file);
         } catch (Exception ex) {
             logger.error("", ex);
-            JOptionPane.showMessageDialog(frame, """
+            TokenOptionPane.showMessageDialog(frame, """
                   Oh no! The program was unable to correctly save your game. We know this
                   is annoying and apologize. Please help us out and submit a bug with the
                   mekhq.log file from this game so we can prevent this from happening in
@@ -1228,7 +1229,7 @@ public class CampaignGUI extends JPanel {
                                    .stream()
                                    .anyMatch(Person::isTech);
         if (!hasAnyTech) {
-            JOptionPane.showMessageDialog(frame,
+            TokenOptionPane.showMessageDialog(frame,
                   getTextAt(REFIT_RESOURCE_BUNDLE, "refitSelectTech.noTechs.text"),
                   getTextAt(REFIT_RESOURCE_BUNDLE, "refitSelectTech.noTechs.title"),
                   JOptionPane.WARNING_MESSAGE);
@@ -1274,7 +1275,7 @@ public class CampaignGUI extends JPanel {
         }
 
         if (techLabels.isEmpty()) {
-            JOptionPane.showMessageDialog(frame,
+            TokenOptionPane.showMessageDialog(frame,
                   getTextAt(REFIT_RESOURCE_BUNDLE, "refitSelectTech.noTechs.text"),
                   getTextAt(REFIT_RESOURCE_BUNDLE, "refitSelectTech.noTechs.title"),
                   JOptionPane.WARNING_MESSAGE);
@@ -1294,7 +1295,7 @@ public class CampaignGUI extends JPanel {
 
         Person selectedTech = techsByLabel.get(chosenLabel);
         if (!selectedTech.isRightTechTypeFor(refit)) {
-            int response = JOptionPane.showConfirmDialog(frame,
+            int response = TokenOptionPane.showConfirmDialog(frame,
                   getTextAt(REFIT_RESOURCE_BUNDLE, "refitSelectTech.wrongType.text"),
                   getTextAt(REFIT_RESOURCE_BUNDLE, "refitSelectTech.wrongType.title"),
                   JOptionPane.YES_NO_OPTION);
@@ -1332,7 +1333,7 @@ public class CampaignGUI extends JPanel {
         } else if (refit.getOriginalEntity() instanceof Dropship || refit.getOriginalEntity() instanceof Jumpship) {
             Person engineer = refit.getOriginalUnit().getEngineer();
             if (engineer == null) {
-                JOptionPane.showMessageDialog(frame,
+                TokenOptionPane.showMessageDialog(frame,
                       getTextAt(REFIT_RESOURCE_BUNDLE, "refitNoEngineer.text"),
                       getTextAt(REFIT_RESOURCE_BUNDLE, "refitNoEngineer.title"),
                       JOptionPane.WARNING_MESSAGE);
@@ -1340,7 +1341,7 @@ public class CampaignGUI extends JPanel {
             }
             String reasonEngineerCannotWork = RefitWorkCheck.reasonTechCannotWork(campaign, refit, engineer);
             if (reasonEngineerCannotWork != null) {
-                JOptionPane.showMessageDialog(frame,
+                TokenOptionPane.showMessageDialog(frame,
                       getFormattedTextAt(REFIT_RESOURCE_BUNDLE, "refitEngineerCannotWork.text",
                             engineer.getFullName(), reasonEngineerCannotWork),
                       getTextAt(REFIT_RESOURCE_BUNDLE, "refitEngineerCannotWork.title"),
@@ -1387,14 +1388,14 @@ public class CampaignGUI extends JPanel {
             }
         } catch (EntityLoadingException exception) {
             logger.error(exception, "[RefitStart] %s: the new design could not be loaded", refit.getUnit().getName());
-            JOptionPane.showMessageDialog(frame,
+            TokenOptionPane.showMessageDialog(frame,
                   getTextAt(REFIT_RESOURCE_BUNDLE, "refitLoadFailed.text"),
                   getTextAt(REFIT_RESOURCE_BUNDLE, "refitLoadFailed.title"),
                   JOptionPane.ERROR_MESSAGE);
             return;
         } catch (IOException exception) {
             logger.error(exception, "[RefitStart] %s: the new design could not be saved", refit.getUnit().getName());
-            JOptionPane.showMessageDialog(frame, exception.getMessage(),
+            TokenOptionPane.showMessageDialog(frame, exception.getMessage(),
                   getTextAt(REFIT_RESOURCE_BUNDLE, "refitIOException.title"), JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -1605,7 +1606,7 @@ public class CampaignGUI extends JPanel {
             }
         }
         if (techHash.isEmpty()) {
-            JOptionPane.showMessageDialog(frame,
+            TokenOptionPane.showMessageDialog(frame,
                   "You have no techs available.",
                   "No Techs",
                   JOptionPane.WARNING_MESSAGE);
@@ -1688,7 +1689,7 @@ public class CampaignGUI extends JPanel {
             logger.info("Personnel saved to {}", file);
         } catch (Exception ex) {
             logger.error("", ex);
-            JOptionPane.showMessageDialog(getFrame(), """
+            TokenOptionPane.showMessageDialog(getFrame(), """
                   Oh no! The program was unable to correctly export your personnel. We know this
                   is annoying and apologize. Please help us out and submit a bug with the
                   mekhq.log file from this game so we can prevent this from happening in
@@ -1770,7 +1771,7 @@ public class CampaignGUI extends JPanel {
             logger.info("Parts saved to {}", file);
         } catch (Exception ex) {
             logger.error("", ex);
-            JOptionPane.showMessageDialog(getFrame(), """
+            TokenOptionPane.showMessageDialog(getFrame(), """
                   Oh no! The program was unable to correctly export your parts. We know this
                   is annoying and apologize. Please help us out and submit a bug with the
                   mekhq.log file from this game so we can prevent this from happening in
@@ -2336,7 +2337,7 @@ public class CampaignGUI extends JPanel {
      */
     private boolean checkForDueScenarios(DayEndingEvent dayEndingEvent) {
         if (getCampaign().checkScenariosDue()) {
-            JOptionPane.showMessageDialog(null,
+            TokenOptionPane.showMessageDialog(null,
                   getResourceMap().getString("dialogCheckDueScenarios.text"),
                   getResourceMap().getString("dialogCheckDueScenarios.title"),
                   JOptionPane.WARNING_MESSAGE);

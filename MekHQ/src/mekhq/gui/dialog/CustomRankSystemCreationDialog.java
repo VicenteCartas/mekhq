@@ -43,6 +43,7 @@ import javax.swing.event.DocumentListener;
 
 import jakarta.annotation.Nullable;
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.enums.ValidationState;
 import megamek.client.ui.preferences.JComboBoxPreference;
 import megamek.client.ui.preferences.JToggleButtonPreference;
@@ -349,7 +350,7 @@ public class CustomRankSystemCreationDialog extends AbstractMHQValidationButtonD
         }
 
         if (display) {
-            JOptionPane.showMessageDialog(getFrame(), text, resources.getString("ValidationFailure.title"),
+            TokenOptionPane.showMessageDialog(getFrame(), text, resources.getString("ValidationFailure.title"),
                   JOptionPane.ERROR_MESSAGE);
         }
         getOkButton().setEnabled(false);

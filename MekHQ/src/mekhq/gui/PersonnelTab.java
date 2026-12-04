@@ -59,6 +59,8 @@ import javax.swing.table.TableColumnModel;
 
 import megamek.client.ui.clientGUI.GUIPreferences;
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenFields;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.preferences.JComboBoxPreference;
 import megamek.client.ui.preferences.JTablePreference;
 import megamek.client.ui.preferences.JToggleButtonPreference;
@@ -237,6 +239,7 @@ public final class PersonnelTab extends CampaignGuiTab {
 
         searchField = new JTextField(15);
         searchField.setToolTipText(getTextAt(RESOURCE_BUNDLE, "lblPersonSearch.tooltip"));
+        TokenFields.searchStyle(searchField, getTextAt(RESOURCE_BUNDLE, "lblPersonSearch.placeholder"));
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent event) {
@@ -323,6 +326,7 @@ public final class PersonnelTab extends CampaignGuiTab {
 
         personnelTable = new MHQTable<>(new PersonnelTableModel(getCampaign()));
         personnelTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        TokenTables.emptyText(personnelTable, getTextAt(RESOURCE_BUNDLE, "personnelTable.emptyText"));
         personnelTable.getSelectionModel().addListSelectionListener(ev -> {
             // Wait for the final event: a filter or sort restores the selection through adjusting events, and
             // rebuilding the view during that restore can clear the table's cached selection mid-restore

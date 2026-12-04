@@ -49,6 +49,7 @@ import javax.swing.*;
 
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.buttonDialogs.AbstractButtonDialog;
 import megamek.client.ui.settings.SettingsIconLegend;
 import megamek.client.ui.util.UIUtil;
@@ -393,7 +394,7 @@ public class CampaignOptionsDialog extends AbstractButtonDialog {
      * @return {@code true} if the user chose to overwrite the existing file
      */
     private boolean confirmPresetOverwrite(final CampaignPreset preset) {
-        final int choice = JOptionPane.showConfirmDialog(this,
+        final int choice = TokenOptionPane.showConfirmDialog(this,
               getFormattedTextAt(getCampaignOptionsResourceBundle(), "savePresetOverwrite.text", preset.toString()),
               getTextAt(getCampaignOptionsResourceBundle(), "savePresetOverwrite.title"),
               JOptionPane.YES_NO_OPTION,
@@ -447,7 +448,7 @@ public class CampaignOptionsDialog extends AbstractButtonDialog {
               getTextAt(bundle, "savePresetSuccess.location"),
               pathPanel };
 
-        JOptionPane.showMessageDialog(this,
+        TokenOptionPane.showMessageDialog(this,
               message,
               getTextAt(bundle, "savePresetSuccess.title"),
               JOptionPane.INFORMATION_MESSAGE);

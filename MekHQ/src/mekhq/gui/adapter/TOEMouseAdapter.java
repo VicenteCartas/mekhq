@@ -54,6 +54,7 @@ import javax.swing.JTree;
 import javax.swing.tree.TreePath;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.iconChooser.CamoChooserDialog;
 import megamek.common.enums.SkillLevel;
 import megamek.common.equipment.GunEmplacement;
@@ -321,7 +322,7 @@ public class TOEMouseAdapter extends JPopupMenuAdapter {
 
                         if (!cantTech.toString().isBlank()) {
                             cantTech.append(getTextAt(RESOURCE_BUNDLE, "TOEMouseAdapter.assignTechManually.text"));
-                            JOptionPane.showMessageDialog(null,
+                            TokenOptionPane.showMessageDialog(null,
                                   cantTech.toString(),
                                   getTextAt(RESOURCE_BUNDLE, "TOEMouseAdapter.warning.title"),
                                   JOptionPane.WARNING_MESSAGE);
@@ -348,7 +349,7 @@ public class TOEMouseAdapter extends JPopupMenuAdapter {
                           ship.getName(),
                           cantLoadReasons));
                     // If the ship can't load the selected units, display a nag with the reasons why
-                    JOptionPane.showMessageDialog(null,
+                    TokenOptionPane.showMessageDialog(null,
                           cantLoad,
                           getTextAt(RESOURCE_BUNDLE, "TOEMouseAdapter.warning.title"),
                           JOptionPane.WARNING_MESSAGE);
@@ -434,7 +435,7 @@ public class TOEMouseAdapter extends JPopupMenuAdapter {
                 MekHQ.triggerEvent(new OrganizationChangedEvent(campaign, formation));
             }
         } else if (command.contains(REGENERATE_FORMATION_ICONS)) {
-            if (JOptionPane.YES_OPTION != JOptionPane.showConfirmDialog(null,
+            if (JOptionPane.YES_OPTION != TokenOptionPane.showConfirmDialog(null,
                   "This replaces every icon in the selected formations and the formations under them, including "
                         + "icons you designed yourself. Continue?",
                   "Regenerate Formation Icons?",
@@ -590,13 +591,12 @@ public class TOEMouseAdapter extends JPopupMenuAdapter {
                         continue;
                     }
 
-                    if (JOptionPane.YES_OPTION !=
-                              JOptionPane.showConfirmDialog(null,
-                                    getFormattedTextAt(RESOURCE_BUNDLE,
-                                          "TOEMouseAdapter.deleteForce.text",
-                                          formation.getFullName()),
-                                    getTextAt(RESOURCE_BUNDLE, "TOEMouseAdapter.deleteForce.title"),
-                                    JOptionPane.YES_NO_OPTION)) {
+                    if (!TokenOptionPane.confirmDanger(null,
+                          getFormattedTextAt(RESOURCE_BUNDLE,
+                                "TOEMouseAdapter.deleteForce.text",
+                                formation.getFullName()),
+                          getTextAt(RESOURCE_BUNDLE, "TOEMouseAdapter.deleteForce.title"),
+                          getTextAt("mekhq.resources.GUI", "Delete.text"))) {
                         continue;
                     }
                     // Clear any transport assignments of units in the deleted force
@@ -681,7 +681,7 @@ public class TOEMouseAdapter extends JPopupMenuAdapter {
                     if (null != unit && null != scenario) {
                         if (unit.hasShipTransportedUnits()) { //I don't think units are deployed through this anymore
                             // Prompt the player to also deploy any units transported by this one
-                            int optionChoice = JOptionPane.showConfirmDialog(null,
+                            int optionChoice = TokenOptionPane.showConfirmDialog(null,
                                   getTextAt(RESOURCE_BUNDLE, "TOEMouseAdapter.loadUnits.text"),
                                   getTextAt(RESOURCE_BUNDLE, "TOEMouseAdapter.loadUnits.title"),
                                   JOptionPane.YES_NO_OPTION);

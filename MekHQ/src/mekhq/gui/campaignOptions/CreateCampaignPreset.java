@@ -51,6 +51,7 @@ import javax.swing.event.DocumentListener;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.buttonDialogs.GameOptionsDialog;
 import megamek.client.ui.enums.ValidationState;
 import megamek.client.ui.preferences.JToggleButtonPreference;
@@ -908,7 +909,7 @@ public class CreateCampaignPreset extends AbstractMHQValidationButtonDialog {
         if (getTxtPresetName().getText().isBlank()) {
             final String text = resources.getString("blankPresetName.text");
             if (display) {
-                JOptionPane.showMessageDialog(getFrame(), text, resources.getString("ValidationFailure.title"),
+                TokenOptionPane.showMessageDialog(getFrame(), text, resources.getString("ValidationFailure.title"),
                       JOptionPane.ERROR_MESSAGE);
             }
             getOkButton().setEnabled(false);
@@ -922,7 +923,7 @@ public class CreateCampaignPreset extends AbstractMHQValidationButtonDialog {
         if (getChkSpecifyFaction().isSelected() && (getComboFaction().getSelectedItem() == null)) {
             final String text = resources.getString("nullFactionSpecified.text");
             getOkButton().setToolTipText(wordWrap(text));
-            if (display && JOptionPane.showConfirmDialog(getFrame(), text,
+            if (display && TokenOptionPane.showConfirmDialog(getFrame(), text,
                   resources.getString("ValidationWarning.title"), JOptionPane.OK_CANCEL_OPTION) !=
                                  JOptionPane.OK_OPTION) {
                 getOkButton().setEnabled(false);
@@ -934,7 +935,7 @@ public class CreateCampaignPreset extends AbstractMHQValidationButtonDialog {
                   && (getComboStartingPlanet().getSelectedItem() == null)) {
             final String text = resources.getString("nullPlanetSpecified.text");
             getOkButton().setToolTipText(wordWrap(text));
-            if (display && JOptionPane.showConfirmDialog(getFrame(), text,
+            if (display && TokenOptionPane.showConfirmDialog(getFrame(), text,
                   resources.getString("ValidationWarning.title"), JOptionPane.OK_CANCEL_OPTION) !=
                                  JOptionPane.OK_OPTION) {
                 getOkButton().setEnabled(false);
@@ -946,7 +947,7 @@ public class CreateCampaignPreset extends AbstractMHQValidationButtonDialog {
                   && (getComboRankSystem().getSelectedItem() == null)) {
             final String text = resources.getString("nullRankSystemSpecified.text");
             getOkButton().setToolTipText(wordWrap(text));
-            if (display && JOptionPane.showConfirmDialog(getFrame(), text,
+            if (display && TokenOptionPane.showConfirmDialog(getFrame(), text,
                   resources.getString("ValidationWarning.title"), JOptionPane.OK_CANCEL_OPTION) !=
                                  JOptionPane.OK_OPTION) {
                 getOkButton().setEnabled(false);

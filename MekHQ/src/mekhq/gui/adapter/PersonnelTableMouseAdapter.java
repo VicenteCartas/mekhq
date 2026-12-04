@@ -98,6 +98,7 @@ import jakarta.annotation.Nullable;
 import megamek.client.generator.RandomCallsignGenerator;
 import megamek.client.generator.RandomNameGenerator;
 import megamek.client.ratgenerator.CrewDescriptor;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.iconChooser.PortraitChooserDialog;
 import megamek.codeUtilities.MathUtility;
 import megamek.codeUtilities.ObjectUtility;
@@ -772,7 +773,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                                         getFormattedText("confirmRetireQ.multiple", people.length);
 
                 if (status.isActive() ||
-                          (JOptionPane.showConfirmDialog(null,
+                          (TokenOptionPane.showConfirmDialog(null,
                                 question,
                                 status.toString(),
                                 JOptionPane.YES_NO_OPTION) == 0)) {
@@ -970,7 +971,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                                          .collect(Collectors.toList()));
 
                 if (0 ==
-                          JOptionPane.showConfirmDialog(null,
+                          TokenOptionPane.showConfirmDialog(null,
                                 String.format(resources.getString("ransomQ.format"),
                                       people.length,
                                       total.toAmountAndSymbolString()),
@@ -1001,7 +1002,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 }
 
                 if (0 ==
-                          JOptionPane.showConfirmDialog(null,
+                          TokenOptionPane.showConfirmDialog(null,
                                 String.format(resources.getString("ransomFriendlyQ.format"),
                                       people.length,
                                       total.toAmountAndSymbolString()),
@@ -1037,11 +1038,10 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 String title = (people.length == 1) ?
                                      people[0].getFullTitle() :
                                      String.format(resources.getString("numPersonnel.text"), people.length);
-                if (0 ==
-                          JOptionPane.showConfirmDialog(null,
-                                String.format(resources.getString("confirmRemove.format"), title),
-                                resources.getString("removeQ.text"),
-                                JOptionPane.YES_NO_OPTION)) {
+                if (TokenOptionPane.confirmDanger(null,
+                      String.format(resources.getString("confirmRemove.format"), title),
+                      resources.getString("removeQ.text"),
+                      resources.getString("Remove.text"))) {
                     for (Person person : people) {
                         Campaign campaign = getCampaign();
                         campaign.getPlayerForce().getHumanResources().removePerson(campaign, person);
@@ -1091,11 +1091,10 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                     } else {
                         question = String.format(resources.getString("confirmRemove.format"), people[0].getFullTitle());
                     }
-                    if (JOptionPane.YES_OPTION ==
-                              JOptionPane.showConfirmDialog(null,
-                                    question,
-                                    resources.getString("removeQ.text"),
-                                    JOptionPane.YES_NO_OPTION)) {
+                    if (TokenOptionPane.confirmDanger(null,
+                          question,
+                          resources.getString("removeQ.text"),
+                          resources.getString("Remove.text"))) {
                         for (Person person : people) {
                             Campaign campaign = getCampaign();
                             campaign.getPlayerForce().getHumanResources().removePerson(campaign, person);
@@ -1147,7 +1146,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 String question = resources.getString("bloodmark.confirmation");
 
                 if (JOptionPane.NO_OPTION ==
-                          JOptionPane.showConfirmDialog(null,
+                          TokenOptionPane.showConfirmDialog(null,
                                 question,
                                 resources.getString("bloodmark.claimBounty"),
                                 JOptionPane.YES_NO_OPTION)) {
@@ -1718,7 +1717,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 for (final Person person : people) {
                     boolean effectiveIgnoreDice = ignoreDice;
                     if (!person.getBloodname().isEmpty() && !ignoreDice) {
-                        int confirm = JOptionPane.showConfirmDialog(
+                        int confirm = TokenOptionPane.showConfirmDialog(
                               gui.getFrame(),
                               person.getFullTitle() + " already has the bloodname " + person.getBloodname()
                                     + "\nDo you wish to remove that bloodname and generate a new one?",
@@ -1917,7 +1916,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 String question = String.format(resources.getString("eduEducation.employment"), person.getFullTitle());
 
                 if (JOptionPane.NO_OPTION ==
-                          JOptionPane.showConfirmDialog(null,
+                          TokenOptionPane.showConfirmDialog(null,
                                 question,
                                 resources.getString("eduEducation.text"),
                                 JOptionPane.YES_NO_OPTION)) {
@@ -1943,7 +1942,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
         }
 
         if (applicationFailed) {
-            JOptionPane.showMessageDialog(null,
+            TokenOptionPane.showMessageDialog(null,
                   wordWrap(resources.getString("eduFailedApplication.text")),
                   resources.getString("eduFailedApplication.title"),
                   JOptionPane.WARNING_MESSAGE);
@@ -1984,7 +1983,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
             label = String.format(resources.getString("numPrisoners.text"), prisoners.length);
         }
 
-        if (0 == JOptionPane.showConfirmDialog(null,
+        if (0 == TokenOptionPane.showConfirmDialog(null,
               String.format(resources.getString(message), label),
               resources.getString(title),
               JOptionPane.YES_NO_OPTION)) {

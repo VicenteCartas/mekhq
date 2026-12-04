@@ -72,6 +72,7 @@ import javax.swing.text.html.StyleSheet;
 
 import jakarta.annotation.Nullable;
 import megamek.Version;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -1618,7 +1619,7 @@ public class GlossaryConsole extends JDialog {
             LOGGER.info("Exported {} glossary entries to PDF {}", entries.size(), file.get());
         } catch (IOException ex) {
             LOGGER.error(ex, "Failed to export the glossary to {}", file.get());
-            JOptionPane.showMessageDialog(this, getFormattedTextAt(RESOURCE_BUNDLE, "GlossaryConsole.export.failed",
+            TokenOptionPane.showMessageDialog(this, getFormattedTextAt(RESOURCE_BUNDLE, "GlossaryConsole.export.failed",
                   file.get().getName()), getTextAt(RESOURCE_BUNDLE, "GlossaryConsole.export.failed.title"),
                   JOptionPane.ERROR_MESSAGE);
         } finally {

@@ -53,6 +53,8 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenFields;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.preferences.JComboBoxPreference;
 import megamek.client.ui.preferences.JTablePreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -243,6 +245,7 @@ public final class WarehouseTab extends CampaignGuiTab implements ITechWorkPanel
 
         txtPartsSearch = new JTextField(15);
         txtPartsSearch.setToolTipText(getTextAt(RESOURCE_BUNDLE, "txtPartsSearch.tooltip"));
+        TokenFields.searchStyle(txtPartsSearch, getTextAt(RESOURCE_BUNDLE, "txtPartsSearch.placeholder"));
         txtPartsSearch.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent event) {
@@ -303,6 +306,7 @@ public final class WarehouseTab extends CampaignGuiTab implements ITechWorkPanel
         Set<PartInUse> partsInUse = partsInUseManager.getPartsInUse(true, false, QUALITY_A);
         partsModel = new PartsTableModel(partsInUse);
         partsTable = new JTable(partsModel);
+        TokenTables.emptyText(partsTable, getTextAt(RESOURCE_BUNDLE, "partsTable.emptyText"));
         partsSorter = new TableRowSorter<>(partsModel);
         partsSorter.setComparator(PartsTableModel.COL_COST, new FormattedNumberSorter());
         partsSorter.setComparator(PartsTableModel.COL_DETAIL, new PartsDetailSorter());

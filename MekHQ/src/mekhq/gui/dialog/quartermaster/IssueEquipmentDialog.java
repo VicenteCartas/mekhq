@@ -48,6 +48,7 @@ import java.util.*;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.equipment.EquipmentType;
@@ -148,7 +149,7 @@ public class IssueEquipmentDialog extends JDialog {
         List<Person> armorPersonnel = new ArrayList<>(ArmorKitIssuer.gatherPersonnel(people, units));
         List<Person> toolTechnicians = gatherTechnicians(people, units);
         if (armorPersonnel.isEmpty() && toolTechnicians.isEmpty()) {
-            JOptionPane.showMessageDialog(parent,
+            TokenOptionPane.showMessageDialog(parent,
                   getTextAt(RESOURCE_BUNDLE, "empty.message"),
                   getTextAt(RESOURCE_BUNDLE, "empty.title"),
                   JOptionPane.INFORMATION_MESSAGE);

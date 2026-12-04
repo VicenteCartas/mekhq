@@ -47,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import javax.swing.*;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.codeUtilities.StringUtility;
@@ -568,7 +569,7 @@ public class AcquisitionsDialog extends JDialog {
                           partCountInfo.getOmniPodCount(),
                           partCountInfo.getMissingCount(),
                           part.isOmniPoddable());
-                    JOptionPane.showMessageDialog(campaignGUI.getFrame(),
+                    TokenOptionPane.showMessageDialog(campaignGUI.getFrame(),
                           "The state of this acquisition changed before the action could complete. " +
                                 "The view will be refreshed; please try again.",
                           "Acquisition state changed",

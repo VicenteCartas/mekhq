@@ -45,6 +45,7 @@ import java.util.stream.Collectors;
 import javax.swing.*;
 
 import megamek.SuiteOptions;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.equipment.AmmoType;
 import megamek.common.icons.Camouflage;
 import megamek.common.ui.FastJScrollPane;
@@ -561,7 +562,7 @@ public class CampaignExportWizard extends JDialog {
                       String.format("Transfer from %s", sourceCampaign.getPlayerForce().getName()));
             }
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   resourceMap.getString("lblStatus.MoneyParseError.text"),
                   resourceMap.getString("lblStatus.MoneyParseError.title"),
                   JOptionPane.ERROR_MESSAGE);

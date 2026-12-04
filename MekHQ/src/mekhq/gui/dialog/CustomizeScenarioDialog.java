@@ -54,6 +54,7 @@ import javax.swing.*;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.TableColumn;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.clientDialogs.PlanetaryConditionsDialog;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -510,7 +511,7 @@ public class CustomizeScenarioDialog extends JDialog {
         ScenarioTemplate scenarioTemplate = ScenarioTemplate.Deserialize(file);
 
         if (scenarioTemplate == null) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   "Error loading specified file. See log for details.",
                   "Load Error",
                   JOptionPane.ERROR_MESSAGE);
@@ -551,7 +552,7 @@ public class CustomizeScenarioDialog extends JDialog {
         if (dc.showDateChooser() == DateChooser.OK_OPTION) {
             if (scenario.getStatus().isCurrent()) {
                 if (dc.getDate().isBefore(campaign.getLocalDate())) {
-                    JOptionPane.showMessageDialog(frame,
+                    TokenOptionPane.showMessageDialog(frame,
                           "You cannot choose a date before the current date for a pending battle.",
                           "Invalid date",
                           JOptionPane.ERROR_MESSAGE);

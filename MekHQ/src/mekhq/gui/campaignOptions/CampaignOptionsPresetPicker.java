@@ -40,6 +40,7 @@ import java.io.File;
 import javax.swing.*;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.AppIcons;
 import megamek.logging.MMLogger;
@@ -327,7 +328,7 @@ public class CampaignOptionsPresetPicker extends JDialog {
     private void commitSelection(JComboBox<CampaignPreset> cboPresets, PresetSelection selection) {
         final CampaignPreset preset = loadFullPreset((CampaignPreset) cboPresets.getSelectedItem());
         if (preset == null) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getTextAt(RESOURCE_BUNDLE, "CampaignOptionsPresetPicker.loadFailed.message"),
                   getTextAt(RESOURCE_BUNDLE, "CampaignOptionsPresetPicker.loadFailed.title"),
                   JOptionPane.ERROR_MESSAGE);

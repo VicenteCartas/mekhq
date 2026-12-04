@@ -51,6 +51,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.MekHQ;
 import mekhq.campaign.events.DeploymentChangedEvent;
@@ -271,7 +272,7 @@ public class ForceTemplateAssignmentDialog extends JDialog {
      * @param unit The transport unit whose name and cargo we wish to deal with
      */
     private void deployTransportedUnitsDialog(Unit unit) {
-        int optionChoice = JOptionPane.showConfirmDialog(null,
+        int optionChoice = TokenOptionPane.showConfirmDialog(null,
               unit.getName() + ForceTemplateAssignmentDialog.DEPLOY_TRANSPORTED_DIALOG_TEXT,
               ForceTemplateAssignmentDialog.DEPLOY_TRANSPORTED_DIALOG_TITLE, JOptionPane.YES_NO_OPTION);
         if (optionChoice == JOptionPane.YES_OPTION) {

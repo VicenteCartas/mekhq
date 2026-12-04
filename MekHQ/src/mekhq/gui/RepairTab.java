@@ -58,6 +58,8 @@ import javax.swing.text.html.HTMLDocument;
 import javax.swing.text.html.HTMLEditorKit;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.entityreadout.EntityReadout;
 import megamek.client.ui.models.XTableColumnModel;
 import megamek.client.ui.preferences.JTablePreference;
@@ -243,6 +245,7 @@ public final class RepairTab extends CampaignGuiTab implements ITechWorkPanel {
         servicedUnitModel = new UnitTableModel(getCampaign());
         servicedUnitTable = new JTable(servicedUnitModel);
         servicedUnitTable.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+        TokenTables.emptyText(servicedUnitTable, resourceMap.getString("servicedUnitTable.emptyText"));
         servicedUnitTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         servicedUnitTable.setColumnModel(new XTableColumnModel());
         servicedUnitTable.createDefaultColumnsFromModel();
@@ -424,6 +427,7 @@ public final class RepairTab extends CampaignGuiTab implements ITechWorkPanel {
         taskModel = new TaskTableModel(getCampaignGui(), this);
         taskTable = new JTable(taskModel);
         taskTable.setRowHeight(UIUtil.scaleForGUI(70));
+        TokenTables.emptyText(taskTable, resourceMap.getString("taskTable.emptyText"));
         taskTable.getColumnModel().getColumn(0).setCellRenderer(taskModel.getRenderer(getIconPackage()));
         taskTable.getSelectionModel().addListSelectionListener(ev -> {
             if (!ev.getValueIsAdjusting()) {
@@ -531,7 +535,7 @@ public final class RepairTab extends CampaignGuiTab implements ITechWorkPanel {
         btnMRMSInstantAll.setName("btnMRMSInstantAll");
         btnMRMSInstantAll.addActionListener(evt -> {
             MRMSService.mrmsAllUnits(getCampaign());
-            JOptionPane.showMessageDialog(getCampaignGui().getFrame(),
+            TokenOptionPane.showMessageDialog(getCampaignGui().getFrame(),
                   getTextAt("mekhq.resources.CampaignGUI", "CommandCenterTab.button.mrms.report"),
                   getTextAt("mekhq.resources.CampaignGUI", "CommandCenterTab.button.mrms.title"),
                   JOptionPane.INFORMATION_MESSAGE);
@@ -718,7 +722,7 @@ public final class RepairTab extends CampaignGuiTab implements ITechWorkPanel {
             return;
         }
         if ((part instanceof Part) && ((Part) part).onBadHipOrShoulder() && !part.isSalvaging()) {
-            if (0 != JOptionPane.showConfirmDialog(getFrame(), """
+            if (0 != TokenOptionPane.showConfirmDialog(getFrame(), """
                   You are repairing/replacing a part on a limb with a bad shoulder or hip.
                   You may continue, but this limb cannot be repaired and you will have to
                   remove this equipment if you wish to scrap and then replace the limb.

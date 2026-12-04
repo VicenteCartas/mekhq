@@ -78,6 +78,7 @@ import megamek.client.ui.design.DesignTokens;
 import megamek.client.ui.design.DesignTokens.Palette;
 import megamek.client.ui.design.swing.MegaMekDarkLaf;
 import megamek.client.ui.design.swing.TokenMotion;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.LicensingDialog;
 import megamek.client.ui.dialogs.abstractDialogs.AutoResolveChanceDialog;
 import megamek.client.ui.dialogs.abstractDialogs.AutoResolveProgressDialog;
@@ -389,7 +390,7 @@ public class MekHQ implements GameListener {
 
     public void exit(boolean includeSavePrompt) {
         if (includeSavePrompt) {
-            int savePrompt = JOptionPane.showConfirmDialog(null,
+            int savePrompt = TokenOptionPane.showConfirmDialog(null,
                   "Do you want to save the game before quitting MekHQ?",
                   "Save First?",
                   JOptionPane.YES_NO_CANCEL_OPTION,

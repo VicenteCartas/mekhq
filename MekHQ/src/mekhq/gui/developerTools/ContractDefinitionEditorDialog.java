@@ -46,6 +46,7 @@ import java.util.Map;
 import javax.swing.*;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.codeUtilities.MathUtility;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.digitalGM.stratCon.StratConContractDefinition;
@@ -279,7 +280,7 @@ public class ContractDefinitionEditorDialog extends JDialog {
         }
         StratConContractDefinition loaded = StratConContractDefinition.Deserialize(file);
         if (loaded == null) {
-            JOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "loadError.message"),
+            TokenOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "loadError.message"),
                   getTextAt(RESOURCE_BUNDLE, "loadError.title"), JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -330,7 +331,7 @@ public class ContractDefinitionEditorDialog extends JDialog {
 
         String existing = mapping.get(type);
         if (existing != null) {
-            int choice = JOptionPane.showConfirmDialog(this,
+            int choice = TokenOptionPane.showConfirmDialog(this,
                   getFormattedTextAt(RESOURCE_BUNDLE, "contractEditor.manifest.overwrite.message", type.toString(),
                         existing, fileName),
                   getTextAt(RESOURCE_BUNDLE, "contractEditor.manifest.title"), JOptionPane.YES_NO_OPTION,
@@ -347,13 +348,13 @@ public class ContractDefinitionEditorDialog extends JDialog {
                   type,
                   JOptionPane.INFORMATION_MESSAGE);
         } else {
-            JOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "contractEditor.manifest.error.message"),
+            TokenOptionPane.showMessageDialog(this, getTextAt(RESOURCE_BUNDLE, "contractEditor.manifest.error.message"),
                   getTextAt(RESOURCE_BUNDLE, "contractEditor.manifest.title"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
     private void showManifestResult(String messageKey, String fileName, ContractObjectiveType type, int messageType) {
-        JOptionPane.showMessageDialog(this,
+        TokenOptionPane.showMessageDialog(this,
               getFormattedTextAt(RESOURCE_BUNDLE, messageKey, fileName, type.toString()),
               getTextAt(RESOURCE_BUNDLE, "contractEditor.manifest.title"), messageType);
     }

@@ -55,6 +55,7 @@ import javax.swing.SwingUtilities;
 import javax.xml.parsers.DocumentBuilder;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.logging.MMLogger;
 import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.Factions;
@@ -753,7 +754,7 @@ public class FactionHints {
         String message = getFormattedTextAt(RESOURCE_BUNDLE, "FactionHints.customLegacyXml.message",
               legacyXmlFile.getPath(), FACTION_DIPLOMACY_DIRECTORY_PATH);
         SwingUtilities.invokeLater(() ->
-              JOptionPane.showMessageDialog(null, message, title, JOptionPane.WARNING_MESSAGE));
+              TokenOptionPane.showMessageDialog(null, message, title, JOptionPane.WARNING_MESSAGE));
     }
 
     /**

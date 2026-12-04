@@ -40,6 +40,7 @@ import java.util.HashSet;
 import java.util.Set;
 import javax.swing.JOptionPane;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.enums.CampaignTransportType;
 import mekhq.campaign.unit.Unit;
@@ -109,7 +110,7 @@ public class AssignForceToTacticalTransportMenu extends AssignForceToTransportMe
           Set<Unit> units) {
         for (Unit unit : units) {
             if (!transport.getEntity().canLoad(unit.getEntity(), false)) {
-                JOptionPane.showMessageDialog(null, MHQInternationalization.getFormattedTextAt(
+                TokenOptionPane.showMessageDialog(null, MHQInternationalization.getFormattedTextAt(
                       "mekhq.resources.AssignForceToTransport",
                       "AssignForceToTransportMenu.warningCouldNotLoadUnit.text",
                       unit.getName(),

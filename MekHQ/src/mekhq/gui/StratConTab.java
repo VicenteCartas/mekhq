@@ -62,6 +62,7 @@ import javax.swing.JViewport;
 import javax.swing.SwingConstants;
 
 import jakarta.annotation.Nonnull;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.event.Subscribe;
 import megamek.common.ui.FastJScrollPane;
@@ -510,7 +511,7 @@ public class StratConTab extends CampaignGuiTab {
         try {
             return Integer.parseInt(input.trim());
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this,
+            TokenOptionPane.showMessageDialog(this,
                   getFormattedTextAt(RESOURCE_BUNDLE, "stratConTab.promptForInt.notANumber", input),
                   getTextAt(RESOURCE_BUNDLE, "stratConTab.promptForInt.notANumber.title"),
                   JOptionPane.ERROR_MESSAGE);

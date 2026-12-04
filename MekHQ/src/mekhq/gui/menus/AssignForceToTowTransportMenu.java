@@ -42,6 +42,7 @@ import java.util.Set;
 import javax.swing.JOptionPane;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.enums.CampaignTransportType;
@@ -187,7 +188,7 @@ public class AssignForceToTowTransportMenu extends AssignForceToTransportMenu {
             // walk along the train. The menu filters these out; a menu built before an earlier
             // click in the same selection can still get here.
             if (TransportAssignmentMenus.isInSameTrain(transport, unit)) {
-                JOptionPane.showMessageDialog(null, MHQInternationalization.getFormattedTextAt(RESOURCE_BUNDLE,
+                TokenOptionPane.showMessageDialog(null, MHQInternationalization.getFormattedTextAt(RESOURCE_BUNDLE,
                       "AssignForceToTransportMenu.warningUnitAlreadyInTrain.text",
                       unit.getName(),
                       transport.getName()), warningTitle(), JOptionPane.WARNING_MESSAGE);
@@ -195,7 +196,7 @@ public class AssignForceToTowTransportMenu extends AssignForceToTransportMenu {
             }
 
             if (!transport.getEntity().canTow(unit.getEntity().getId())) {
-                JOptionPane.showMessageDialog(null, MHQInternationalization.getFormattedTextAt(RESOURCE_BUNDLE,
+                TokenOptionPane.showMessageDialog(null, MHQInternationalization.getFormattedTextAt(RESOURCE_BUNDLE,
                       "AssignForceToTransportMenu.warningCouldNotLoadUnit.text",
                       unit.getName(),
                       transport.getName()), warningTitle(), JOptionPane.WARNING_MESSAGE);

@@ -49,6 +49,7 @@ import javax.swing.JTree;
 import javax.swing.TransferHandler;
 import javax.swing.tree.TreePath;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
@@ -132,7 +133,7 @@ public class TOETransferHandler extends TransferHandler {
      *
      */
     private void showCannotMoveDialog(JComponent parent, String unit_formation_string) {
-        JOptionPane.showMessageDialog(
+        TokenOptionPane.showMessageDialog(
             parent,
             getFormattedTextAt(RESOURCE_BUNDLE, "popup.TOETransferHandler.cannotMove", unit_formation_string),
             getFormattedTextAt(RESOURCE_BUNDLE, "popup.TOETransferHandler.cannotMoveTitle", unit_formation_string),

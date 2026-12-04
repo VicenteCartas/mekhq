@@ -49,6 +49,7 @@ import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.MPCalculationSetting;
 import megamek.common.battleArmor.BattleArmor;
 import megamek.common.enums.Faction;
@@ -381,7 +382,7 @@ public class MekLabTab extends CampaignGuiTab {
     private void beginRefit() {
         if (unit.isRefitting()) {
             LOGGER.debug("[Refit] Begin Refit refused for {}: a refit is already in progress", unit.getName());
-            JOptionPane.showMessageDialog(this, resources.getString("refitInProgress.text"),
+            TokenOptionPane.showMessageDialog(this, resources.getString("refitInProgress.text"),
                   resources.getString("refitInProgress.title"), JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -392,7 +393,7 @@ public class MekLabTab extends CampaignGuiTab {
         }
         Entity entity = labPanel.getEntity();
         if (null != entity && entity.getWeight() > testEntity.calculateWeight()) {
-            int response = JOptionPane.showConfirmDialog(this, resources.getString("underweight.text"),
+            int response = TokenOptionPane.showConfirmDialog(this, resources.getString("underweight.text"),
                   resources.getString("underweight.title"), JOptionPane.YES_NO_OPTION);
             if (response == JOptionPane.NO_OPTION) {
                 return;

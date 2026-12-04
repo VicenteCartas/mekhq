@@ -52,6 +52,7 @@ import javax.swing.event.DocumentListener;
 import javax.swing.table.AbstractTableModel;
 
 import megamek.client.ui.buttons.MMButton;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
 import megamek.logging.MMLogger;
@@ -841,7 +842,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
             return workingCopy;
         } catch (IOException ex) {
             LOGGER.error(ex, "Could not create planetary system working copy for {}", systemId);
-            JOptionPane.showMessageDialog(this, MessageFormat.format(resources.getString(
+            TokenOptionPane.showMessageDialog(this, MessageFormat.format(resources.getString(
                         "PlanetarySystemEditorDialog.workingCopyFailed"), ex.getMessage()),
                   resources.getString("PlanetarySystemEditorDialog.workingCopyFailed.title"),
                   JOptionPane.ERROR_MESSAGE);
@@ -1091,7 +1092,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
             markUnsavedChanges();
             refreshEditedSystem(updatedEvent.date);
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), resources.getString(
+            TokenOptionPane.showMessageDialog(this, ex.getMessage(), resources.getString(
                   "PlanetarySystemEditorDialog.eventEditor.invalid.title"), JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -1132,7 +1133,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
         addEventField(duplicatePanel, 0, 0, "PlanetarySystemEditorDialog.eventEditor.date",
               createDateFieldPane(txtDuplicateDate, "btnPickDuplicatePlanetaryEventDate"));
 
-        int choice = JOptionPane.showConfirmDialog(this, duplicatePanel,
+        int choice = TokenOptionPane.showConfirmDialog(this, duplicatePanel,
               resources.getString("PlanetarySystemEditorDialog.eventEditor.duplicate.title"),
               JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (choice != JOptionPane.OK_OPTION) {
@@ -1157,7 +1158,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
             markUnsavedChanges();
             refreshEditedSystem(duplicateDate);
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), resources.getString(
+            TokenOptionPane.showMessageDialog(this, ex.getMessage(), resources.getString(
                   "PlanetarySystemEditorDialog.eventEditor.invalid.title"), JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -1380,7 +1381,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
         panel.add(filterPanel, BorderLayout.NORTH);
         panel.add(new FastJScrollPane(factionList), BorderLayout.CENTER);
 
-        int choice = JOptionPane.showConfirmDialog(this, panel,
+        int choice = TokenOptionPane.showConfirmDialog(this, panel,
               resources.getString("PlanetarySystemEditorDialog.eventEditor.pickFactions.title"),
               JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (choice == JOptionPane.OK_OPTION) {
@@ -1453,7 +1454,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
         addEventField(transferPanel, 3, 0, "PlanetarySystemEditorDialog.eventEditor.version", txtTransferVersion);
         addEventField(transferPanel, 4, 0, "PlanetarySystemEditorDialog.eventEditor.message", txtTransferMessage);
 
-        int choice = JOptionPane.showConfirmDialog(this, transferPanel,
+        int choice = TokenOptionPane.showConfirmDialog(this, transferPanel,
               resources.getString("PlanetarySystemEditorDialog.eventEditor.transferOwnership.title"),
               JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (choice != JOptionPane.OK_OPTION) {
@@ -1486,7 +1487,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
             markUnsavedChanges();
             refreshEditedSystem(transferDate);
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), resources.getString(
+            TokenOptionPane.showMessageDialog(this, ex.getMessage(), resources.getString(
                   "PlanetarySystemEditorDialog.eventEditor.invalid.title"), JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -1516,7 +1517,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
             return true;
         }
 
-        int choice = JOptionPane.showConfirmDialog(this, MessageFormat.format(resources.getString(
+        int choice = TokenOptionPane.showConfirmDialog(this, MessageFormat.format(resources.getString(
                     "PlanetarySystemEditorDialog.eventEditor.unknownFactions"), formatFactionCodes(unknownCodes)),
               resources.getString("PlanetarySystemEditorDialog.eventEditor.unknownFactions.title"),
               JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
@@ -1524,7 +1525,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
     }
 
     private boolean confirmDuplicateEventReplacement(LocalDate duplicateDate) {
-        int choice = JOptionPane.showConfirmDialog(this, MessageFormat.format(resources.getString(
+        int choice = TokenOptionPane.showConfirmDialog(this, MessageFormat.format(resources.getString(
                     "PlanetarySystemEditorDialog.eventEditor.duplicate.replace"), formatDate(duplicateDate)),
               resources.getString("PlanetarySystemEditorDialog.eventEditor.duplicate.title"),
               JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
@@ -1577,7 +1578,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
         if (unsavedSystemIds.isEmpty()) {
             return true;
         }
-        int choice = JOptionPane.showConfirmDialog(this,
+        int choice = TokenOptionPane.showConfirmDialog(this,
               resources.getString("PlanetarySystemEditorDialog.unsavedChanges"),
               resources.getString("PlanetarySystemEditorDialog.unsavedChanges.title"),
               JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
@@ -1620,7 +1621,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
             return;
         }
 
-        JOptionPane.showMessageDialog(this, createChangeReviewPane(systemsToReview),
+        TokenOptionPane.showMessageDialog(this, createChangeReviewPane(systemsToReview),
               resources.getString("PlanetarySystemEditorDialog.reviewChanges.title"),
               JOptionPane.INFORMATION_MESSAGE);
     }
@@ -1630,7 +1631,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
             return true;
         }
 
-        int choice = JOptionPane.showConfirmDialog(this, createChangeReviewPane(systemsToSave),
+        int choice = TokenOptionPane.showConfirmDialog(this, createChangeReviewPane(systemsToSave),
               resources.getString("PlanetarySystemEditorDialog.reviewChanges.saveTitle"),
               JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         return choice == JOptionPane.OK_OPTION;
@@ -1697,7 +1698,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
 
         List<String> validationErrors = validateSystemsForSave(systemsToSave);
         if (!validationErrors.isEmpty()) {
-            JOptionPane.showMessageDialog(this, createSaveValidationErrorPane(validationErrors),
+            TokenOptionPane.showMessageDialog(this, createSaveValidationErrorPane(validationErrors),
                   resources.getString("PlanetarySystemEditorDialog.saveBlocked.title"), JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -1714,7 +1715,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
             updateSelectedSystem();
             repaintSystemList();
             repaintPlanetList();
-            JOptionPane.showMessageDialog(this, MessageFormat.format(resources.getString(
+            TokenOptionPane.showMessageDialog(this, MessageFormat.format(resources.getString(
                         "PlanetarySystemEditorDialog.saveComplete"), systemsToSave.size()),
                   resources.getString("PlanetarySystemEditorDialog.saveComplete.title"),
                   JOptionPane.INFORMATION_MESSAGE);
@@ -1723,7 +1724,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
             updateSelectedSystem();
             repaintSystemList();
             repaintPlanetList();
-            JOptionPane.showMessageDialog(this, MessageFormat.format(resources.getString(
+            TokenOptionPane.showMessageDialog(this, MessageFormat.format(resources.getString(
                         "PlanetarySystemEditorDialog.saveFailed"), ex.getMessage()),
                   resources.getString("PlanetarySystemEditorDialog.saveFailed.title"), JOptionPane.ERROR_MESSAGE);
         }
@@ -1783,7 +1784,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
             return;
         }
 
-        int choice = JOptionPane.showConfirmDialog(this, MessageFormat.format(resources.getString(
+        int choice = TokenOptionPane.showConfirmDialog(this, MessageFormat.format(resources.getString(
                     "PlanetarySystemEditorDialog.revertChangesConfirm"), systemDisplayName(selectedSystem)),
               resources.getString("PlanetarySystemEditorDialog.revertChangesConfirm.title"), JOptionPane.YES_NO_OPTION,
               JOptionPane.WARNING_MESSAGE);
@@ -1794,7 +1795,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
         try {
             PlanetarySystem replacement = restoreFromBaseline(selectedSystem);
             if (replacement == null) {
-                JOptionPane.showMessageDialog(this, resources.getString(
+                TokenOptionPane.showMessageDialog(this, resources.getString(
                             "PlanetarySystemEditorDialog.revertChangesUnavailable"),
                       resources.getString("PlanetarySystemEditorDialog.revertChangesFailed.title"),
                       JOptionPane.WARNING_MESSAGE);
@@ -1808,7 +1809,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
             updateButtonState(getSelectedSystem());
         } catch (IOException ex) {
             LOGGER.error(ex, "Failed to revert planetary system changes");
-            JOptionPane.showMessageDialog(this, MessageFormat.format(resources.getString(
+            TokenOptionPane.showMessageDialog(this, MessageFormat.format(resources.getString(
                         "PlanetarySystemEditorDialog.revertChangesFailed"), ex.getMessage()),
                   resources.getString("PlanetarySystemEditorDialog.revertChangesFailed.title"),
                   JOptionPane.ERROR_MESSAGE);
@@ -1839,7 +1840,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
             return;
         }
 
-        int choice = JOptionPane.showConfirmDialog(this, MessageFormat.format(resources.getString(
+        int choice = TokenOptionPane.showConfirmDialog(this, MessageFormat.format(resources.getString(
                           "PlanetarySystemEditorDialog.revertPlanetConfirm"),
                     safeValue(() -> selectedPlanet.getPrintableName(campaign.getLocalDate()))),
               resources.getString("PlanetarySystemEditorDialog.revertPlanetConfirm.title"), JOptionPane.YES_NO_OPTION,
@@ -1851,7 +1852,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
         ensureBaselineSnapshot(selectedSystem);
         PlanetarySystem baseline = baselineSystems.get(planetarySystemId(selectedSystem));
         if (baseline == null) {
-            JOptionPane.showMessageDialog(this, resources.getString(
+            TokenOptionPane.showMessageDialog(this, resources.getString(
                         "PlanetarySystemEditorDialog.revertChangesUnavailable"),
                   resources.getString("PlanetarySystemEditorDialog.revertChangesFailed.title"),
                   JOptionPane.WARNING_MESSAGE);
@@ -1860,7 +1861,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
 
         Planet baselinePlanet = findMatchingPlanet(baseline, selectedPlanet);
         if (baselinePlanet == null) {
-            JOptionPane.showMessageDialog(this, resources.getString(
+            TokenOptionPane.showMessageDialog(this, resources.getString(
                         "PlanetarySystemEditorDialog.revertPlanetUnavailable"),
                   resources.getString("PlanetarySystemEditorDialog.revertChangesFailed.title"),
                   JOptionPane.WARNING_MESSAGE);
@@ -1935,7 +1936,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
             return;
         }
 
-        int choice = JOptionPane.showConfirmDialog(this, MessageFormat.format(resources.getString(
+        int choice = TokenOptionPane.showConfirmDialog(this, MessageFormat.format(resources.getString(
                     "PlanetarySystemEditorDialog.deleteOverrideConfirm"), systemDisplayName(selectedSystem)),
               resources.getString("PlanetarySystemEditorDialog.deleteOverrideConfirm.title"),
               JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
@@ -1966,7 +1967,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
         repaintSystemList();
         String key = deleted ? "PlanetarySystemEditorDialog.deleteOverrideComplete"
                            : "PlanetarySystemEditorDialog.deleteOverrideNothing";
-        JOptionPane.showMessageDialog(this, resources.getString(key),
+        TokenOptionPane.showMessageDialog(this, resources.getString(key),
               resources.getString("PlanetarySystemEditorDialog.deleteOverrideComplete.title"),
               JOptionPane.INFORMATION_MESSAGE);
     }

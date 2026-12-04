@@ -34,6 +34,7 @@ package mekhq.gui;
 
 import static mekhq.utilities.MHQInternationalization.getFormattedText;
 import static mekhq.utilities.MHQInternationalization.getText;
+import static mekhq.utilities.MHQInternationalization.getTextAt;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -46,6 +47,7 @@ import java.util.List;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.util.UIUtil;
 import megamek.codeUtilities.MathUtility;
 import megamek.common.event.Subscribe;
@@ -447,18 +449,16 @@ public class LocationsTab extends CampaignGuiTab {
                     }
                     JFrame frame = (JFrame) SwingUtilities.getWindowAncestor(view.getTable());
                     if (!base.isEmpty(campaign)) {
-                        JOptionPane.showMessageDialog(frame,
+                        TokenOptionPane.showMessageDialog(frame,
                               getText("LocationsTab.deleteBase.notEmpty.message"),
                               getText("LocationsTab.deleteBase.notEmpty.title"),
                               JOptionPane.ERROR_MESSAGE);
                         return;
                     }
-                    int choice = JOptionPane.showConfirmDialog(frame,
+                    if (!TokenOptionPane.confirmDanger(frame,
                           getFormattedText("LocationsTab.deleteBase.confirm.message", base.getDisplayName()),
                           getText("LocationsTab.deleteBase.confirm.title"),
-                          JOptionPane.YES_NO_OPTION,
-                          JOptionPane.WARNING_MESSAGE);
-                    if (choice != JOptionPane.YES_OPTION) {
+                          getTextAt("mekhq.resources.GUI", "Delete.text"))) {
                         return;
                     }
                     // Detach the base from its anchoring FixedLocation so the now-empty location can be pruned,
