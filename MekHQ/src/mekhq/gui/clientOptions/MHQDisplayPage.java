@@ -59,6 +59,7 @@ import mekhq.MekHQ;
 import mekhq.campaign.work.WorkTimeDisplay;
 import mekhq.gui.campaignOptions.CampaignOptionFlag;
 import mekhq.gui.enums.PersonnelFilterStyle;
+import mekhq.gui.utilities.SliderReadouts;
 
 /**
  * The Display page of the MekHQ Client Options dialog: a General section (date formats, GUI scale, and assorted display
@@ -181,7 +182,7 @@ class MHQDisplayPage extends MHQOptionsPage {
               guiScaleSlider.getPreferredSize().height));
         JPanel guiScaleControl = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         guiScaleControl.setOpaque(false);
-        guiScaleControl.add(guiScaleSlider);
+        guiScaleControl.add(SliderReadouts.withReadout(guiScaleSlider, value -> (value * 10) + "%"));
         panel.addRow(guiScaleLabel, guiScaleControl);
 
         chkHideUnitFluff = checkBox("optionHideUnitFluff", model.hideUnitFluff);

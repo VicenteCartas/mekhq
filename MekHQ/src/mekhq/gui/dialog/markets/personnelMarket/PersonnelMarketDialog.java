@@ -87,6 +87,7 @@ import mekhq.gui.baseComponents.roundedComponents.RoundedLineBorder;
 import mekhq.gui.dialog.AdvanceDaysDialog;
 import mekhq.gui.dialog.glossary.GuideViewer;
 import mekhq.gui.enums.PersonnelFilter;
+import mekhq.gui.utilities.SliderReadouts;
 import mekhq.gui.view.PersonViewPanel;
 
 /**
@@ -287,7 +288,7 @@ public class PersonnelMarketDialog extends JDialog {
 
         // Slider
         JSlider personnelAvailabilitySlider = getPersonnelAvailabilitySlider();
-        rightPanel.add(personnelAvailabilitySlider, rightGbc);
+        rightPanel.add(SliderReadouts.withReadout(personnelAvailabilitySlider, String::valueOf), rightGbc);
 
         // Experience Label
         rightGbc.insets = new Insets(0, 0, 0, 0);

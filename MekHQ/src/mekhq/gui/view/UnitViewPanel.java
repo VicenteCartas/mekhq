@@ -37,6 +37,7 @@ import static mekhq.utilities.MHQInternationalization.getTextAt;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -57,6 +58,8 @@ import javax.swing.JTable;
 import javax.swing.JTextPane;
 import javax.swing.table.TableColumn;
 
+import megamek.client.ui.design.DesignTokens;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.entityreadout.EntityReadout;
 import megamek.client.ui.util.FluffImageHelper;
 import megamek.client.ui.util.UIUtil;
@@ -72,6 +75,7 @@ import mekhq.campaign.Campaign;
 import mekhq.campaign.campaignOptions.CampaignOption;
 import mekhq.campaign.log.LogEntry;
 import mekhq.campaign.unit.Unit;
+import mekhq.campaign.unit.enums.CrewAssignmentState;
 import mekhq.gui.baseComponents.JScrollablePanel;
 import mekhq.gui.baseComponents.roundedComponents.RoundedLineBorder;
 import mekhq.gui.model.PersonnelEventLogModel;
@@ -402,6 +406,30 @@ public class UnitViewPanel extends JScrollablePanel {
         return pnlLog;
     }
 
+    /**
+     * The unit's status, its condition when the status doesn't already say it, and its crew state, as status chips.
+     */
+    private JPanel buildStatusChips() {
+        int gap = UIUtil.scaleForGUI(Math.round(DesignTokens.shipped().space().get("sm")));
+        JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+        chips.setName("pnlStatusChips");
+        chips.setOpaque(false);
+
+        String status = unit.getStatus();
+        chips.add(StatusChips.chip(status, StatusChips.statusTone(unit), UnitTableModel.getStatusTooltip(unit)));
+        String condition = unit.getCondition();
+        if (!condition.equals(status)) {
+            chips.add(Box.createHorizontalStrut(gap));
+            chips.add(StatusChips.chip(condition,
+                  StatusChips.conditionTone(unit.isRepairable(), unit.isFunctional(), unit.getDamageState()),
+                  null));
+        }
+        CrewAssignmentState crewState = unit.getCrewState();
+        chips.add(Box.createHorizontalStrut(gap));
+        chips.add(StatusChips.chip(crewState.toString(), StatusChips.tone(crewState), crewState.getToolTipText()));
+        return chips;
+    }
+
     private void fillStats() {
         pnlStats.setLayout(new GridBagLayout());
 
@@ -419,17 +447,23 @@ public class UnitViewPanel extends JScrollablePanel {
         gridBagConstraints.anchor = GridBagConstraints.NORTHWEST;
         pnlStats.add(lblType, gridBagConstraints);
 
+        int firstRow = 1;
+        if (TokenLafDefaults.isActive()) {
+            gridBagConstraints.gridy = firstRow++;
+            pnlStats.add(buildStatusChips(), gridBagConstraints);
+        }
+
         // Constraints for the left column, containing labels
         GridBagConstraints labelConstraints = new GridBagConstraints();
         labelConstraints.gridx = 0;
-        labelConstraints.gridy = 1;
+        labelConstraints.gridy = firstRow;
         labelConstraints.fill = GridBagConstraints.NONE;
         labelConstraints.anchor = GridBagConstraints.NORTHWEST;
 
         // Constraints for the right column, containing values
         GridBagConstraints valueConstraints = new GridBagConstraints();
         valueConstraints.gridx = 1;
-        valueConstraints.gridy = 1;
+        valueConstraints.gridy = firstRow;
         valueConstraints.weightx = 0.5;
         valueConstraints.insets = new Insets(0, 10, 0, 0);
         valueConstraints.fill = GridBagConstraints.HORIZONTAL;

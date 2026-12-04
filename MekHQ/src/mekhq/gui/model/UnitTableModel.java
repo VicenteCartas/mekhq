@@ -183,7 +183,7 @@ public class UnitTableModel extends DataTableModel<Unit> {
     /**
      * @return the refit in progress, or the refit whose parts were ordered ahead, or {@code null} for neither
      */
-    private static @Nullable String getStatusTooltip(Unit unit) {
+    public static @Nullable String getStatusTooltip(Unit unit) {
         if (unit.isRefitting()) {
             return unit.getRefit().getDesc();
         }
