@@ -57,6 +57,7 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.personnel.enums.PersonnelRole;
@@ -332,7 +333,7 @@ public class FactionStandingUltimatumEditorDialog extends JDialog {
         btnNew.addActionListener(event -> clearForm());
         JButton btnLoad = new JButton(getTextAt(RESOURCE_BUNDLE, "button.load"));
         btnLoad.addActionListener(event -> loadFromFile());
-        JButton btnSave = new JButton(getTextAt(RESOURCE_BUNDLE, "button.save"));
+        JButton btnSave = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE, "button.save")));
         btnSave.addActionListener(event -> saveToFile());
         JButton btnTextKeys = new JButton(getTextAt(RESOURCE_BUNDLE, KEY_PREFIX + "textKeys.button"));
         btnTextKeys.setToolTipText(wordWrap(getTextAt(RESOURCE_BUNDLE, KEY_PREFIX + "textKeys.button.tooltip")));

@@ -53,6 +53,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -190,7 +191,7 @@ public class EditTransactionDialog extends JDialog implements ActionListener, Fo
     private JPanel buildButtonPanel() {
         JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 2, 2));
 
-        saveButton = new JButton("Save");
+        saveButton = TokenButtons.primaryStyle(new JButton("Save"));
         saveButton.addActionListener(this);
         saveButton.setMnemonic('s');
         panel.add(saveButton);

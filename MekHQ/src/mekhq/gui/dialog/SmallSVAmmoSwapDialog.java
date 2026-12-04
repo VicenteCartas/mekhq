@@ -48,6 +48,7 @@ import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.equipment.AmmoType;
@@ -92,7 +93,7 @@ public class SmallSVAmmoSwapDialog extends JDialog {
         JButton button = new JButton(resourceMap.getString("cancel"));
         button.addActionListener(ev -> setVisible(false));
         panButtons.add(button);
-        button = new JButton(resourceMap.getString("ok"));
+        button = TokenButtons.primaryStyle(new JButton(resourceMap.getString("ok")));
         button.addActionListener(ev -> {
             rows.forEach(WeaponRow::apply);
             canceled = false;

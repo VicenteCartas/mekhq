@@ -50,6 +50,7 @@ import javax.swing.*;
 import megamek.client.bot.princess.BehaviorSettings;
 import megamek.client.bot.princess.PrincessException;
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.dialogs.buttonDialogs.BotConfigDialog;
 import megamek.client.ui.dialogs.iconChooser.CamoChooserDialog;
 import megamek.client.ui.util.MULVersionValidator;
@@ -165,7 +166,7 @@ public class CustomizeBotForceDialog extends JDialog {
         getContentPane().add(panCenter, BorderLayout.CENTER);
 
         JPanel panButtons = new JPanel(new FlowLayout());
-        JButton btnOK = new JButton(resourceMap.getString("btnOK.text"));
+        JButton btnOK = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnOK.text")));
         btnOK.addActionListener(this::done);
         JButton btnClose = new JButton(resourceMap.getString("btnClose.text"));
         btnClose.addActionListener(this::cancel);

@@ -61,6 +61,7 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.logging.MMLogger;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.personnel.enums.PersonnelRole;
@@ -250,7 +251,7 @@ public class SupportCapabilityGrantDialog extends JDialog {
         RoundedJButton btnCancel = new RoundedJButton(buttonLabel("cancel"));
         btnCancel.addActionListener(event -> dispose());
 
-        RoundedJButton btnConfirm = new RoundedJButton(buttonLabel("confirm"));
+        RoundedJButton btnConfirm = TokenButtons.primaryStyle(new RoundedJButton(buttonLabel("confirm")));
         btnConfirm.addActionListener(event -> {
             grantVehicles();
             dispose();

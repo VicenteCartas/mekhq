@@ -51,6 +51,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -83,7 +84,7 @@ public class AddFundsDialog extends JDialog implements FocusListener {
         setName("Form");
         setTitle(resourceMap.getString("Form.title"));
 
-        JButton btnAddFunds = new JButton();
+        JButton btnAddFunds = TokenButtons.primaryStyle(new JButton());
         btnAddFunds.setText(resourceMap.getString("btnAddFunds.text"));
         btnAddFunds.setActionCommand(resourceMap.getString("btnAddFunds.actionCommand"));
         btnAddFunds.setName("btnAddFunds");

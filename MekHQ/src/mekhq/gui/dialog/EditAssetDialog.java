@@ -47,6 +47,7 @@ import javax.swing.JTextField;
 import javax.swing.WindowConstants;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -172,7 +173,7 @@ public class EditAssetDialog extends JDialog {
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
         getContentPane().add(choiceSchedule, gridBagConstraints);
 
-        JButton btnOK = new JButton();
+        JButton btnOK = TokenButtons.primaryStyle(new JButton());
         btnOK.setText(resourceMap.getString("btnOK.text"));
         btnOK.setActionCommand(resourceMap.getString("btnOK.actionCommand"));
         btnOK.setName("btnOK");

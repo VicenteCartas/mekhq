@@ -45,6 +45,7 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.*;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.digitalGM.stratCon.pointOfInterest.StratConPointOfInterestBehaviors;
@@ -196,7 +197,7 @@ public class StratConPointOfInterestEditorDialog extends JDialog {
         });
         JButton btnLoad = new JButton(getTextAt(RESOURCE_BUNDLE, "button.load"));
         btnLoad.addActionListener(event -> loadFromFile());
-        JButton btnSave = new JButton(getTextAt(RESOURCE_BUNDLE, "button.save"));
+        JButton btnSave = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE, "button.save")));
         btnSave.addActionListener(event -> saveToFile());
         btnAddToManifest.addActionListener(event -> addToManifest());
         btnAddToManifest.setToolTipText(getTextAt(RESOURCE_BUNDLE,

@@ -40,6 +40,7 @@ import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import mekhq.MekHQ;
 import mekhq.gui.utilities.MarkdownEditorPanel;
 
@@ -77,7 +78,7 @@ public class MarkdownEditorDialog extends JDialog {
     private void initComponents() {
 
         mkEditor = new MarkdownEditorPanel();
-        JButton btnOK = new JButton();
+        JButton btnOK = TokenButtons.primaryStyle(new JButton());
         JButton btnCancel = new JButton();
 
         final ResourceBundle resourceMap = ResourceBundle.getBundle("mekhq.resources.TextAreaDialog",

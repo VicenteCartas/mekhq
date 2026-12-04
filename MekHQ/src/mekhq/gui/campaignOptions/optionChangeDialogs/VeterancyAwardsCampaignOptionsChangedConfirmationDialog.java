@@ -60,6 +60,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.personnel.Person;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
@@ -173,7 +174,8 @@ public class VeterancyAwardsCampaignOptionsChangedConfirmationDialog extends JDi
         RoundedJButton btnCancel = new RoundedJButton(getTextAt(RESOURCE_BUNDLE, "VeterancyAwards.button.cancel"));
         btnCancel.addActionListener(evt -> dispose());
 
-        RoundedJButton btnConfirm = new RoundedJButton(getTextAt(RESOURCE_BUNDLE, "VeterancyAwards.button.confirm"));
+        RoundedJButton btnConfirm = TokenButtons.primaryStyle(new RoundedJButton(getTextAt(RESOURCE_BUNDLE,
+              "VeterancyAwards.button.confirm")));
         btnConfirm.addActionListener(evt -> {
             processAwards();
             dispose();

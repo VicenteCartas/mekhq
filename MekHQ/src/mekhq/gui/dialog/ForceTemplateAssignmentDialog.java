@@ -51,6 +51,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.MekHQ;
@@ -74,7 +75,7 @@ public class ForceTemplateAssignmentDialog extends JDialog {
     private final JList<Formation> forceList = new JList<>();
     private final JList<Unit> unitList = new JList<>();
     private final JList<ScenarioForceTemplate> templateList = new JList<>();
-    private final JButton btnAssign = new JButton();
+    private final JButton btnAssign = TokenButtons.primaryStyle(new JButton());
     private final JButton btnClose = new JButton();
 
     private final AtBDynamicScenario currentScenario;

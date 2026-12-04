@@ -60,6 +60,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.event.HyperlinkEvent;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import mekhq.campaign.universe.Faction;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
 import mekhq.gui.baseComponents.roundedComponents.RoundedLineBorder;
@@ -234,6 +235,7 @@ public class GMToolsConfirmationDialog extends JDialog {
 
         RoundedJButton btnConfirm = new RoundedJButton(getTextAt(RESOURCE_BUNDLE,
               "gmTools.confirmation.button.confirm"));
+        TokenButtons.primaryStyle(btnConfirm);
         btnConfirm.addActionListener(evt -> {
             actionWasConfirmed = true;
             dispose();

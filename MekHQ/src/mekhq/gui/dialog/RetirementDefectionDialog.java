@@ -56,6 +56,7 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
 import megamek.client.ratgenerator.RATGenerator;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.models.XTableColumnModel;
 import megamek.client.ui.preferences.JComboBoxPreference;
 import megamek.client.ui.preferences.JIntNumberSpinnerPreference;
@@ -525,9 +526,9 @@ public class RetirementDefectionDialog extends JDialog {
             btnDone.setEnabled((btnEdit.isSelected()) || (unitAssignmentsComplete()));
             ((RetirementTableModel) retireeTable.getModel()).setEditPayout(btnEdit.isSelected());
         });
-        btnRoll = new JButton(resourceMap.getString("btnRoll.text"));
+        btnRoll = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnRoll.text")));
         btnRoll.addActionListener(buttonListener);
-        btnDone = new JButton(resourceMap.getString("btnDone.text"));
+        btnDone = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnDone.text")));
         btnDone.addActionListener(buttonListener);
         btnPanel.add(btnCancel);
         btnPanel.add(btnEdit);

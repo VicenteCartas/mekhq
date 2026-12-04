@@ -73,6 +73,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.options.IOption;
@@ -513,7 +514,7 @@ public class LifePathBuilderDialog extends JDialog {
         pnlButtons.add(Box.createHorizontalStrut(PADDING));
 
         String titleSave = getTextAt(RESOURCE_BUNDLE, "LifePathBuilderDialog.button.save");
-        RoundedJButton btnSave = new RoundedJButton(titleSave);
+        RoundedJButton btnSave = TokenButtons.primaryStyle(new RoundedJButton(titleSave));
         btnSave.setMargin(new Insets(PADDING, 0, PADDING, 0));
         btnSave.addActionListener(event -> saveLifePathAction());
         pnlButtons.add(btnSave);

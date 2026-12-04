@@ -55,6 +55,7 @@ import javax.swing.JSpinner.DefaultEditor;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.models.XTableColumnModel;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -981,6 +982,7 @@ public class MRMSDialog extends JDialog {
         JButton btnStart = new JButton(resources.getString(getMode().isUnits() ?
                                                                  "btnStart.MRMS.text" :
                                                                  "btnStart.MR.text"));
+        TokenButtons.primaryStyle(btnStart);
         btnStart.setName("btnStart");
         btnStart.addActionListener(this::btnStartMRMSActionPerformed);
         pnlButtons.add(btnStart, gridBagConstraints);

@@ -62,6 +62,7 @@ import javax.swing.WindowConstants;
 
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.personnel.SkillPrerequisite;
@@ -217,7 +218,8 @@ public class SkillPrerequisitesDialog extends JDialog {
      * button.
      */
     private JPanel createConfirmationPanel(SpecialAbility ability) {
-        JButton okButton = new JButton(getTextAt(getCampaignOptionsResourceBundle(), "btnOK.text"));
+        JButton okButton = TokenButtons.primaryStyle(new JButton(getTextAt(getCampaignOptionsResourceBundle(),
+              "btnOK.text")));
         okButton.addActionListener(evt -> {
             ability.setPrereqSkills(prerequisiteSkills);
             changed = true;

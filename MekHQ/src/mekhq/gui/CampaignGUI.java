@@ -64,6 +64,7 @@ import javax.swing.*;
 import javax.swing.border.Border;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.UnitLoadingDialog;
 import megamek.client.ui.dialogs.unitSelectorDialogs.AbstractUnitSelectorDialog;
@@ -726,7 +727,8 @@ public class CampaignGUI extends JPanel {
         gridBagConstraints.insets = new Insets(MEDIUM_GAP - 2, SMALL_GAP, -2, SMALL_GAP);
         pnlButton.add(btnBugReport, gridBagConstraints);
 
-        RoundedMMToggleButton btnGMMode = new RoundedMMToggleButton(resourceMap.getString("btnGMMode.text"));
+        RoundedMMToggleButton btnGMMode = TokenButtons.gameMasterStyle(
+              new RoundedMMToggleButton(resourceMap.getString("btnGMMode.text")));
         btnGMMode.setToolTipText(resourceMap.getString("btnGMMode.toolTipText"));
         btnGMMode.setSelected(getCampaign().isGM());
         btnGMMode.addActionListener(event -> {

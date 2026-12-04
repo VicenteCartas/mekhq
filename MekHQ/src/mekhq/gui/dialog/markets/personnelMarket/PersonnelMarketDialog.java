@@ -66,6 +66,7 @@ import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -371,7 +372,8 @@ public class PersonnelMarketDialog extends JDialog {
         btnClose.addActionListener(e -> closeAction());
         topRow.add(btnClose);
 
-        RoundedJButton btnHire = new RoundedJButton(getTextAt(RESOURCE_BUNDLE, "button.personnelMarket.hire.normal"));
+        RoundedJButton btnHire = TokenButtons.primaryStyle(new RoundedJButton(getTextAt(RESOURCE_BUNDLE,
+              "button.personnelMarket.hire.normal")));
         btnHire.addActionListener(e -> hireActionListener(false));
         topRow.add(btnHire);
 

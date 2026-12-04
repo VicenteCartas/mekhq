@@ -47,6 +47,7 @@ import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import mekhq.campaign.digitalGM.stratCon.StratConContractDefinition.PointOfInterestParameters;
 
@@ -126,7 +127,7 @@ class PointOfInterestParameterEditDialog extends JDialog {
 
     private JPanel buildButtons() {
         JPanel bar = new JPanel();
-        JButton btnSave = new JButton(getTextAt(RESOURCE_BUNDLE, "button.save"));
+        JButton btnSave = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE, "button.save")));
         btnSave.addActionListener(event -> {
             // An empty type ID would save as null and list as "null", so it is refused, as the definition editor does.
             if (getTrimmedTypeId().isEmpty()) {

@@ -50,6 +50,7 @@ import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.swing.SpinnerNumberModel;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.digitalGM.stratCon.StratConContractDefinition.ObjectiveParameters;
 import mekhq.campaign.digitalGM.stratCon.StratConContractDefinition.StrategicObjectiveType;
@@ -193,7 +194,7 @@ class ObjectiveParameterEditDialog extends JDialog {
 
     private JPanel buildButtons() {
         JPanel bar = new JPanel();
-        JButton btnSave = new JButton(getTextAt(RESOURCE_BUNDLE, "button.save"));
+        JButton btnSave = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE, "button.save")));
         btnSave.addActionListener(e -> {
             writeInto();
             saved = true;

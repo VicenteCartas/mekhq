@@ -54,6 +54,7 @@ import javax.swing.RowSorter.SortKey;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.common.ui.FastJScrollPane;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
@@ -201,7 +202,7 @@ public class AutoAwardsDialog extends JDialog {
         panMain.add(autoAwardsPanel, PAN_AUTO_AWARDS);
 
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 2, 2));
-        btnDone = new JButton(resourceMap.getString("btnDone.text"));
+        btnDone = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnDone.text")));
         btnDone.addActionListener(buttonListener);
         btnSkip = new JButton(resourceMap.getString("btnSkip.text"));
         btnSkip.addActionListener(buttonListener);
@@ -331,4 +332,3 @@ public class AutoAwardsDialog extends JDialog {
         });
     }
 }
-

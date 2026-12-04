@@ -54,6 +54,7 @@ import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 
 import megamek.client.ui.buttons.MMButton;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JIntNumberSpinnerPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.event.Subscribe;
@@ -351,6 +352,7 @@ public class AdvanceDaysDialog extends AbstractMHQDialogBasic {
 
         setBtnStartAdvancement(new MMButton("btnStartAdvancement", resources.getString("btnStartAdvancement.text"),
               resources.getString("btnStartAdvancement.toolTipText"), this::startAdvancement));
+        TokenButtons.primaryStyle(getBtnStartAdvancement());
         panel.add(getBtnStartAdvancement());
 
         setBtnNewDay(new MMButton("btnNewDay", resources.getString("btnNewDay.text"),

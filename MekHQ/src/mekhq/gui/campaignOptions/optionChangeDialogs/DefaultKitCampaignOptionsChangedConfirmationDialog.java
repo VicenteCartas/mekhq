@@ -56,6 +56,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.enums.DailyReportType;
@@ -205,6 +206,7 @@ public class DefaultKitCampaignOptionsChangedConfirmationDialog extends JDialog 
 
         RoundedJButton btnConfirm = new RoundedJButton(getTextAt(RESOURCE_BUNDLE,
               "DefaultKitCampaignOptionsChangedConfirmationDialog.confirm"));
+        TokenButtons.primaryStyle(btnConfirm);
         btnConfirm.addActionListener(evt -> {
             KitIssueTotals totals = DefaultKitChanges.apply(campaign, changes);
             if ((totals.issued > 0) || (totals.ordered > 0)) {

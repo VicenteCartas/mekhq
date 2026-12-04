@@ -40,6 +40,7 @@ import java.io.File;
 import javax.swing.*;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.AppIcons;
@@ -233,7 +234,8 @@ public class CampaignOptionsPresetPicker extends JDialog {
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, INSERT_SIZE, 0));
         Dimension buttonSize = new Dimension(BUTTON_WIDTH, SINGLE_LINE_HEIGHT);
 
-        JButton btnApply = new JButton(getTextAt(RESOURCE_BUNDLE, "CampaignOptionsPresetPicker.button.apply"));
+        JButton btnApply = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE,
+              "CampaignOptionsPresetPicker.button.apply")));
         btnApply.setPreferredSize(buttonSize);
         btnApply.addActionListener(e -> commitSelection(cboPresets, PresetSelection.APPLY));
         buttonPanel.add(btnApply);

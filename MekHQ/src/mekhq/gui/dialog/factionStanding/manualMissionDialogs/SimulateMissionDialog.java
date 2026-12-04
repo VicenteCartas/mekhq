@@ -57,6 +57,7 @@ import javax.swing.event.HyperlinkEvent;
 
 import jakarta.annotation.Nullable;
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenButtons;
 import mekhq.campaign.mission.contract.contractData.MissionStatus;
 import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.Factions;
@@ -522,7 +523,7 @@ public class SimulateMissionDialog extends JDialog {
         JPanel pnlButton = new JPanel(new FlowLayout(FlowLayout.CENTER, PADDING, PADDING));
 
         String lblConfirm = getTextAt(RESOURCE_BUNDLE, "simulateContractDialog.button.confirm");
-        RoundedJButton btnConfirm = new RoundedJButton(lblConfirm);
+        RoundedJButton btnConfirm = TokenButtons.primaryStyle(new RoundedJButton(lblConfirm));
         btnConfirm.addActionListener(evt -> {
             int employerChoiceIndex = comboEmployerFaction.getSelectedIndex();
             if (employerChoiceIndex != UNTRACKED_FACTION_INDEX) { // If it's untracked, leave the choice null

@@ -57,6 +57,7 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.entityreadout.EntityReadout;
 import megamek.client.ui.preferences.JSplitPanePreference;
 import megamek.client.ui.preferences.JToggleButtonPreference;
@@ -235,7 +236,7 @@ public class ChooseRefitDialog extends JDialog {
         btnOrderParts.addActionListener(event -> orderParts());
         panBtn.add(btnOrderParts, new GridBagConstraints());
 
-        btnRefit = new JButton(resourceMap.getString("btnRefit.text"));
+        btnRefit = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnRefit.text")));
         btnRefit.setToolTipText(getTextAt(RESOURCE_BUNDLE, "btnRefit.tooltip"));
         btnRefit.setEnabled(false);
         btnRefit.addActionListener(evt -> confirmRefit());

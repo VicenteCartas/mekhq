@@ -67,6 +67,7 @@ import java.util.UUID;
 import javax.swing.*;
 
 import megamek.client.ui.Messages;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.dialogs.UnitEditorDialog;
 import megamek.client.ui.dialogs.unitSelectorDialogs.EntityReadoutDialog;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -351,7 +352,7 @@ public class ResolveScenarioWizardDialog extends JDialog {
         gridBagConstraints.gridx = 2;
         panButtons.add(btnNext, gridBagConstraints);
 
-        btnFinish = new JButton(resourceMap.getString("btnFinish.text"));
+        btnFinish = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnFinish.text")));
         btnFinish.setName("btnFinish");
         btnFinish.setMnemonic(KeyEvent.VK_F);
         btnFinish.addActionListener(evt -> {

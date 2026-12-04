@@ -47,6 +47,7 @@ import java.util.Map;
 import java.util.TreeSet;
 import javax.swing.*;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.common.units.Entity;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
@@ -126,7 +127,8 @@ public class EditFamiliarityDialog extends JDialog {
 
         // OK / Cancel.
         JPanel buttonPanel = new JPanel();
-        JButton btnOK = new JButton(getTextAt(RESOURCE_BUNDLE, "EditFamiliarityDialog.confirm"));
+        JButton btnOK = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE,
+              "EditFamiliarityDialog.confirm")));
         btnOK.addActionListener(evt -> {
             applyChanges();
             dispose();

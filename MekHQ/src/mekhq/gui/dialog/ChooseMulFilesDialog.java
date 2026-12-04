@@ -41,6 +41,7 @@ import java.awt.event.KeyEvent;
 import java.util.ResourceBundle;
 import javax.swing.*;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -153,7 +154,7 @@ public class ChooseMulFilesDialog extends JDialog {
         gridBagConstraints.insets = new Insets(5, 5, 0, 0);
         panButtons.add(btnCancel, gridBagConstraints);
 
-        JButton btnNext = new JButton(resourceMap.getString("btnNext.text"));
+        JButton btnNext = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnNext.text")));
         btnNext.setName("btnNext");
         btnNext.setMnemonic(KeyEvent.VK_O);
         btnNext.addActionListener(e -> btnNextActionPerformed());

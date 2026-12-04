@@ -46,6 +46,7 @@ import javax.swing.*;
 import javax.swing.border.LineBorder;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.common.OffBoardDirection;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.mission.scenarios.ObjectiveEffect;
@@ -222,7 +223,8 @@ public class ObjectiveEditPanel extends JDialog {
 
         JButton btnCancel = new JButton(getTextAt(RESOURCE_BUNDLE, "button.cancel"));
         btnCancel.addActionListener(e -> this.setVisible(false));
-        JButton btnSaveAndClose = new JButton(getTextAt(RESOURCE_BUNDLE, "ObjectiveEditPanel.saveAndClose"));
+        JButton btnSaveAndClose = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE,
+              "ObjectiveEditPanel.saveAndClose")));
         btnSaveAndClose.addActionListener(e -> this.saveObjectiveAndClose());
 
         saveClosePanel.add(btnCancel);

@@ -52,6 +52,7 @@ import javax.swing.event.DocumentListener;
 import javax.swing.table.AbstractTableModel;
 
 import megamek.client.ui.buttons.MMButton;
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
@@ -624,6 +625,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
               resources.getString("PlanetarySystemEditorDialog.save"),
               resources.getString("PlanetarySystemEditorDialog.save.toolTipText"),
               evt -> saveUnsavedSystems());
+        TokenButtons.primaryStyle(btnSave);
         btnReviewChanges = new MMButton("btnReviewPlanetarySystemChanges",
               resources.getString("PlanetarySystemEditorDialog.reviewChanges"),
               resources.getString("PlanetarySystemEditorDialog.reviewChanges.toolTipText"),

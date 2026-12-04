@@ -57,6 +57,7 @@ import javax.swing.*;
 import javax.swing.JFormattedTextField.AbstractFormatter;
 import javax.swing.text.DefaultFormatterFactory;
 
+import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -261,7 +262,7 @@ public class DateChooser extends JDialog implements ActionListener, FocusListene
 
         // Create a separate panel for the confirmDate button
         JPanel confirmPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
-        JButton confirmButton = new JButton(resources.getString("confirmDate.text"));
+        JButton confirmButton = TokenButtons.primaryStyle(new JButton(resources.getString("confirmDate.text")));
         confirmButton.addActionListener(e -> {
             if (updateDateFromDateField()) {
                 dispose();
