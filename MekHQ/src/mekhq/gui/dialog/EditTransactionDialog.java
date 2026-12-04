@@ -76,6 +76,7 @@ public class EditTransactionDialog extends JDialog implements ActionListener, Fo
     private JPanel panMain;
 
     private JMoneyTextField amountField;
+    private TokenFormField amountFormField;
     private JTextField descriptionField;
     private JButton dateButton;
     private MMComboBox<TransactionType> categoryCombo;
@@ -198,8 +199,9 @@ public class EditTransactionDialog extends JDialog implements ActionListener, Fo
 
         if (cardForm) {
             // The card shows the same inputs with their labels above them
+            amountFormField = new TokenFormField(amountLabel.getText(), amountField);
             return TokenFormField.column(
-                  TokenFormField.row(new TokenFormField(amountLabel.getText(), amountField),
+                  TokenFormField.row(amountFormField,
                         new TokenFormField(dateLabel.getText(), dateButton)),
                   TokenFormField.row(new TokenFormField(categoryLabel.getText(), categoryCombo),
                         new TokenFormField(descriptionLabel.getText(), descriptionField)));
@@ -247,6 +249,10 @@ public class EditTransactionDialog extends JDialog implements ActionListener, Fo
     }
 
     private boolean save() {
+        if ((amountFormField != null)
+                  && !amountField.checkAmount(amountFormField, resourceMap.getString("amountInvalid.error"))) {
+            return false;
+        }
         newTransaction.setAmount(amountField.getMoney());
         newTransaction.setType(categoryCombo.getSelectedItem());
         newTransaction.setDescription(descriptionField.getText());

@@ -59,8 +59,10 @@ import java.util.List;
 import java.util.Set;
 import javax.swing.*;
 import javax.swing.border.Border;
+import javax.swing.border.TitledBorder;
 
 import megamek.client.ratgenerator.RATGenerator;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.client.ui.util.UIUtil;
@@ -584,16 +586,23 @@ public class FactionStandingReport extends JDialog {
      * @since 0.50.07
      */
     public static Border createStandingColoredRoundedTitledBorder(final int factionStandingLevel) {
-        Border rounded = getRoundedBorder(factionStandingLevel);
+        Color color = getStandingColor(factionStandingLevel);
+        Border rounded = new RoundedLineBorder(color, 2, 16);
         Border padding = BorderFactory.createEmptyBorder(PADDING, PADDING, PADDING, PADDING);
         Border compound = BorderFactory.createCompoundBorder(rounded, padding);
 
         int stars = factionStandingLevel + 1;
+        String title = "\u2605 ".repeat(Math.max(0, stars));
 
-        return BorderFactory.createTitledBorder(compound, "\u2605 ".repeat(Math.max(0, stars)));
+        if (TokenLafDefaults.isActive()) {
+            // The stars take the standing's color, like the ring around them
+            return BorderFactory.createTitledBorder(compound, title, TitledBorder.LEADING, TitledBorder.DEFAULT_POSITION,
+                  null, color);
+        }
+        return BorderFactory.createTitledBorder(compound, title);
     }
 
-    private static Border getRoundedBorder(int factionStandingLevel) {
+    private static Color getStandingColor(int factionStandingLevel) {
         Color color;
         if (factionStandingLevel >= 7) {
             color = MekHQ.getMHQOptions().getFontColorAmazing();
@@ -606,8 +615,7 @@ public class FactionStandingReport extends JDialog {
         } else {
             color = MekHQ.getMHQOptions().getFontColorNegative();
         }
-
-        return new RoundedLineBorder(color, 2, 16);
+        return color;
     }
 
     /**

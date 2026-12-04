@@ -72,6 +72,7 @@ public class AddFundsDialog extends JDialog implements FocusListener {
 
     private JMoneyTextField fundsQuantityField;
     private JFormattedTextField descriptionField;
+    private TokenFormField amountFormField;
     private MMComboBox<TransactionType> categoryCombo;
     private int closedType = JOptionPane.CLOSED_OPTION;
     private final boolean cardForm;
@@ -147,8 +148,9 @@ public class AddFundsDialog extends JDialog implements FocusListener {
         panel.add(descriptionField);
         if (cardForm) {
             // The card shows the same inputs with their labels above them
+            amountFormField = new TokenFormField(resourceMap.getString("lblAmount.text"), fundsQuantityField);
             return TokenFormField.column(
-                  TokenFormField.row(new TokenFormField(resourceMap.getString("lblAmount.text"), fundsQuantityField),
+                  TokenFormField.row(amountFormField,
                         new TokenFormField(resourceMap.getString("lblCategory.text"), categoryCombo)),
                   new TokenFormField(resourceMap.getString("lblDescription.text"), descriptionField));
         }
@@ -195,7 +197,8 @@ public class AddFundsDialog extends JDialog implements FocusListener {
     @Override
     public void setVisible(boolean visible) {
         if (visible && cardForm) {
-            boolean confirmed = TokenDialogs.form(getOwner(), getTitle(), Width.MEDIUM, panFields, resourceMap.getString("btnAddFunds.text"), () -> true);
+            boolean confirmed = TokenDialogs.form(getOwner(), getTitle(), Width.MEDIUM, panFields, resourceMap.getString("btnAddFunds.text"),
+                  () -> fundsQuantityField.checkAmount(amountFormField, resourceMap.getString("amountInvalid.error")));
             closedType = confirmed ? JOptionPane.OK_OPTION : JOptionPane.CLOSED_OPTION;
             return;
         }

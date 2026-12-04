@@ -52,6 +52,8 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 
+import megamek.client.ui.design.swing.TokenBadge;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.common.event.Subscribe;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.MHQConstants;
@@ -71,6 +73,7 @@ import mekhq.campaign.events.transactions.TransactionEvent;
 import mekhq.campaign.events.units.UnitEvent;
 import mekhq.campaign.finances.Asset;
 import mekhq.campaign.finances.FinancialReport;
+import mekhq.campaign.finances.Loan;
 import mekhq.campaign.finances.Money;
 import mekhq.campaign.finances.Transaction;
 import mekhq.campaign.finances.WeeklyNetWorth;
@@ -150,6 +153,7 @@ public final class FinancesTab extends CampaignGuiTab {
 
         financeModel = new FinanceTableModel();
         JTable financeTable = new JTable(financeModel);
+        TokenTables.emptyText(financeTable, resourceMap.getString("financeTable.emptyText"));
         // make column headers in the table clickable and sortable
         TableRowSorter<TableModel> sorter = new TableRowSorter<>(financeTable.getModel());
         sorter.setComparator(FinanceTableModel.COL_DATE, new DateStringComparator());
@@ -171,6 +175,7 @@ public final class FinancesTab extends CampaignGuiTab {
 
         loanModel = new LoanTableModel();
         JTable loanTable = new JTable(loanModel);
+        TokenTables.emptyText(loanTable, resourceMap.getString("loanTable.emptyText"));
         loanTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         LoanTableMouseAdapter.connect(getCampaignGui(), loanTable, loanModel);
         loanTable.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
@@ -493,7 +498,12 @@ public final class FinancesTab extends CampaignGuiTab {
     public void refreshFinancialTransactions() {
         SwingUtilities.invokeLater(() -> {
             financeModel.setData(getCampaign().getPlayerForce().getFinances().getTransactions());
-            loanModel.setData(getCampaign().getPlayerForce().getFinances().getLoans());
+            List<Loan> loans = getCampaign().getPlayerForce().getFinances().getLoans();
+            loanModel.setData(loans);
+            if (getCampaignGui() != null) {
+                getCampaignGui().setTabCount(this, (int) loans.stream().filter(Loan::isOverdue).count(),
+                      TokenBadge.Tone.DANGER);
+            }
             refreshFinancialReport();
         });
     }

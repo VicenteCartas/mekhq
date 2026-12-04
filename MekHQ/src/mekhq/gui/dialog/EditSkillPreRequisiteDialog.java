@@ -49,6 +49,7 @@ import javax.swing.JPanel;
 import javax.swing.WindowConstants;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -70,6 +71,8 @@ public class EditSkillPreRequisiteDialog extends JDialog {
     private SkillPrerequisite prereq;
 
     private boolean cancelled;
+    private final boolean cardForm;
+    private FastJScrollPane skillScroll;
 
     private final Hashtable<String, JComboBox<SkillLevel>> skillLevels = new Hashtable<>();
     private final Hashtable<String, JCheckBox> skillChecks = new Hashtable<>();
@@ -78,6 +81,7 @@ public class EditSkillPreRequisiteDialog extends JDialog {
         super(UIUtil.dialogOwner(frame), ModalityType.APPLICATION_MODAL);
         cancelled = false;
         prereq = pre;
+        cardForm = TokenLafDefaults.isActive();
         initComponents();
         setLocationRelativeTo(frame);
         setUserPreferences();
@@ -134,8 +138,11 @@ public class EditSkillPreRequisiteDialog extends JDialog {
         setTitle(getText("EditSkillPreRequisiteDialog.title"));
         getContentPane().setLayout(new BorderLayout());
 
-        getContentPane().add(new FastJScrollPane(panMain), BorderLayout.CENTER);
-        getContentPane().add(panButtons, BorderLayout.SOUTH);
+        skillScroll = new FastJScrollPane(panMain);
+        getContentPane().add(skillScroll, BorderLayout.CENTER);
+        if (!cardForm) {
+            getContentPane().add(panButtons, BorderLayout.SOUTH);
+        }
 
         this.setPreferredSize(new Dimension(400, 700));
 
@@ -156,13 +163,39 @@ public class EditSkillPreRequisiteDialog extends JDialog {
     }
 
     private void done() {
+        storePrereq();
+        this.setVisible(false);
+    }
+
+    private void storePrereq() {
         prereq = new SkillPrerequisite();
         for (String type : SkillType.skillList) {
             if (skillChecks.get(type).isSelected()) {
                 prereq.addPrereq(type, skillLevels.get(type).getSelectedIndex());
             }
         }
-        this.setVisible(false);
+    }
+
+    /**
+     * Under a MegaMek theme the dialog shows as a card over the window in use, so it can't hide behind it, and waits
+     * like a modal dialog.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible && cardForm) {
+            getContentPane().remove(skillScroll);
+            skillScroll.setPreferredSize(new Dimension(skillScroll.getPreferredSize().width,
+                  UIUtil.scaleForGUI(420)));
+            boolean confirmed = TokenDialogs.form(getOwner(), getTitle(), Width.MEDIUM, skillScroll,
+                  getText("Ok.text"), () -> {
+                      storePrereq();
+                      return true;
+                  });
+            cancelled = !confirmed;
+            dispose();
+            return;
+        }
+        super.setVisible(visible);
     }
 
     public SkillPrerequisite getPrereq() {

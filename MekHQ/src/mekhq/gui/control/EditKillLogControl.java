@@ -45,6 +45,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.TableColumn;
 
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
@@ -104,6 +105,7 @@ public class EditKillLogControl extends JPanel {
         this.add(panButtons, BorderLayout.PAGE_START);
 
         killTable = new JTable(killModel);
+        TokenTables.emptyText(killTable, resourceMap.getString("killTable.emptyText"));
         killTable.setName("killTable");
         TableColumn column;
         for (int i = 0; i < KillTableModel.N_COL; i++) {

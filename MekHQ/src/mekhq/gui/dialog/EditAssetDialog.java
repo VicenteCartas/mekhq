@@ -73,6 +73,8 @@ public class EditAssetDialog extends JDialog {
     private JTextField txtName;
     private JMoneyTextField assetValueField;
     private JMoneyTextField assetIncomeField;
+    private TokenFormField valueFormField;
+    private TokenFormField incomeFormField;
     private MMComboBox<FinancialTerm> choiceSchedule;
     boolean cancelled;
     private final boolean cardForm;
@@ -217,9 +219,10 @@ public class EditAssetDialog extends JDialog {
 
         if (cardForm) {
             // The card shows the same inputs with their labels above them
+            valueFormField = new TokenFormField(resourceMap.getString("labelValue.text"), assetValueField);
+            incomeFormField = new TokenFormField(resourceMap.getString("labelIncome.text"), assetIncomeField);
             cardBody = TokenFormField.column(new TokenFormField(resourceMap.getString("labelName.text"), txtName),
-                  TokenFormField.row(new TokenFormField(resourceMap.getString("labelValue.text"), assetValueField),
-                        new TokenFormField(resourceMap.getString("labelIncome.text"), assetIncomeField)),
+                  TokenFormField.row(valueFormField, incomeFormField),
                   new TokenFormField(resourceMap.getString("labelSchedule.text"), choiceSchedule));
         }
         pack();
@@ -244,6 +247,14 @@ public class EditAssetDialog extends JDialog {
     }
 
     private boolean save() {
+        if (valueFormField != null) {
+            String error = resourceMap.getString("amountInvalid.error");
+            boolean valueValid = assetValueField.checkAmount(valueFormField, error);
+            boolean incomeValid = assetIncomeField.checkAmount(incomeFormField, error);
+            if (!valueValid || !incomeValid) {
+                return false;
+            }
+        }
         asset.setName(txtName.getText());
         try {
             asset.setValue(assetValueField.getMoney());

@@ -45,6 +45,7 @@ import javax.swing.text.DefaultFormatterFactory;
 import javax.swing.text.NumberFormatter;
 
 import megamek.SuiteOptions;
+import megamek.client.ui.design.swing.TokenFormField;
 import mekhq.campaign.finances.Money;
 
 /**
@@ -66,6 +67,29 @@ public class JMoneyTextField extends JFormattedTextField implements FocusListene
         } catch (Exception ignored) {
             return Money.zero();
         }
+    }
+
+    /**
+     * @return whether the text reads as an amount; {@link #getMoney()} gives zero when it does not
+     */
+    public boolean hasValidAmount() {
+        try {
+            return formatter.stringToValue(getText()) != null;
+        } catch (ParseException ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Shows {@code error} under {@code field}, the form field around this one, when the text is not an amount, and
+     * clears it when it is.
+     *
+     * @return whether the text reads as an amount
+     */
+    public boolean checkAmount(TokenFormField field, String error) {
+        boolean valid = hasValidAmount();
+        field.setError(valid ? null : error);
+        return valid;
     }
 
     public void setMoney(Money money) {
