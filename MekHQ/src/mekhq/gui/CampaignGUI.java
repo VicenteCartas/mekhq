@@ -55,6 +55,7 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.Serial;
 import java.nio.charset.StandardCharsets;
+import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.List;
@@ -64,8 +65,13 @@ import javax.swing.*;
 import javax.swing.border.Border;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenBadge;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.design.swing.TokenOptionPane;
+import megamek.client.ui.design.swing.TokenTabs;
+import megamek.client.ui.design.swing.TokenToast;
+import megamek.client.ui.design.swing.TokenToasts;
 import megamek.client.ui.dialogs.UnitLoadingDialog;
 import megamek.client.ui.dialogs.unitSelectorDialogs.AbstractUnitSelectorDialog;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -109,7 +115,9 @@ import mekhq.campaign.force.Formation;
 import mekhq.campaign.icons.StandardFormationIcon;
 import mekhq.campaign.market.personnelMarket.enums.PersonnelMarketStyle;
 import mekhq.campaign.mission.contract.AbstractContract;
+import mekhq.campaign.mission.contract.ContractMarket;
 import mekhq.campaign.mission.contract.ShellContract;
+import mekhq.campaign.mission.contract.contractGeneration.ContractSearchType;
 import mekhq.campaign.mission.scenarios.Scenario;
 import mekhq.campaign.parts.Part;
 import mekhq.campaign.parts.Refit;
@@ -234,6 +242,10 @@ public class CampaignGUI extends JPanel {
     private final RoundedJButton btnContractMarket =
           new RoundedJButton(resourceMap.getString("btnContractMarket.market"));
     private final RoundedJButton btnUnitMarket = new RoundedJButton(resourceMap.getString("btnUnitMarket.market"));
+    /** The offers waiting on the Contract Market button; null under a classic theme. */
+    private TokenBadge contractOffersBadge;
+    /** The patients waiting in the Infirmary, shown on its tab. */
+    private int infirmaryCount;
 
     ReportHyperlinkListener reportHLL;
 
@@ -417,6 +429,7 @@ public class CampaignGUI extends JPanel {
             @Override
             public void onTabReattached(int tabIndex, Component component) {
                 recordTabOrder();
+                applyInfirmaryCount();
             }
         });
 
@@ -461,7 +474,8 @@ public class CampaignGUI extends JPanel {
         frame.setJMenuBar(windowMenu);
 
         frame.getContentPane().setLayout(new BorderLayout());
-        frame.getContentPane().add(this, BorderLayout.CENTER);
+        // Under a MegaMek theme the window's notices, such as "Campaign saved", toast over it rather than pop up
+        frame.getContentPane().add(TokenLafDefaults.isActive() ? new TokenToasts(this) : this, BorderLayout.CENTER);
         frame.validate();
 
         if (show) {
@@ -674,7 +688,13 @@ public class CampaignGUI extends JPanel {
         btnContractMarket.setHorizontalTextPosition(SwingConstants.CENTER);
         btnContractMarket.setVerticalTextPosition(SwingConstants.CENTER);
         gridBagConstraints.gridy = 0;
-        pnlMarkets.add(btnContractMarket, gridBagConstraints);
+        // Under a MegaMek theme a badge counts the offers waiting; the holder changes the layout, so only then
+        if (TokenLafDefaults.isActive()) {
+            contractOffersBadge = TokenBadge.count(0);
+            pnlMarkets.add(TokenBadge.attach(btnContractMarket, contractOffersBadge), gridBagConstraints);
+        } else {
+            pnlMarkets.add(btnContractMarket, gridBagConstraints);
+        }
 
         btnUnitMarket.setToolTipText(resourceMap.getString("btnUnitMarket.toolTipText"));
         btnUnitMarket.addActionListener(e -> showUnitMarket());
@@ -699,6 +719,45 @@ public class CampaignGUI extends JPanel {
         labelKey = getCampaign().getUnitMarket().getMethod().isNone() ? "manual" : "market";
         label = resourceMap.getString("btnUnitMarket." + labelKey);
         btnUnitMarket.setText(label);
+        refreshContractOffers();
+    }
+
+    /** Counts the contract offers waiting on the Contract Market button's badge, under a MegaMek theme. */
+    public void refreshContractOffers() {
+        if (contractOffersBadge == null) {
+            return;
+        }
+        int offers = 0;
+        if (!getCampaign().getCampaignOptions().get(CampaignOption.CONTRACT_MARKET_METHOD).isNone()
+                  && !isContractMarketBlockedByActiveContract()) {
+            ContractMarket market = getCampaign().getPlayerForce().getContractMarket();
+            for (ContractSearchType type : ContractSearchType.values()) {
+                offers += market.getContracts(type).size();
+            }
+        }
+        contractOffersBadge.setCount(offers);
+        btnContractMarket.getAccessibleContext().setAccessibleDescription(offers > 0
+              ? MessageFormat.format(resourceMap.getString("btnContractMarket.offers"), offers) : null);
+    }
+
+    /**
+     * Shows how many patients wait in the Infirmary on its tab, as a count badge under a MegaMek theme.
+     *
+     * @param patients the patients without a doctor
+     */
+    public void setInfirmaryCount(int patients) {
+        infirmaryCount = patients;
+        applyInfirmaryCount();
+    }
+
+    private void applyInfirmaryCount() {
+        if ((tabMain == null) || (infirmaryTab == null)) {
+            return;
+        }
+        int index = tabMain.indexOfComponent(infirmaryTab);
+        if (index >= 0) {
+            TokenTabs.count(tabMain, index, infirmaryCount, TokenBadge.Tone.WARNING);
+        }
     }
 
     private JPanel createCampaignControlPanel(int minWidth, int maxWidth) {
@@ -1068,14 +1127,20 @@ public class CampaignGUI extends JPanel {
 
     public void showContractMarket() {
         if (isContractMarketBlockedByActiveContract()) {
-            TokenOptionPane.showMessageDialog(frame,
-                  getTextAt(resourceMap.getBaseBundleName(), "contractMarketBlocked.text"),
-                  getTextAt(resourceMap.getBaseBundleName(), "contractMarketBlocked.title"),
-                  JOptionPane.INFORMATION_MESSAGE);
+            String title = getTextAt(resourceMap.getBaseBundleName(), "contractMarketBlocked.title");
+            if (TokenLafDefaults.isActive()) {
+                TokenToasts.notice(frame, TokenToast.Level.INFO, title,
+                      getTextAt(resourceMap.getBaseBundleName(), "contractMarketBlocked.toast"));
+            } else {
+                TokenOptionPane.showMessageDialog(frame,
+                      getTextAt(resourceMap.getBaseBundleName(), "contractMarketBlocked.text"), title,
+                      JOptionPane.INFORMATION_MESSAGE);
+            }
             return;
         }
 
         new ChaosContractMarketDialog(getCampaign());
+        refreshContractOffers();
     }
 
     /**
@@ -1143,7 +1208,15 @@ public class CampaignGUI extends JPanel {
             return false;
         }
 
-        return saveCampaign(getFrame(), getCampaign(), file, false);
+        boolean saved = saveCampaign(getFrame(), getCampaign(), file, false);
+        if (saved && TokenLafDefaults.isActive()) {
+            TokenToasts toasts = TokenToasts.of(frame);
+            if (toasts != null) {
+                toasts.show(TokenToast.Level.SUCCESS,
+                      MessageFormat.format(resourceMap.getString("campaignSaved.toast"), file.getName()));
+            }
+        }
+        return saved;
     }
 
     public static boolean saveCampaign(JFrame frame, Campaign campaign, File file) {
@@ -1797,6 +1870,7 @@ public class CampaignGUI extends JPanel {
                 CommandCenterTab.markNag(tabMain, commandCenterIndex, true);
             }
         }
+        applyInfirmaryCount();
     }
 
     /**

@@ -51,6 +51,8 @@ import javax.swing.event.DocumentListener;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.swing.TokenFormField;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.buttonDialogs.GameOptionsDialog;
 import megamek.client.ui.enums.ValidationState;
@@ -91,6 +93,9 @@ public class CreateCampaignPreset extends AbstractMHQValidationButtonDialog {
     private @Nullable CampaignPreset preset;
 
     private JTextField txtPresetName;
+    // Inline validation of the name, only under the MegaMek themes
+    private TokenFormField presetNameField;
+    private boolean presetNameEdited;
     private JTextArea txtPresetDescription;
 
     //region Startup
@@ -393,17 +398,17 @@ public class CreateCampaignPreset extends AbstractMHQValidationButtonDialog {
         getTxtPresetName().getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(final DocumentEvent evt) {
-                revalidateAction(null);
+                editedPresetName();
             }
 
             @Override
             public void removeUpdate(final DocumentEvent evt) {
-                revalidateAction(null);
+                editedPresetName();
             }
 
             @Override
             public void changedUpdate(final DocumentEvent evt) {
-                revalidateAction(null);
+                editedPresetName();
             }
         });
 
@@ -436,7 +441,12 @@ public class CreateCampaignPreset extends AbstractMHQValidationButtonDialog {
         gbc.anchor = GridBagConstraints.NORTHWEST;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.insets = new Insets(padding, padding, padding, padding);
-        panel.add(getTxtPresetName(), gbc);
+        if (TokenLafDefaults.isActive()) {
+            presetNameField = new TokenFormField(resources.getString("lblPresetName.text"), getTxtPresetName());
+            panel.add(presetNameField, gbc);
+        } else {
+            panel.add(getTxtPresetName(), gbc);
+        }
 
         gbc.gridy++;
         gbc.weighty = 0.0;
@@ -447,6 +457,11 @@ public class CreateCampaignPreset extends AbstractMHQValidationButtonDialog {
         panel.add(descriptionScrollPane, gbc);
 
         return panel;
+    }
+
+    private void editedPresetName() {
+        presetNameEdited = true;
+        revalidateAction(null);
     }
 
     private JPanel createStartupPanel() {
@@ -906,9 +921,15 @@ public class CreateCampaignPreset extends AbstractMHQValidationButtonDialog {
 
     @Override
     protected @Nonnull ValidationState validateAction(final boolean display) {
-        if (getTxtPresetName().getText().isBlank()) {
+        final boolean blankName = getTxtPresetName().getText().isBlank();
+        if (presetNameField != null) {
+            presetNameField.setError(blankName && (presetNameEdited || display) ?
+                                           resources.getString("blankPresetName.inline") :
+                                           null);
+        }
+        if (blankName) {
             final String text = resources.getString("blankPresetName.text");
-            if (display) {
+            if (display && (presetNameField == null)) {
                 TokenOptionPane.showMessageDialog(getFrame(), text, resources.getString("ValidationFailure.title"),
                       JOptionPane.ERROR_MESSAGE);
             }

@@ -57,9 +57,10 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
 import jakarta.annotation.Nullable;
-import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.design.swing.TokenTabs;
+import megamek.client.ui.design.swing.TokenToast;
+import megamek.client.ui.design.swing.TokenToasts;
 import megamek.client.ui.util.ClickableLabel;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.enums.SkillLevel;
@@ -874,10 +875,9 @@ public final class CommandCenterTab extends CampaignGuiTab {
         btnMRMSInstant = new RoundedJButton(getTextAt(RESOURCE_BUNDLE, "CommandCenterTab.button.mrms"));
         btnMRMSInstant.addActionListener(evt -> {
             MRMSService.mrmsAllUnits(getCampaign());
-            TokenOptionPane.showMessageDialog(getCampaignGui().getFrame(),
-                  getTextAt(RESOURCE_BUNDLE, "CommandCenterTab.button.mrms.report"),
+            TokenToasts.notice(getCampaignGui().getFrame(), TokenToast.Level.SUCCESS,
                   getTextAt(RESOURCE_BUNDLE, "CommandCenterTab.button.mrms.title"),
-                  JOptionPane.INFORMATION_MESSAGE);
+                  getTextAt(RESOURCE_BUNDLE, "CommandCenterTab.button.mrms.report"));
         });
         panProcurementButtons.add(btnMRMSInstant);
 

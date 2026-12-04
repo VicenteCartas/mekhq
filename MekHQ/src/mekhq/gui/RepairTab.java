@@ -60,6 +60,8 @@ import javax.swing.text.html.HTMLEditorKit;
 import jakarta.annotation.Nullable;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.design.swing.TokenTables;
+import megamek.client.ui.design.swing.TokenToast;
+import megamek.client.ui.design.swing.TokenToasts;
 import megamek.client.ui.entityreadout.EntityReadout;
 import megamek.client.ui.models.XTableColumnModel;
 import megamek.client.ui.preferences.JTablePreference;
@@ -535,10 +537,9 @@ public final class RepairTab extends CampaignGuiTab implements ITechWorkPanel {
         btnMRMSInstantAll.setName("btnMRMSInstantAll");
         btnMRMSInstantAll.addActionListener(evt -> {
             MRMSService.mrmsAllUnits(getCampaign());
-            TokenOptionPane.showMessageDialog(getCampaignGui().getFrame(),
-                  getTextAt("mekhq.resources.CampaignGUI", "CommandCenterTab.button.mrms.report"),
+            TokenToasts.notice(getCampaignGui().getFrame(), TokenToast.Level.SUCCESS,
                   getTextAt("mekhq.resources.CampaignGUI", "CommandCenterTab.button.mrms.title"),
-                  JOptionPane.INFORMATION_MESSAGE);
+                  getTextAt("mekhq.resources.CampaignGUI", "CommandCenterTab.button.mrms.report"));
         });
         return btnMRMSInstantAll;
     }

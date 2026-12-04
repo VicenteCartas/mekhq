@@ -585,6 +585,7 @@ public final class InfirmaryTab extends CampaignGuiTab {
 
         assignedPatientModel.setData(assigned);
         unassignedPatientModel.setData(unassigned);
+        getCampaignGui().setInfirmaryCount(unassigned.size());
 
         int i = 0;
         for (Person patient : assignedPatients) {

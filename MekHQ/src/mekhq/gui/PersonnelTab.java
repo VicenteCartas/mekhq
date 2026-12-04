@@ -97,6 +97,7 @@ import mekhq.gui.enums.PersonnelTableModelColumn;
 import mekhq.gui.model.LocationFilterItem;
 import mekhq.gui.model.PersonnelTableModel;
 import mekhq.gui.panels.TutorialHyperlinkPanel;
+import mekhq.gui.utilities.ShortcutTooltips;
 import mekhq.gui.view.PersonViewPanel;
 
 /**
@@ -238,7 +239,8 @@ public final class PersonnelTab extends CampaignGuiTab {
         add(new JLabel(getTextAt(RESOURCE_BUNDLE, "lblPersonSearch.text")), gridBagConstraints);
 
         searchField = new JTextField(15);
-        searchField.setToolTipText(getTextAt(RESOURCE_BUNDLE, "lblPersonSearch.tooltip"));
+        ShortcutTooltips.withKey(searchField, getTextAt(RESOURCE_BUNDLE, "lblPersonSearch.tooltip"),
+              KeyStroke.getKeyStroke(KeyEvent.VK_F, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
         TokenFields.searchStyle(searchField, getTextAt(RESOURCE_BUNDLE, "lblPersonSearch.placeholder"));
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override

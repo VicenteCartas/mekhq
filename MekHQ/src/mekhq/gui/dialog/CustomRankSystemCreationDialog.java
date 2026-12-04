@@ -34,6 +34,9 @@ package mekhq.gui.dialog;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -43,11 +46,15 @@ import javax.swing.event.DocumentListener;
 
 import jakarta.annotation.Nullable;
 import megamek.client.ui.comboBoxes.MMComboBox;
+import megamek.client.ui.design.DesignTokens;
+import megamek.client.ui.design.swing.TokenFormField;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.enums.ValidationState;
 import megamek.client.ui.preferences.JComboBoxPreference;
 import megamek.client.ui.preferences.JToggleButtonPreference;
 import megamek.client.ui.preferences.PreferencesNode;
+import megamek.client.ui.util.UIUtil;
 import mekhq.campaign.personnel.enums.RankSystemType;
 import mekhq.campaign.personnel.ranks.Rank;
 import mekhq.campaign.personnel.ranks.RankSystem;
@@ -66,6 +73,12 @@ public class CustomRankSystemCreationDialog extends AbstractMHQValidationButtonD
     private JCheckBox chkUseROMDesignation;
     private JCheckBox chkUseManeiDomini;
     private JCheckBox chkSwapToRankSystem;
+
+    // Inline validation, only under the MegaMek themes
+    private TokenFormField codeField;
+    private TokenFormField nameField;
+    private boolean codeEdited;
+    private boolean nameEdited;
     //endregion Variable Declarations
 
     //region Constructors
@@ -190,17 +203,17 @@ public class CustomRankSystemCreationDialog extends AbstractMHQValidationButtonD
         getTxtRankSystemCode().getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(final DocumentEvent evt) {
-                revalidateAction(null);
+                editedCode();
             }
 
             @Override
             public void removeUpdate(final DocumentEvent evt) {
-                revalidateAction(null);
+                editedCode();
             }
 
             @Override
             public void changedUpdate(final DocumentEvent evt) {
-                revalidateAction(null);
+                editedCode();
             }
         });
 
@@ -214,17 +227,17 @@ public class CustomRankSystemCreationDialog extends AbstractMHQValidationButtonD
         getTxtRankSystemName().getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(final DocumentEvent evt) {
-                revalidateAction(null);
+                editedName();
             }
 
             @Override
             public void removeUpdate(final DocumentEvent evt) {
-                revalidateAction(null);
+                editedName();
             }
 
             @Override
             public void changedUpdate(final DocumentEvent evt) {
-                revalidateAction(null);
+                editedName();
             }
         });
 
@@ -253,6 +266,10 @@ public class CustomRankSystemCreationDialog extends AbstractMHQValidationButtonD
         lblRankSystemName.setLabelFor(getTxtRankSystemName());
         lblRankSystemDescription.setLabelFor(getTxtRankSystemDescription());
         lblRankSystemType.setLabelFor(getComboRankSystemType());
+
+        if (TokenLafDefaults.isActive()) {
+            return createTokenCenterPane();
+        }
 
         // Layout the UI
         final JPanel panel = new JPanel();
@@ -304,6 +321,46 @@ public class CustomRankSystemCreationDialog extends AbstractMHQValidationButtonD
         return panel;
     }
 
+    /** Labeled fields stacked over their inline validation messages. */
+    private Container createTokenCenterPane() {
+        codeField = new TokenFormField(resources.getString("lblRankSystemCode.text"), getTxtRankSystemCode())
+                          .setHelper(resources.getString("CustomRankSystemCreationDialog.code.helper"));
+        nameField = new TokenFormField(resources.getString("lblRankSystemName.text"), getTxtRankSystemName())
+                          .setHelper(resources.getString("CustomRankSystemCreationDialog.name.helper"));
+
+        final JPanel panel = new JPanel(new GridBagLayout());
+        panel.setName("customRankSystemCreationPanel");
+        final int gap = UIUtil.scaleForGUI(Math.round(DesignTokens.shipped().space().get("md")));
+        final GridBagConstraints cell = new GridBagConstraints();
+        cell.gridx = 0;
+        cell.weightx = 1;
+        cell.fill = GridBagConstraints.HORIZONTAL;
+        cell.anchor = GridBagConstraints.NORTHWEST;
+        cell.insets = new Insets(gap, gap, 0, gap);
+        panel.add(codeField, cell);
+        panel.add(new TokenFormField(resources.getString("lblRankSystemType.text"), getComboRankSystemType()), cell);
+        panel.add(nameField, cell);
+        panel.add(new TokenFormField(resources.getString("lblRankSystemDescription.text"),
+              getTxtRankSystemDescription()), cell);
+        panel.add(getChkUseROMDesignation(), cell);
+        cell.insets = new Insets(0, gap, 0, gap);
+        panel.add(getChkUseManeiDomini(), cell);
+        cell.insets = new Insets(0, gap, gap, gap);
+        cell.weighty = 1;
+        panel.add(getChkSwapToRankSystem(), cell);
+        return panel;
+    }
+
+    private void editedCode() {
+        codeEdited = true;
+        revalidateAction(null);
+    }
+
+    private void editedName() {
+        nameEdited = true;
+        revalidateAction(null);
+    }
+
     @Override
     protected void setCustomPreferences(final PreferencesNode preferences) throws Exception {
         super.setCustomPreferences(preferences);
@@ -334,6 +391,10 @@ public class CustomRankSystemCreationDialog extends AbstractMHQValidationButtonD
 
     @Override
     protected ValidationState validateAction(final boolean display) {
+        final boolean inline = codeField != null;
+        if (inline) {
+            showInlineErrors(display);
+        }
         final String text;
         if (getTxtRankSystemCode().getText().isBlank()) {
             text = resources.getString("CustomRankSystemCreationDialog.BlankRankSystemCode.text");
@@ -349,13 +410,30 @@ public class CustomRankSystemCreationDialog extends AbstractMHQValidationButtonD
             return ValidationState.SUCCESS;
         }
 
-        if (display) {
+        if (display && !inline) {
             TokenOptionPane.showMessageDialog(getFrame(), text, resources.getString("ValidationFailure.title"),
                   JOptionPane.ERROR_MESSAGE);
         }
         getOkButton().setEnabled(false);
         getOkButton().setToolTipText(text);
         return ValidationState.FAILURE;
+    }
+
+    /** Errors show on a field once it has been edited, or on all fields when the user validates. */
+    private void showInlineErrors(final boolean display) {
+        final String code = getTxtRankSystemCode().getText();
+        String codeError = null;
+        if (code.isBlank()) {
+            codeError = (codeEdited || display) ?
+                              resources.getString("CustomRankSystemCreationDialog.BlankRankSystemCode.inline") :
+                              null;
+        } else if (getRankSystems().stream().anyMatch(system -> code.equalsIgnoreCase(system.getCode()))) {
+            codeError = resources.getString("CustomRankSystemCreationDialog.DuplicateCode.inline");
+        }
+        codeField.setError(codeError);
+        nameField.setError(getTxtRankSystemName().getText().isBlank() && (nameEdited || display) ?
+                                 resources.getString("CustomRankSystemCreationDialog.BlankRankSystemName.inline") :
+                                 null);
     }
     //endregion Button Actions
 }

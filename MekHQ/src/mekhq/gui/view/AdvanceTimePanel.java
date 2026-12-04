@@ -36,12 +36,14 @@ package mekhq.gui.view;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Insets;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.time.LocalDate;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ImageIcon;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 import javax.swing.border.TitledBorder;
@@ -53,6 +55,7 @@ import mekhq.gui.CampaignGUI;
 import mekhq.gui.baseComponents.ScalingWidthConstrainedPanel;
 import mekhq.gui.baseComponents.roundedComponents.RoundedJButton;
 import mekhq.gui.baseComponents.roundedComponents.RoundedLineBorder;
+import mekhq.gui.utilities.ShortcutTooltips;
 import mekhq.utilities.MHQInternationalization;
 
 /**
@@ -103,7 +106,8 @@ public class AdvanceTimePanel extends ScalingWidthConstrainedPanel {
         btnAdvanceDay.setIcon(new ImageIcon(ADVANCE_DAY_ICON));
         // This button uses a mnemonic that is unique and listed in the initMenu JavaDoc
         btnAdvanceDay.setMnemonic(KeyEvent.VK_A);
-        btnAdvanceDay.setToolTipText(getTextAt("advanceDay.toolTip"));
+        ShortcutTooltips.withKey(btnAdvanceDay, getTextAt("advanceDay.toolTip"),
+              KeyStroke.getKeyStroke(KeyEvent.VK_A, InputEvent.ALT_DOWN_MASK));
         btnAdvanceDay.setIconTextGap(CampaignGUI.MEDIUM_GAP);
         btnAdvanceDay.addActionListener(evt -> {
             // We disable the button here, as we don't want the user to be able to advance

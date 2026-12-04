@@ -78,6 +78,7 @@ import mekhq.gui.baseComponents.hud.HudStatTile;
 import mekhq.gui.dialog.glossary.GuideDocument.OutlineItem;
 import mekhq.gui.dialog.glossary.GuideDocument.PageSize;
 import mekhq.gui.dialog.glossary.GuideSearch.PageHit;
+import mekhq.gui.utilities.ShortcutTooltips;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 
@@ -342,15 +343,19 @@ public class GuideViewer extends JDialog {
         });
         pageOfLabel.setForeground(TEXT_FAINT);
         pageOfLabel.setFont(hudFont(Font.PLAIN, 0.86f, 0.0f));
-        zoomOutButton.setToolTipText(getTextAt(RESOURCE_BUNDLE, "GuideViewer.zoom.out.toolTipText"));
+        int menuKey = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        ShortcutTooltips.withKey(zoomOutButton, getTextAt(RESOURCE_BUNDLE, "GuideViewer.zoom.out.toolTipText"),
+              KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, menuKey));
         zoomOutButton.addActionListener(event -> zoomBy(1 / ZOOM_STEP));
-        zoomInButton.setToolTipText(getTextAt(RESOURCE_BUNDLE, "GuideViewer.zoom.in.toolTipText"));
+        ShortcutTooltips.withKey(zoomInButton, getTextAt(RESOURCE_BUNDLE, "GuideViewer.zoom.in.toolTipText"),
+              KeyStroke.getKeyStroke(KeyEvent.VK_PLUS, menuKey));
         zoomInButton.addActionListener(event -> zoomBy(ZOOM_STEP));
         zoomLabel.setForeground(TEXT);
         zoomLabel.setFont(hudFont(Font.PLAIN, 0.86f, 0.0f));
         zoomLabel.setHorizontalAlignment(SwingConstants.CENTER);
         zoomLabel.setPreferredSize(new Dimension(scaleForGUI(52), zoomLabel.getPreferredSize().height));
-        fitWidthChip.setToolTipText(getTextAt(RESOURCE_BUNDLE, "GuideViewer.zoom.fitWidth.toolTipText"));
+        ShortcutTooltips.withKey(fitWidthChip, getTextAt(RESOURCE_BUNDLE, "GuideViewer.zoom.fitWidth.toolTipText"),
+              KeyStroke.getKeyStroke(KeyEvent.VK_0, menuKey));
         fitPageChip.setToolTipText(getTextAt(RESOURCE_BUNDLE, "GuideViewer.zoom.fitPage.toolTipText"));
 
         Hud.styleField(findField);

@@ -64,6 +64,8 @@ import megamek.client.ui.CopySystemDataAction;
 import megamek.client.ui.clientGUI.GUIPreferences;
 import megamek.client.ui.design.swing.MegaMekDarkLaf;
 import megamek.client.ui.design.swing.TokenOptionPane;
+import megamek.client.ui.design.swing.TokenToast;
+import megamek.client.ui.design.swing.TokenToasts;
 import megamek.client.ui.dialogs.UnitLoadingDialog;
 import megamek.client.ui.dialogs.buttonDialogs.CommonSettingsDialog;
 import megamek.client.ui.dialogs.buttonDialogs.GameOptionsDialog;
@@ -725,12 +727,12 @@ public class MekHQMenuBar extends JMenuBar {
     private void exportPersonnel() {
         JTable table = getGui().getPersonnelTab().getPersonnelTable();
         if (table.getRowCount() == 0) {
-            TokenOptionPane.showMessageDialog(getFrame(), getTextAt("dlgNoPersonnel.text"));
+            exportNotice(getTextAt("dlgNoPersonnel.text"));
             return;
         }
         FileDialogs.savePersonnelCSV(getFrame(), getCampaign())
               .map(file -> Utilities.exportTableToCSV(table, file))
-              .ifPresent(status -> TokenOptionPane.showMessageDialog(getFrame(), status));
+              .ifPresent(this::exportNotice);
     }
 
     /**
@@ -739,12 +741,12 @@ public class MekHQMenuBar extends JMenuBar {
     private void exportUnits() {
         JTable table = getGui().getHangarTab().getUnitTable();
         if (table.getRowCount() == 0) {
-            TokenOptionPane.showMessageDialog(getFrame(), getTextAt("dlgNoUnits.text"));
+            exportNotice(getTextAt("dlgNoUnits.text"));
             return;
         }
         FileDialogs.saveUnitsCSV(getFrame(), getCampaign())
               .map(file -> Utilities.exportTableToCSV(table, file))
-              .ifPresent(status -> TokenOptionPane.showMessageDialog(getFrame(), status));
+              .ifPresent(this::exportNotice);
     }
 
     /**
@@ -753,12 +755,18 @@ public class MekHQMenuBar extends JMenuBar {
     private void exportFinances() {
         Finances finances = getCampaign().getPlayerForce().getFinances();
         if (finances.getTransactions().isEmpty()) {
-            TokenOptionPane.showMessageDialog(getFrame(), getTextAt("dlgNoFinances.text"));
+            exportNotice(getTextAt("dlgNoFinances.text"));
             return;
         }
         FileDialogs.saveFinancesCSV(getFrame(), getCampaign())
               .map(file -> finances.exportFinancesToCSV(file.getPath(), FileType.CSV.getRecommendedExtension()))
-              .ifPresent(status -> TokenOptionPane.showMessageDialog(getFrame(), status));
+              .ifPresent(this::exportNotice);
+    }
+
+    /** Tells how an export went: a toast under a MegaMek theme, else a message dialog. */
+    private void exportNotice(String text) {
+        TokenToasts.notice(getFrame(), TokenToast.Level.INFO,
+              UIManager.getString("OptionPane.messageDialogTitle", getFrame().getLocale()), text);
     }
 
     protected void loadListFile(final boolean allowNewPilots) {

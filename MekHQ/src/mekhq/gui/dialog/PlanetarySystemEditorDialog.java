@@ -68,6 +68,7 @@ import mekhq.campaign.universe.SocioIndustrialData;
 import mekhq.campaign.universe.SourceableValue;
 import mekhq.campaign.universe.enums.HPGRating;
 import mekhq.gui.baseComponents.AbstractMHQDialogBasic;
+import mekhq.gui.utilities.ShortcutTooltips;
 import mekhq.utilities.PlanetarySystemChangeSummary;
 import mekhq.utilities.PlanetarySystemValidator;
 import mekhq.utilities.ValidationMessage;
@@ -515,12 +516,16 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
               resources.getString("PlanetarySystemEditorDialog.eventEditor.duplicate"),
               resources.getString("PlanetarySystemEditorDialog.eventEditor.duplicate.toolTipText"),
               evt -> duplicateSelectedEvent());
+        ShortcutTooltips.withKey(btnDuplicateEvent, btnDuplicateEvent.getToolTipText(),
+              KeyStroke.getKeyStroke(KeyEvent.VK_D, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
         buttonPanel.add(btnDuplicateEvent);
 
         btnRemoveEvent = new MMButton("btnRemovePlanetaryEvent",
               resources.getString("PlanetarySystemEditorDialog.eventEditor.remove"),
               resources.getString("PlanetarySystemEditorDialog.eventEditor.remove.toolTipText"),
               evt -> removeSelectedEvent());
+        ShortcutTooltips.withKey(btnRemoveEvent, btnRemoveEvent.getToolTipText(),
+              KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0));
         buttonPanel.add(btnRemoveEvent);
 
         btnClearEvent = new MMButton("btnClearPlanetaryEventForm",
@@ -625,6 +630,8 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
               resources.getString("PlanetarySystemEditorDialog.save"),
               resources.getString("PlanetarySystemEditorDialog.save.toolTipText"),
               evt -> saveUnsavedSystems());
+        ShortcutTooltips.withKey(btnSave, btnSave.getToolTipText(),
+              KeyStroke.getKeyStroke(KeyEvent.VK_S, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
         TokenButtons.primaryStyle(btnSave);
         btnReviewChanges = new MMButton("btnReviewPlanetarySystemChanges",
               resources.getString("PlanetarySystemEditorDialog.reviewChanges"),
