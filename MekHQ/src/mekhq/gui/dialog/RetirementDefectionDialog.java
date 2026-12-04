@@ -59,6 +59,7 @@ import megamek.client.ratgenerator.RATGenerator;
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenDialogs;
 import megamek.client.ui.design.swing.TokenLafDefaults;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.models.XTableColumnModel;
 import megamek.client.ui.preferences.JComboBoxPreference;
 import megamek.client.ui.preferences.JIntNumberSpinnerPreference;
@@ -326,6 +327,7 @@ public class RetirementDefectionDialog extends JDialog {
 
             RetirementTableModel model = new RetirementTableModel(hqView.getCampaign());
             personnelTable = new RetirementTable(model, hqView);
+            TokenTables.emptyText(personnelTable, resourceMap.getString("personnelTable.emptyText"));
 
             personnelSorter = new TableRowSorter<>(model);
             personnelSorter.setComparator(RetirementTableModel.COL_PERSON,
@@ -434,6 +436,7 @@ public class RetirementDefectionDialog extends JDialog {
 
         RetirementTableModel model = new RetirementTableModel(hqView.getCampaign());
         retireeTable = new RetirementTable(model, hqView);
+        TokenTables.emptyText(retireeTable, resourceMap.getString("personnelTable.emptyText"));
         retireeSorter = new TableRowSorter<>(model);
         retireeSorter.setComparator(RetirementTableModel.COL_PERSON, new PersonRankStringSorter(hqView.getCampaign()));
         retireeTable.setRowSorter(retireeSorter);
@@ -466,6 +469,7 @@ public class RetirementDefectionDialog extends JDialog {
 
         UnitAssignmentTableModel unitModel = new UnitAssignmentTableModel(hqView.getCampaign());
         unitAssignmentTable = new JTable(unitModel);
+        TokenTables.emptyText(unitAssignmentTable, resourceMap.getString("unitAssignmentTable.emptyText"));
         unitAssignmentTable.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         unitAssignmentTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         columnModel = new XTableColumnModel();

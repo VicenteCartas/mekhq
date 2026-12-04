@@ -67,6 +67,7 @@ import javax.swing.table.TableRowSorter;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.client.ui.util.UIUtil;
@@ -454,6 +455,7 @@ public class PersonnelMarketDialog extends JDialog {
         PersonnelTablePanel tablePanel = new PersonnelTablePanel(campaign, currentApplicants);
 
         JTable personnelTable = tablePanel.getTable();
+        TokenTables.emptyText(personnelTable, getTextAt(RESOURCE_BUNDLE, "table.personnelMarket.empty"));
         personnelTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 SwingUtilities.invokeLater(() -> {

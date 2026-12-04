@@ -47,6 +47,7 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.dialogs.iconChooser.EntityImagePanel;
 import megamek.client.ui.dialogs.unitSelectorDialogs.EntityViewPane;
 import megamek.client.ui.models.XTableColumnModel;
@@ -384,6 +385,7 @@ public class UnitMarketPane extends AbstractMHQSplitPane {
         // Create Table
         setMarketTable(new JTable(getMarketModel(), columnModel, null));
         getMarketTable().setName("marketTable");
+        TokenTables.emptyText(getMarketTable(), resources.getString("UnitMarketPane.marketTable.emptyText"));
         getMarketTable().setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         // Subsequent-columns resizing keeps a dragged edge under the mouse; resizing all columns also moved columns to
         // the left of the dragged edge, so it appeared to move the wrong way

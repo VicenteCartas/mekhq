@@ -55,6 +55,7 @@ import javax.swing.table.TableColumnModel;
 import javax.swing.table.TableRowSorter;
 
 import megamek.client.ui.design.swing.TokenFields;
+import megamek.client.ui.design.swing.TokenTables;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.MekHQ;
@@ -139,6 +140,7 @@ public class PartsReportDialog extends JDialog {
 
         overviewPartsModel = new PartsInUseTableModel();
         overviewPartsInUseTable = new JTable(overviewPartsModel);
+        TokenTables.emptyText(overviewPartsInUseTable, resourceMap.getString("partsTable.emptyText"));
         overviewPartsInUseTable.setRowSelectionAllowed(false);
         overviewPartsInUseTable.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         TableColumn column;

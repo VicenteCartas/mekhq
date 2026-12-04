@@ -93,11 +93,13 @@ import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
+import javax.swing.UIManager;
 
 import jakarta.annotation.Nullable;
 import megamek.client.generator.RandomCallsignGenerator;
 import megamek.client.generator.RandomNameGenerator;
 import megamek.client.ratgenerator.CrewDescriptor;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.iconChooser.PortraitChooserDialog;
 import megamek.codeUtilities.MathUtility;
@@ -2780,7 +2782,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(OPT_EDGE_HEAD_HIT));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, OPT_EDGE_HEAD_HIT));
                 if (!person.getPrimaryRole().isMekWarriorGrouping()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2789,7 +2791,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(OPT_EDGE_TAC));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, OPT_EDGE_TAC));
                 if (!person.getPrimaryRole().isMekWarriorGrouping()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2798,7 +2800,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(OPT_EDGE_KO));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, OPT_EDGE_KO));
                 if (!person.getPrimaryRole().isMekWarriorGrouping()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2807,7 +2809,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(OPT_EDGE_EXPLOSION));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, OPT_EDGE_EXPLOSION));
                 if (!person.getPrimaryRole().isMekWarriorGrouping()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2816,7 +2818,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(OPT_EDGE_MASC_FAILURE));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, OPT_EDGE_MASC_FAILURE));
                 if (!person.getPrimaryRole().isMekWarriorGrouping()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2832,7 +2834,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(OPT_EDGE_WHEN_AERO_ALT_LOSS));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, OPT_EDGE_WHEN_AERO_ALT_LOSS));
                 if (isNotAeroConvOrVessel) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2841,7 +2843,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(OPT_EDGE_WHEN_AERO_EXPLOSION));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, OPT_EDGE_WHEN_AERO_EXPLOSION));
                 if (isNotAeroConvOrVessel) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2850,7 +2852,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(OPT_EDGE_WHEN_AERO_KO));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, OPT_EDGE_WHEN_AERO_KO));
                 if (isNotAeroOrConventional) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2859,7 +2861,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(OPT_EDGE_WHEN_AERO_LUCKY_CRIT));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, OPT_EDGE_WHEN_AERO_LUCKY_CRIT));
                 if (isNotAeroConvOrVessel) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2868,7 +2870,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(OPT_EDGE_WHEN_AERO_NUKE_CRIT));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, OPT_EDGE_WHEN_AERO_NUKE_CRIT));
                 if (isNotVessel) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2877,7 +2879,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(OPT_EDGE_WHEN_AERO_UNIT_CARGO_LOST));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, OPT_EDGE_WHEN_AERO_UNIT_CARGO_LOST));
                 if (isNotVessel) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2892,7 +2894,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(EDGE_RECON_FAIL));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, EDGE_RECON_FAIL));
                 if (!person.isCombat()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2901,7 +2903,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(EDGE_TRAINING));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, EDGE_TRAINING));
                 if (!person.isCombat()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2914,7 +2916,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER,
                       PersonnelOptions.EDGE_COMMANDER_NEGOTIATION));
                 if (!person.isCommander()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2924,7 +2926,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(PersonnelOptions.EDGE_MEDICAL));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, PersonnelOptions.EDGE_MEDICAL));
                 if (!person.getPrimaryRole().isDoctor()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2932,7 +2934,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(PersonnelOptions.EDGE_ADVANCED_SURGERY));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, PersonnelOptions.EDGE_ADVANCED_SURGERY));
                 if (!person.getPrimaryRole().isDoctor()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2942,7 +2944,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setSelected(person.getOptions().booleanOption(PersonnelOptions.EDGE_REPAIR_BREAK_PART));
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER, PersonnelOptions.EDGE_REPAIR_BREAK_PART));
                 if (!person.getPrimaryRole().isTech()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2953,7 +2955,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER,
                       PersonnelOptions.EDGE_REPAIR_FAILED_REFIT));
                 if (!person.getPrimaryRole().isTech()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2964,7 +2966,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER,
                       PersonnelOptions.EDGE_SALVAGE_ACCIDENTS));
                 if (!person.getPrimaryRole().isTech()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2976,7 +2978,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER,
                       PersonnelOptions.EDGE_ADMIN_ACQUIRE_FAIL_OTHER));
                 if (!person.getPrimaryRole().isAdministrator()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2987,7 +2989,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER,
                       PersonnelOptions.EDGE_ADMIN_ACQUIRE_FAIL_EIGHT));
                 if (!person.getPrimaryRole().isAdministrator()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -2998,7 +3000,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER,
                       PersonnelOptions.EDGE_ADMIN_ACQUIRE_FAIL_ELEVEN));
                 if (!person.getPrimaryRole().isAdministrator()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -3009,7 +3011,7 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                 cbMenuItem.setActionCommand(makeCommand(CMD_EDGE_TRIGGER,
                       PersonnelOptions.EDGE_ADMIN_APPRAISAL_FAIL));
                 if (!person.getPrimaryRole().isAdministrator()) {
-                    cbMenuItem.setForeground(new Color(150, 150, 150));
+                    cbMenuItem.setForeground(notApplicableForeground());
                 }
                 cbMenuItem.addActionListener(this);
                 menu.add(cbMenuItem);
@@ -4810,5 +4812,14 @@ public class PersonnelTableMouseAdapter extends JPopupMenuAdapter {
                   getFormattedTextAt("mekhq.resources.IssueEquipmentDialog", "report.issued",
                         totals.issued + totals.ordered, totals.issued, totals.ordered));
         }
+    }
+
+    /**
+     * @return the color of an Edge trigger that does not apply to the person's role: the theme's muted text under the
+     *       MegaMek themes, a fixed gray in the others
+     */
+    private static Color notApplicableForeground() {
+        Color muted = TokenLafDefaults.isActive() ? UIManager.getColor(TokenLafDefaults.MUTED_FOREGROUND) : null;
+        return (muted != null) ? muted : new Color(150, 150, 150);
     }
 }
