@@ -54,6 +54,7 @@ import javax.swing.WindowConstants;
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenFormField;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -76,6 +77,8 @@ public class RefitNameDialog extends JDialog {
     private boolean cancelled;
     private final boolean cardForm;
     private JPanel panFields;
+    private JPanel cardBody;
+    private TokenFormField modelField;
 
     private JTextField txtChassis;
     private JTextField txtModel;
@@ -182,6 +185,12 @@ public class RefitNameDialog extends JDialog {
             panFields.add(btnCancel, gridBagConstraints);
         }
 
+        if (cardForm) {
+            // The card shows the same inputs with their labels above them
+            modelField = new TokenFormField(resourceMap.getString("lblModel.text"), txtModel);
+            cardBody = TokenFormField.column(new TokenFormField(resourceMap.getString("lblChassis.text"), txtChassis),
+                  modelField);
+        }
         pack();
     }
 
@@ -218,12 +227,20 @@ public class RefitNameDialog extends JDialog {
             model = refit.getOriginalEntity().getModel() + " Mk II";
             model = model.trim(); // remove leading space if original model name was blank
         }
+        if (cardForm) {
+            modelField.setError(null);
+        }
         refit.getNewEntity().setChassis(chassis);
         refit.getNewEntity().setModel(model);
         if (null != MekSummaryCache.getInstance().getMek(refit.getNewEntity().getShortNameRaw())) {
             // A taken name is fine when the unit saved under it is this same design
             MekSummary sameSavedDesign = RefitDesignMatch.findSameSavedDesign(refit.getNewEntity());
             if (sameSavedDesign == null) {
+                if (cardForm) {
+                    modelField.setError(getTextAt(RESOURCE_BUNDLE, "nameInUse.field"));
+                    txtModel.requestFocusInWindow();
+                    return false;
+                }
                 TokenOptionPane.showMessageDialog(this,
                       getTextAt(RESOURCE_BUNDLE, "nameInUse.text"),
                       getTextAt(RESOURCE_BUNDLE, "nameInUse.title"),
@@ -243,7 +260,7 @@ public class RefitNameDialog extends JDialog {
     @Override
     public void setVisible(boolean visible) {
         if (visible && cardForm) {
-            TokenDialogs.form(getOwner(), getTitle(), Width.SMALL, panFields, getTextAt(RESOURCE_BUNDLE, "btnOK.text"), this::acceptName);
+            TokenDialogs.form(getOwner(), getTitle(), Width.SMALL, cardBody, getTextAt(RESOURCE_BUNDLE, "btnOK.text"), this::acceptName);
             return;
         }
         super.setVisible(visible);

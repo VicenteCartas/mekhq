@@ -47,12 +47,14 @@ import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenFormField;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.common.units.UnitType;
 import mekhq.MekHQ;
 import mekhq.campaign.mission.scenarios.ScenarioDeploymentLimit;
 import mekhq.campaign.mission.scenarios.ScenarioDeploymentLimit.CountType;
 import mekhq.campaign.mission.scenarios.ScenarioDeploymentLimit.QuantityType;
+import mekhq.gui.utilities.SectionBorders;
 
 public class EditScenarioDeploymentLimitDialog extends JDialog {
 
@@ -137,10 +139,13 @@ public class EditScenarioDeploymentLimitDialog extends JDialog {
         rightGbc.gridy++;
         panMain.add(spnQuantity, rightGbc);
 
-        JPanel panAllowedUnits = new JPanel(new GridLayout(UnitType.SIZE + 1, 1));
-        panAllowedUnits.setBorder(BorderFactory.createCompoundBorder(
-              BorderFactory.createEmptyBorder(0, 0, 10, 0),
-              BorderFactory.createTitledBorder(resourceMap.getString("panAllowedUnits.title"))));
+        // The card has room to lay the unit types out in three columns under a label
+        JPanel panAllowedUnits = new JPanel(cardForm ? new GridLayout(0, 3) : new GridLayout(UnitType.SIZE + 1, 1));
+        if (!cardForm) {
+            panAllowedUnits.setBorder(BorderFactory.createCompoundBorder(
+                  BorderFactory.createEmptyBorder(0, 0, 10, 0),
+                  SectionBorders.titled(resourceMap.getString("panAllowedUnits.title"))));
+        }
         checkAllUnits = new JCheckBox(resourceMap.getString("checkAllUnits.text"));
         checkAllUnits.setSelected(deploymentLimit.getAllowedUnitTypes().isEmpty());
         checkAllUnits.addActionListener(this::checkAllUnits);
@@ -177,6 +182,15 @@ public class EditScenarioDeploymentLimitDialog extends JDialog {
             panButtons.add(btnClose);
         }
 
+        if (cardForm) {
+            // The card shows the same inputs with their labels above them
+            panMain = TokenFormField.column(
+                  TokenFormField.row(new TokenFormField(resourceMap.getString("lblQuantityType.text"),
+                        choiceQuantityType), new TokenFormField(resourceMap.getString("lblCountType.text"),
+                        choiceCountType)),
+                  new TokenFormField(resourceMap.getString("lblQuantity.text"), spnQuantity),
+                  new TokenFormField(resourceMap.getString("panAllowedUnits.title"), panAllowedUnits));
+        }
         getContentPane().add(panMain, BorderLayout.CENTER);
         if (!cardForm) {
             getContentPane().add(panButtons, BorderLayout.PAGE_END);

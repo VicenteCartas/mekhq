@@ -62,6 +62,7 @@ import mekhq.campaign.parts.missing.MissingPart;
 import mekhq.campaign.unit.Unit;
 import mekhq.campaign.work.IAcquisitionWork;
 import mekhq.gui.CampaignGUI;
+import mekhq.gui.utilities.SectionBorders;
 import mekhq.service.PartsAcquisitionService;
 import mekhq.service.PartsAcquisitionService.PartCountInfo;
 import mekhq.utilities.ReportingUtilities;
@@ -140,7 +141,7 @@ public class AcquisitionsDialog extends JDialog {
     private JPanel createSummaryPanel() {
         pnlSummary = new JPanel();
         pnlSummary.setLayout(new GridBagLayout());
-        pnlSummary.setBorder(BorderFactory.createTitledBorder("Acquisition Summary"));
+        pnlSummary.setBorder(SectionBorders.titled("Acquisition Summary"));
 
         pnlSummary.addPropertyChangeListener("counts", evt -> {
             PartsAcquisitionService.buildPartsList(campaignGUI.getCampaign());
@@ -455,7 +456,7 @@ public class AcquisitionsDialog extends JDialog {
 
             JPanel pnlUnits = new JPanel();
             pnlUnits.setLayout(new GridBagLayout());
-            pnlUnits.setBorder(BorderFactory.createTitledBorder("Units requiring this part (" + unitMap.size() + ')'));
+            pnlUnits.setBorder(SectionBorders.titled("Units requiring this part (" + unitMap.size() + ')'));
 
             GridBagConstraints cUnits = new GridBagConstraints();
             cUnits.gridx = 0;

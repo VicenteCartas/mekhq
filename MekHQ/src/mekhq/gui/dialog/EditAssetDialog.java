@@ -52,6 +52,7 @@ import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenFormField;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -76,6 +77,7 @@ public class EditAssetDialog extends JDialog {
     boolean cancelled;
     private final boolean cardForm;
     private JPanel panFields;
+    private JPanel cardBody;
 
     private final transient ResourceBundle resourceMap = ResourceBundle.getBundle("mekhq.resources.EditAssetDialog",
           MekHQ.getMHQOptions().getLocale());
@@ -169,7 +171,7 @@ public class EditAssetDialog extends JDialog {
         gridBagConstraints.gridwidth = 1;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        panFields.add(new JLabel("Income Schedule:"), gridBagConstraints);
+        panFields.add(new JLabel(resourceMap.getString("labelSchedule.text")), gridBagConstraints);
 
         choiceSchedule = new MMComboBox<>("choiceSchedule", FinancialTerm.values());
         choiceSchedule.setSelectedItem(asset.getFinancialTerm());
@@ -213,6 +215,13 @@ public class EditAssetDialog extends JDialog {
             panFields.add(btnClose, gridBagConstraints);
         }
 
+        if (cardForm) {
+            // The card shows the same inputs with their labels above them
+            cardBody = TokenFormField.column(new TokenFormField(resourceMap.getString("labelName.text"), txtName),
+                  TokenFormField.row(new TokenFormField(resourceMap.getString("labelValue.text"), assetValueField),
+                        new TokenFormField(resourceMap.getString("labelIncome.text"), assetIncomeField)),
+                  new TokenFormField(resourceMap.getString("labelSchedule.text"), choiceSchedule));
+        }
         pack();
     }
 
@@ -258,7 +267,7 @@ public class EditAssetDialog extends JDialog {
     @Override
     public void setVisible(boolean visible) {
         if (visible && cardForm) {
-            boolean confirmed = TokenDialogs.form(getOwner(), getTitle(), Width.MEDIUM, panFields, resourceMap.getString("btnOK.text"), this::save);
+            boolean confirmed = TokenDialogs.form(getOwner(), getTitle(), Width.MEDIUM, cardBody, resourceMap.getString("btnOK.text"), this::save);
             cancelled = !confirmed;
             return;
         }

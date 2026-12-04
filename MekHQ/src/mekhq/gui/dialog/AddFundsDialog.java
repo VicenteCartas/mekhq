@@ -54,6 +54,7 @@ import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenFormField;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -144,6 +145,13 @@ public class AddFundsDialog extends JDialog implements FocusListener {
         descriptionField.setName("descriptionField");
         descriptionField.setColumns(20);
         panel.add(descriptionField);
+        if (cardForm) {
+            // The card shows the same inputs with their labels above them
+            return TokenFormField.column(
+                  TokenFormField.row(new TokenFormField(resourceMap.getString("lblAmount.text"), fundsQuantityField),
+                        new TokenFormField(resourceMap.getString("lblCategory.text"), categoryCombo)),
+                  new TokenFormField(resourceMap.getString("lblDescription.text"), descriptionField));
+        }
         return panel;
     }
 

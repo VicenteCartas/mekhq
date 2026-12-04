@@ -47,6 +47,7 @@ import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
 import mekhq.campaign.ResolveScenarioTracker;
+import mekhq.gui.utilities.SectionBorders;
 
 /**
  * @author Taharqa
@@ -93,8 +94,7 @@ public class ChooseMulFilesDialog extends JDialog {
         txtInstructions.setEditable(false);
         txtInstructions.setLineWrap(true);
         txtInstructions.setWrapStyleWord(true);
-        txtInstructions.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "txtInstructions.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtInstructions.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtInstructions.title")));
         txtInstructions.setPreferredSize(new Dimension(400, 200));
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;

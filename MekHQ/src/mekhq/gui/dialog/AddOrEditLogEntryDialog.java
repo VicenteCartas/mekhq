@@ -42,16 +42,24 @@ import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.GroupLayout;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenDialogPane.Width;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenFormField;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.dialogs.buttonDialogs.AbstractButtonDialog;
+import megamek.client.ui.enums.DialogResult;
 import mekhq.MekHQ;
 import mekhq.campaign.log.LogEntry;
 import mekhq.campaign.log.PersonalLogEntry;
 import mekhq.campaign.personnel.Person;
+import mekhq.gui.utilities.SectionBorders;
 
 /**
  * A dialog for adding or editing medical log entries for a person.
@@ -67,6 +75,8 @@ public class AddOrEditLogEntryDialog extends AbstractButtonDialog {
 
     private static final int PADDING = scaleForGUI(5);
 
+    private final int operationType;
+    private final boolean cardForm;
     private final Person person;
     private final LogEntry entry;
     private LocalDate date;
@@ -108,6 +118,8 @@ public class AddOrEditLogEntryDialog extends AbstractButtonDialog {
         super(parent, true, MekHQ.getDefaultResourceBundle(), "AddOrEditPersonnelEntryDialog",
               operationType == ADD_OPERATION ? "logController.btnAdd.text" : "logController.btnEdit.text");
 
+        this.operationType = operationType;
+        cardForm = TokenLafDefaults.isActive();
         this.person = person;
         this.entry = Objects.requireNonNull(entry);
 
@@ -133,8 +145,8 @@ public class AddOrEditLogEntryDialog extends AbstractButtonDialog {
         btnDate.addActionListener(evt -> changeDate());
 
         txtDescription = new JTextArea(entry.getDesc());
-        txtDescription.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(getFormattedText(
-                    "logController.txtDescription.title")),
+        txtDescription.setBorder(BorderFactory.createCompoundBorder(
+              SectionBorders.titled(getFormattedText("logController.txtDescription.title")),
               BorderFactory.createEmptyBorder(PADDING, PADDING, PADDING, PADDING)));
         txtDescription.setName("txtDescription");
         txtDescription.setMinimumSize(scaleForGUI(250, 75));
@@ -159,6 +171,35 @@ public class AddOrEditLogEntryDialog extends AbstractButtonDialog {
                                         .addComponent(txtDescription));
 
         return panel;
+    }
+
+    /**
+     * Under a MegaMek theme the dialog shows as a card over the window in use, so it can't hide behind it, with the
+     * same inputs and their labels above them.
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        if (visible && cardForm) {
+            txtDescription.setBorder(null);
+            txtDescription.setMinimumSize(null);
+            txtDescription.setPreferredSize(null);
+            txtDescription.setRows(4);
+            txtDescription.setColumns(30);
+            JComponent body = TokenFormField.column(
+                  new TokenFormField(resources.getString("logController.date.title"), btnDate),
+                  new TokenFormField(resources.getString("logController.txtDescription.title"),
+                        new JScrollPane(txtDescription)));
+            String action = resources.getString((operationType == ADD_OPERATION) ?
+                                                      "logController.btnAdd.text" : "Ok.text");
+            boolean confirmed = TokenDialogs.form(getOwner(), getTitle(), Width.MEDIUM, body, action, () -> {
+                okAction();
+                return true;
+            });
+            setResult(confirmed ? DialogResult.CONFIRMED : DialogResult.CANCELLED);
+            dispose();
+            return;
+        }
+        super.setVisible(visible);
     }
 
     @Override

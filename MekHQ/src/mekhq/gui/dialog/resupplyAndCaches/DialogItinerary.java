@@ -74,6 +74,7 @@ import mekhq.campaign.parts.Part;
 import mekhq.campaign.personnel.Person;
 import mekhq.campaign.personnel.enums.PersonnelRole;
 import mekhq.campaign.universe.Factions;
+import mekhq.gui.utilities.SectionBorders;
 
 /**
  * The {@code DialogItinerary} class generates and displays dialogs related to resupply operations. These include normal
@@ -176,9 +177,8 @@ public class DialogItinerary {
         description.setHorizontalAlignment(JLabel.CENTER);
 
         JPanel descriptionPanel = new JPanel();
-        descriptionPanel.setBorder(BorderFactory.createTitledBorder(getFormattedTextAt(RESOURCE_BUNDLE,
-              "dialogBorderTitle.text",
-              speakerName)));
+        descriptionPanel.setBorder(SectionBorders.titled(getFormattedTextAt(RESOURCE_BUNDLE,
+              "dialogBorderTitle.text", speakerName)));
         descriptionPanel.add(description);
 
         // Create the main panel to hold the description and image

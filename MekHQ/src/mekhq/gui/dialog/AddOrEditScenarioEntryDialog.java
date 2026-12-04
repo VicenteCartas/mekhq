@@ -52,6 +52,7 @@ import javax.swing.WindowConstants;
 import megamek.client.ui.design.swing.TokenButtons;
 import megamek.client.ui.design.swing.TokenDialogPane.Width;
 import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenFormField;
 import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -185,6 +186,11 @@ public class AddOrEditScenarioEntryDialog extends JDialog {
             panBtn.add(btnClose);
         }
 
+        if (cardForm) {
+            // The card shows the same inputs with their labels above them
+            panMain = TokenFormField.column(new TokenFormField(resourceMap.getString("lblDate.text"), btnDate),
+                  new TokenFormField(resourceMap.getString("lblDescription.text"), txtDesc));
+        }
         getContentPane().add(panMain, BorderLayout.CENTER);
         if (!cardForm) {
             getContentPane().add(panBtn, BorderLayout.PAGE_END);

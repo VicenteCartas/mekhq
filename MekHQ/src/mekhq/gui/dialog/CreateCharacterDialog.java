@@ -111,6 +111,7 @@ import mekhq.campaign.universe.PlanetarySystem;
 import mekhq.gui.utilities.MarkdownEditorPanel;
 import mekhq.gui.utilities.MarkdownRenderer;
 import mekhq.gui.utilities.OriginFactionPickerHelper;
+import mekhq.gui.utilities.SectionBorders;
 
 /**
  * This dialog is used to create a character in story arcs from a pool of XP
@@ -1088,11 +1089,11 @@ public class CreateCharacterDialog extends JDialog implements DialogOptionListen
         txtDesc.setContentType("text/html");
         txtDesc.setText(MarkdownRenderer.getRenderedHtml(instructions));
         txtDesc.setPreferredSize(new Dimension(150, 100));
-        txtDesc.setBorder(BorderFactory.createTitledBorder(resourceMap.getString("txtDesc.title")));
+        txtDesc.setBorder(SectionBorders.titled(resourceMap.getString("txtDesc.title")));
         topPanel.add(txtDesc, BorderLayout.CENTER);
 
         JPanel panXpLeft = new JPanel();
-        panXpLeft.setBorder(BorderFactory.createTitledBorder(resourceMap.getString("panXpLeft.title")));
+        panXpLeft.setBorder(SectionBorders.titled(resourceMap.getString("panXpLeft.title")));
         lblXpLeft = new JLabel("0", JLabel.CENTER);
         lblXpLeft.setMinimumSize(new Dimension(100, 100));
         lblXpLeft.setPreferredSize(new Dimension(100, 100));

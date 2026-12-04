@@ -68,6 +68,7 @@ import mekhq.campaign.universe.SocioIndustrialData;
 import mekhq.campaign.universe.SourceableValue;
 import mekhq.campaign.universe.enums.HPGRating;
 import mekhq.gui.baseComponents.AbstractMHQDialogBasic;
+import mekhq.gui.utilities.SectionBorders;
 import mekhq.gui.utilities.ShortcutTooltips;
 import mekhq.utilities.PlanetarySystemChangeSummary;
 import mekhq.utilities.PlanetarySystemValidator;
@@ -188,8 +189,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
     private Component createSystemListPane() {
         JPanel panel = new JPanel(new BorderLayout(0, PADDING));
         panel.setName("pnlPlanetarySystemList");
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString(
-              "PlanetarySystemEditorDialog.systems")));
+        panel.setBorder(SectionBorders.titled(resources.getString("PlanetarySystemEditorDialog.systems")));
         panel.setMinimumSize(SYSTEM_LIST_MINIMUM_SIZE);
         panel.setPreferredSize(SYSTEM_LIST_PREFERRED_SIZE);
 
@@ -465,8 +465,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
     private Component createEventFormPane() {
         JPanel panel = new JPanel(new GridBagLayout());
         panel.setName("pnlPlanetarySystemEventForm");
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString(
-              "PlanetarySystemEditorDialog.eventEditor.editEvent")));
+        panel.setBorder(SectionBorders.titled(resources.getString("PlanetarySystemEditorDialog.eventEditor.editEvent")));
 
         txtEventDate = new JTextField(10);
         txtEventFactions = new JTextField(18);
@@ -592,7 +591,7 @@ public class PlanetarySystemEditorDialog extends AbstractMHQDialogBasic {
 
     private Component createTitledComponentPane(String titleKey, Component component) {
         JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString(titleKey)));
+        panel.setBorder(SectionBorders.titled(resources.getString(titleKey)));
         panel.add(component, BorderLayout.CENTER);
         return panel;
     }

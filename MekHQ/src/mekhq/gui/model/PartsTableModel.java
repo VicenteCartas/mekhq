@@ -44,10 +44,10 @@ import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableCellRenderer;
 
 import jakarta.annotation.Nullable;
-import mekhq.MekHQ;
 import mekhq.campaign.parts.Part;
 import mekhq.campaign.parts.PartInUse;
 import mekhq.campaign.work.IAcquisitionWork;
+import mekhq.gui.utilities.RowFlag;
 
 /**
  * A table model for displaying parts
@@ -239,6 +239,9 @@ public class PartsTableModel extends DataTableModel<Part> {
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus,
               int row, int column) {
+            // The renderer is shared, so a flagged row's colors must not stay on the rows painted after it
+            setForeground(null);
+            setBackground(null);
             super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
             setOpaque(true);
             int actualCol = table.convertColumnIndexToModel(column);
@@ -249,8 +252,8 @@ public class PartsTableModel extends DataTableModel<Part> {
             if (!isSelected) {
                 Part part = getPartAt(actualRow);
                 if (part.isQueuedForTravel(part.getCampaign().getCampaignLocationManager())) {
-                    setForeground(MekHQ.getMHQOptions().getQueuedForTravelForeground());
-                    setBackground(MekHQ.getMHQOptions().getQueuedForTravelBackground());
+                    setForeground(RowFlag.QUEUED_FOR_TRAVEL.foreground());
+                    setBackground(RowFlag.QUEUED_FOR_TRAVEL.background());
                 }
             }
 

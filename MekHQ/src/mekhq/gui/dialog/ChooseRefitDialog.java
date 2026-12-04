@@ -89,6 +89,7 @@ import mekhq.campaign.work.PlanetaryAcquisitionModifiers;
 import mekhq.campaign.work.WorkTimeEstimate;
 import mekhq.campaign.work.WorkTimeFormatter;
 import mekhq.gui.baseComponents.immersiveDialogs.ImmersiveDialogSimple;
+import mekhq.gui.utilities.SectionBorders;
 
 /**
  * @author Taharqa
@@ -171,19 +172,17 @@ public class ChooseRefitDialog extends JDialog {
         refitTable.setRowSorter(refitSorter);
         JScrollPane scrRefitTable = new FastJScrollPane();
         scrRefitTable.setViewportView(refitTable);
-        scrRefitTable.setBorder(BorderFactory.createTitledBorder(resourceMap.getString("refitTable.title")));
+        scrRefitTable.setBorder(SectionBorders.titled(resourceMap.getString("refitTable.title")));
 
         scrShoppingList = new FastJScrollPane();
-        scrShoppingList.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "shoppingList.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        scrShoppingList.setBorder(SectionBorders.titledPadded(resourceMap.getString("shoppingList.title")));
         scrShoppingList.setMinimumSize(new Dimension(MINIMUM_PANEL_SIZE, MINIMUM_PANEL_SIZE));
         scrShoppingList.setPreferredSize(new Dimension(300, 200));
 
         JTextPane txtOldUnit = new JTextPane();
         txtOldUnit.setEditable(false);
         txtOldUnit.setContentType("text/html");
-        txtOldUnit.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "txtOldUnit.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtOldUnit.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtOldUnit.title")));
         EntityReadout mv = EntityReadout.createReadout(unit.getEntity(), false, true, true);
         txtOldUnit.setText("<div style='font: 12pt monospaced'>" + mv.getFullReadout() + "</div>");
         scrOldUnit = new FastJScrollPane(txtOldUnit);
@@ -194,8 +193,7 @@ public class ChooseRefitDialog extends JDialog {
         txtNewUnit = new JTextPane();
         txtNewUnit.setEditable(false);
         txtNewUnit.setContentType("text/html");
-        txtNewUnit.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "txtNewUnit.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtNewUnit.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtNewUnit.title")));
         scrNewUnit = new FastJScrollPane(txtNewUnit);
         scrNewUnit.setMinimumSize(new Dimension(MINIMUM_PANEL_SIZE, MINIMUM_PANEL_SIZE));
         scrNewUnit.setPreferredSize(new Dimension(300, 400));

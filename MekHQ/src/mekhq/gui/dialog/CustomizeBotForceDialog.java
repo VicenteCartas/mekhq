@@ -76,6 +76,7 @@ import mekhq.campaign.universe.Factions;
 import mekhq.gui.FileDialogs;
 import mekhq.gui.baseComponents.DefaultMHQScrollablePanel;
 import mekhq.gui.displayWrappers.FactionDisplay;
+import mekhq.gui.utilities.SectionBorders;
 import mekhq.gui.utilities.SkillLevelPickerUtility;
 
 public class CustomizeBotForceDialog extends JDialog {
@@ -282,9 +283,7 @@ public class CustomizeBotForceDialog extends JDialog {
         JScrollPane scrollFixedUnits = new FastJScrollPane(panFixedUnits);
         scrollFixedUnits.setMinimumSize(new Dimension(400, 200));
         scrollFixedUnits.setPreferredSize(new Dimension(400, 200));
-        scrollFixedUnits.setBorder(BorderFactory.createCompoundBorder(
-              BorderFactory.createTitledBorder(resourceMap.getString("scrollFixedUnits.title")),
-              BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        scrollFixedUnits.setBorder(SectionBorders.titledPadded(resourceMap.getString("scrollFixedUnits.title")));
         gbc.gridx = 0;
         gbc.gridy++;
         gbc.weightx = 1.0;
@@ -297,9 +296,7 @@ public class CustomizeBotForceDialog extends JDialog {
 
     private void intBehaviorPanel(ResourceBundle resourceMap) {
         panBehavior = new JPanel(new GridBagLayout());
-        panBehavior.setBorder(BorderFactory.createCompoundBorder(
-              BorderFactory.createTitledBorder(resourceMap.getString("panBehavior.title")),
-              BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        panBehavior.setBorder(SectionBorders.titledPadded(resourceMap.getString("panBehavior.title")));
 
         GridBagConstraints gbcLeft = new GridBagConstraints();
         gbcLeft.gridx = 0;
@@ -368,9 +365,7 @@ public class CustomizeBotForceDialog extends JDialog {
 
     private void initRandomForcesPanel(ResourceBundle resourceMap) {
         panRandomUnits = new JPanel(new GridBagLayout());
-        panRandomUnits.setBorder(BorderFactory.createCompoundBorder(
-              BorderFactory.createTitledBorder(resourceMap.getString("panRandomUnits.title")),
-              BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        panRandomUnits.setBorder(SectionBorders.titledPadded(resourceMap.getString("panRandomUnits.title")));
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridx = 0;

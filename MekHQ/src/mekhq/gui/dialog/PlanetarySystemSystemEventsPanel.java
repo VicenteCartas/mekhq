@@ -60,6 +60,7 @@ import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.universe.PlanetarySystem;
 import mekhq.campaign.universe.PlanetarySystem.PlanetarySystemEvent;
 import mekhq.campaign.universe.SourceableValue;
+import mekhq.gui.utilities.SectionBorders;
 
 /** Edits nullable campaign-level planetary system events for the planetary system editor. */
 final class PlanetarySystemSystemEventsPanel extends JPanel {
@@ -163,7 +164,7 @@ final class PlanetarySystemSystemEventsPanel extends JPanel {
 
     private Component createTitledComponentPane(String titleKey, Component component) {
         JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(resources.getString(titleKey)));
+        panel.setBorder(SectionBorders.titled(resources.getString(titleKey)));
         panel.add(component, BorderLayout.CENTER);
         return panel;
     }

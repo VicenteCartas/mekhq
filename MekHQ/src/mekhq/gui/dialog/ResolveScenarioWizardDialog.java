@@ -103,6 +103,7 @@ import mekhq.gui.baseComponents.DefaultMHQScrollablePanel;
 import mekhq.gui.baseComponents.immersiveDialogs.ImmersiveDialogConfirmation;
 import mekhq.gui.dialog.camOpsSalvage.SalvageRecoveryConsole;
 import mekhq.gui.utilities.MarkdownEditorPanel;
+import mekhq.gui.utilities.SectionBorders;
 import mekhq.gui.view.PersonViewPanel;
 import mekhq.utilities.ReportingUtilities;
 
@@ -1164,8 +1165,7 @@ public class ResolveScenarioWizardDialog extends JDialog {
         txtRewards.setText(resourceMap.getString("none"));
         txtRewards.setContentType("text/html");
         txtRewards.setEditable(false);
-        txtRewards.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "txtRewards.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtRewards.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtRewards.title")));
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy = 1;
@@ -1196,8 +1196,7 @@ public class ResolveScenarioWizardDialog extends JDialog {
         txtRecoveredUnits.setEditable(false);
         txtRecoveredUnits.setLineWrap(true);
         txtRecoveredUnits.setWrapStyleWord(true);
-        txtRecoveredUnits.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "txtRecoveredUnits.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtRecoveredUnits.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtRecoveredUnits.title")));
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy = 3;
@@ -1214,8 +1213,7 @@ public class ResolveScenarioWizardDialog extends JDialog {
         txtRecoveredPilots.setEditable(false);
         txtRecoveredPilots.setLineWrap(true);
         txtRecoveredPilots.setWrapStyleWord(true);
-        txtRecoveredPilots.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "txtRecoveredPilots.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtRecoveredPilots.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtRecoveredPilots.title")));
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy = 4;
@@ -1232,8 +1230,7 @@ public class ResolveScenarioWizardDialog extends JDialog {
         txtMissingUnits.setEditable(false);
         txtMissingUnits.setLineWrap(true);
         txtMissingUnits.setWrapStyleWord(true);
-        txtMissingUnits.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "txtMissingUnits.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtMissingUnits.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtMissingUnits.title")));
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 1;
         gridBagConstraints.gridy = 3;
@@ -1250,8 +1247,7 @@ public class ResolveScenarioWizardDialog extends JDialog {
         txtMissingPilots.setEditable(false);
         txtMissingPilots.setLineWrap(true);
         txtMissingPilots.setWrapStyleWord(true);
-        txtMissingPilots.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "txtMissingPilots.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtMissingPilots.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtMissingPilots.title")));
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 1;
         gridBagConstraints.gridy = 4;
@@ -1268,8 +1264,7 @@ public class ResolveScenarioWizardDialog extends JDialog {
         txtSalvage.setEditable(false);
         txtSalvage.setLineWrap(true);
         txtSalvage.setWrapStyleWord(true);
-        txtSalvage.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "txtSalvagedUnits.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtSalvage.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtSalvagedUnits.title")));
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 2;
         gridBagConstraints.gridy = 3;
@@ -1286,8 +1281,7 @@ public class ResolveScenarioWizardDialog extends JDialog {
         txtDeadPilots.setEditable(false);
         txtDeadPilots.setLineWrap(true);
         txtDeadPilots.setWrapStyleWord(true);
-        txtDeadPilots.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "txtDeadPilots.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        txtDeadPilots.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtDeadPilots.title")));
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 2;
         gridBagConstraints.gridy = 4;
@@ -1330,8 +1324,7 @@ public class ResolveScenarioWizardDialog extends JDialog {
         instructions.setEditable(false);
         instructions.setLineWrap(true);
         instructions.setWrapStyleWord(true);
-        instructions.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder(resourceMap.getString(
-              "txtInstructions.title")), BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+        instructions.setBorder(SectionBorders.titledPadded(resourceMap.getString("txtInstructions.title")));
 
         JPanel container = new JPanel(new GridBagLayout());
         GridBagConstraints gridBagConstraints = new GridBagConstraints();
