@@ -58,6 +58,8 @@ import java.util.concurrent.TimeUnit;
 import javax.swing.*;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.dialogs.minimap.MinimapPanel;
 import megamek.client.ui.panels.phaseDisplay.lobby.LobbyUtility;
 import megamek.common.Configuration;
@@ -266,8 +268,12 @@ public class EditMapSettingsDialog extends JDialog {
         btnOK.addActionListener(evt -> done());
         JButton btnCancel = new JButton(resourceMap.getString("btnCancel.text"));
         btnCancel.addActionListener(evt -> cancel());
-        panButtons.add(btnOK);
-        panButtons.add(btnCancel);
+        if (TokenLafDefaults.isActive()) {
+            panButtons = TokenDialogs.footer(btnOK, btnCancel);
+        } else {
+            panButtons.add(btnOK);
+            panButtons.add(btnCancel);
+        }
 
         getContentPane().add(panMain, BorderLayout.CENTER);
         getContentPane().add(panButtons, BorderLayout.PAGE_END);

@@ -55,6 +55,8 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
 import megamek.logging.MMLogger;
@@ -203,7 +205,6 @@ public class AutoAwardsDialog extends JDialog {
 
         panMain.add(autoAwardsPanel, PAN_AUTO_AWARDS);
 
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 2, 2));
         btnDone = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnDone.text")));
         btnDone.addActionListener(buttonListener);
         btnSkip = new JButton(resourceMap.getString("btnSkip.text"));
@@ -211,6 +212,12 @@ public class AutoAwardsDialog extends JDialog {
         btnSkipAll = new JButton(resourceMap.getString("btnSkipAll.text"));
         btnSkipAll.addActionListener(buttonListener);
 
+        if (TokenLafDefaults.isActive()) {
+            add(TokenDialogs.footer(btnDone, btnSkip, btnSkipAll), BorderLayout.PAGE_END);
+            return;
+        }
+
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 2, 2));
         btnPanel.add(btnDone);
         btnPanel.add(btnSkip);
         btnPanel.add(btnSkipAll);

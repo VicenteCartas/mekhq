@@ -64,6 +64,7 @@ import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.dialogs.UnitEditorDialog;
 import megamek.client.ui.dialogs.buttonDialogs.BotConfigDialog;
 import megamek.common.interfaces.IStartingPositions;
@@ -256,7 +257,13 @@ public class AtBScenarioViewPanel extends JScrollablePanel {
         lblStatusDesc.setText(scenario.getStatus().toString());
         gridBagConstraints.gridx = 2;
         gridBagConstraints.gridy = y++;
-        panStats.add(lblStatusDesc, gridBagConstraints);
+        if (TokenLafDefaults.isActive()) {
+            panStats.add(StatusChips.chip(scenario.getStatus().toString(),
+                  StatusChips.tone(scenario.getStatus()),
+                  scenario.getStatus().getToolTipText()), gridBagConstraints);
+        } else {
+            panStats.add(lblStatusDesc, gridBagConstraints);
+        }
 
         gridBagConstraints = new GridBagConstraints();
         lblType.setText(resourceMap.getString("lblType.text"));

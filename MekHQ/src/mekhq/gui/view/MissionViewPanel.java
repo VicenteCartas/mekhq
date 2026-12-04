@@ -58,6 +58,7 @@ import javax.swing.JTextPane;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.util.UIUtil;
 import mekhq.MekHQ;
 import mekhq.campaign.AbstractLocation;
@@ -130,8 +131,20 @@ public class MissionViewPanel extends JScrollablePanel {
     private void initComponents() {
         GridBagConstraints gridBagConstraints;
 
-        // The mission status is shown in the section's title border ("<name> - <status>") rather than as a row.
-        JPanel statsSection = BriefingStyle.createSectionPanel(mission.getName() + " - " + mission.getStatus());
+        // The mission status is shown in the section's title border ("<name> - <status>") rather than as a row; under a
+        // MegaMek theme it is a status chip atop the section instead.
+        boolean statusChip = TokenLafDefaults.isActive();
+        JPanel statsSection = BriefingStyle.createSectionPanel(statusChip ?
+                                                                     mission.getName() :
+                                                                     mission.getName() + " - " + mission.getStatus());
+        if (statusChip) {
+            JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+            statusRow.setOpaque(false);
+            statusRow.add(StatusChips.chip(mission.getStatus().toString(),
+                  StatusChips.tone(mission.getStatus()),
+                  mission.getStatus().getToolTipText()));
+            statsSection.add(statusRow, BorderLayout.PAGE_START);
+        }
         pnlStats = new JPanel();
         txtDesc = new JTextPane();
 

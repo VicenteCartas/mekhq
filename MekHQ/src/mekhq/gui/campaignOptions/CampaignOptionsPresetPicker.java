@@ -41,6 +41,8 @@ import javax.swing.*;
 
 import jakarta.annotation.Nullable;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.AppIcons;
@@ -231,23 +233,20 @@ public class CampaignOptionsPresetPicker extends JDialog {
 
         contentPanel.add(centerPanel, BorderLayout.CENTER);
 
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, INSERT_SIZE, 0));
         Dimension buttonSize = new Dimension(BUTTON_WIDTH, SINGLE_LINE_HEIGHT);
 
         JButton btnApply = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE,
               "CampaignOptionsPresetPicker.button.apply")));
         btnApply.setPreferredSize(buttonSize);
         btnApply.addActionListener(e -> commitSelection(cboPresets, PresetSelection.APPLY));
-        buttonPanel.add(btnApply);
 
         // The customize option is only offered in some contexts; when it is not available we omit the button entirely
         // rather than showing it disabled.
+        JButton btnCustomize = null;
         if (includeCustomizePresetOption) {
-            JButton btnCustomize = new JButton(getTextAt(RESOURCE_BUNDLE,
-                  "CampaignOptionsPresetPicker.button.customize"));
+            btnCustomize = new JButton(getTextAt(RESOURCE_BUNDLE, "CampaignOptionsPresetPicker.button.customize"));
             btnCustomize.setPreferredSize(buttonSize);
             btnCustomize.addActionListener(e -> commitSelection(cboPresets, PresetSelection.CUSTOMIZE));
-            buttonPanel.add(btnCustomize);
         }
 
         JButton btnCancel = new JButton(getTextAt(RESOURCE_BUNDLE, "CampaignOptionsPresetPicker.button.cancel"));
@@ -256,7 +255,20 @@ public class CampaignOptionsPresetPicker extends JDialog {
             returnState = PresetSelection.CANCELLED.getValue();
             dispose();
         });
-        buttonPanel.add(btnCancel);
+
+        JPanel buttonPanel;
+        if (TokenLafDefaults.isActive()) {
+            buttonPanel = (btnCustomize == null)
+                  ? TokenDialogs.footer(btnApply, btnCancel)
+                  : TokenDialogs.footer(btnApply, btnCustomize, btnCancel);
+        } else {
+            buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, INSERT_SIZE, 0));
+            buttonPanel.add(btnApply);
+            if (btnCustomize != null) {
+                buttonPanel.add(btnCustomize);
+            }
+            buttonPanel.add(btnCancel);
+        }
 
         contentPanel.add(buttonPanel, BorderLayout.SOUTH);
 

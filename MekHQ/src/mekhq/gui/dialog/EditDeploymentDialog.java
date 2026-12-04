@@ -57,6 +57,8 @@ import javax.swing.text.NumberFormatter;
 
 import megamek.client.ui.GBC;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.util.UIUtil;
 import megamek.client.ui.util.UIUtil.TipButton;
 import megamek.common.Player;
@@ -155,13 +157,18 @@ public class EditDeploymentDialog extends JDialog {
         getContentPane().add(main, BorderLayout.CENTER);
         getContentPane().add(panStartButtons, BorderLayout.PAGE_START);
 
-        JPanel panButtons = new JPanel(new FlowLayout());
         JButton btnOK = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnOK.text")));
         btnOK.addActionListener(this::done);
         JButton btnCancel = new JButton(resourceMap.getString("btnCancel.text"));
         btnCancel.addActionListener(this::cancel);
-        panButtons.add(btnOK);
-        panButtons.add(btnCancel);
+        JPanel panButtons;
+        if (TokenLafDefaults.isActive()) {
+            panButtons = TokenDialogs.footer(btnOK, btnCancel);
+        } else {
+            panButtons = new JPanel(new FlowLayout());
+            panButtons.add(btnOK);
+            panButtons.add(btnCancel);
+        }
         getContentPane().add(panButtons, BorderLayout.PAGE_END);
 
     }

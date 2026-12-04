@@ -55,6 +55,8 @@ import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.TableColumn;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.dialogs.clientDialogs.PlanetaryConditionsDialog;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -398,10 +400,11 @@ public class CustomizeScenarioDialog extends JDialog {
             txtReport.setEnabled(!scenario.getStatus().isCurrent());
         }
 
+        JButton extraButton = null;
         if (newScenario) {
             JButton btnLoad = new JButton("Generate From Template");
             btnLoad.addActionListener(this::btnLoadActionPerformed);
-            panBtn.add(btnLoad);
+            extraButton = btnLoad;
         } else if (scenario instanceof AtBDynamicScenario && scenario.getStatus().isCurrent()) {
             JButton btnFinalize = new JButton();
 
@@ -412,16 +415,26 @@ public class CustomizeScenarioDialog extends JDialog {
             }
 
             btnFinalize.addActionListener(this::btnFinalizeActionPerformed);
-            panBtn.add(btnFinalize);
+            extraButton = btnFinalize;
         }
 
         JButton btnOK = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnOkay.text")));
         btnOK.addActionListener(this::btnOKActionPerformed);
-        panBtn.add(btnOK);
 
         JButton btnClose = new JButton(resourceMap.getString("btnCancel.text"));
         btnClose.addActionListener(this::btnCloseActionPerformed);
-        panBtn.add(btnClose);
+
+        if (TokenLafDefaults.isActive()) {
+            panBtn = (extraButton == null)
+                  ? TokenDialogs.footer(btnOK, btnClose)
+                  : TokenDialogs.footer(btnOK, extraButton, btnClose);
+        } else {
+            if (extraButton != null) {
+                panBtn.add(extraButton);
+            }
+            panBtn.add(btnOK);
+            panBtn.add(btnClose);
+        }
 
         gbc = new GridBagConstraints();
         gbc.gridx = 0;

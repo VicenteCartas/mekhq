@@ -58,6 +58,8 @@ import javax.swing.JFormattedTextField.AbstractFormatter;
 import javax.swing.text.DefaultFormatterFactory;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.client.ui.util.UIUtil;
@@ -264,14 +266,19 @@ public class DateChooser extends JDialog implements ActionListener, FocusListene
         bottomPanel.add(eraPanel, BorderLayout.CENTER);
 
         // Create a separate panel for the confirmDate button
-        JPanel confirmPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
         JButton confirmButton = TokenButtons.primaryStyle(new JButton(resources.getString("confirmDate.text")));
         confirmButton.addActionListener(e -> {
             if (updateDateFromDateField()) {
                 dispose();
             }
         });
-        confirmPanel.add(confirmButton);
+        JPanel confirmPanel;
+        if (TokenLafDefaults.isActive()) {
+            confirmPanel = TokenDialogs.footer(confirmButton);
+        } else {
+            confirmPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
+            confirmPanel.add(confirmButton);
+        }
 
         // Create an intermediate JPanel for dateLabelPanel, dateFieldPanel and eraPanel
         JPanel dateAndEraPanel = new JPanel(new BorderLayout());

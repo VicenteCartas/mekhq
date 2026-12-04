@@ -52,6 +52,8 @@ import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import mekhq.MHQConstants;
 import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.Factions;
@@ -134,9 +136,13 @@ public class DiplomacyReport extends JDialog {
 
         JButton btnClose = new RoundedJButton(getTextAt(RESOURCE_BUNDLE, "DiplomacyReport.button.close"));
         btnClose.addActionListener(e -> dispose());
-        JPanel pnlControls = new JPanel();
-        pnlControls.add(btnClose);
-        add(pnlControls, BorderLayout.SOUTH);
+        if (TokenLafDefaults.isActive()) {
+            add(TokenDialogs.footer(btnClose), BorderLayout.SOUTH);
+        } else {
+            JPanel pnlControls = new JPanel();
+            pnlControls.add(btnClose);
+            add(pnlControls, BorderLayout.SOUTH);
+        }
 
         populateTable();
 

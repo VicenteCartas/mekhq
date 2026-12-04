@@ -50,6 +50,8 @@ import javax.swing.JTextField;
 import javax.swing.WindowConstants;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -163,12 +165,17 @@ public class AddOrEditScenarioEntryDialog extends JDialog {
         btnOK.setText(resourceMap.getString("btnOkay.text"));
         btnOK.setName("btnOK");
         btnOK.addActionListener(this::btnOKActionPerformed);
-        panBtn.add(btnOK);
 
         btnClose.setText(resourceMap.getString("btnCancel.text"));
         btnClose.setName("btnClose");
         btnClose.addActionListener(this::btnCloseActionPerformed);
-        panBtn.add(btnClose);
+
+        if (TokenLafDefaults.isActive()) {
+            panBtn = TokenDialogs.footer(btnOK, btnClose);
+        } else {
+            panBtn.add(btnOK);
+            panBtn.add(btnClose);
+        }
 
         getContentPane().add(panMain, BorderLayout.CENTER);
         getContentPane().add(panBtn, BorderLayout.PAGE_END);

@@ -49,6 +49,8 @@ import javax.swing.JPanel;
 import javax.swing.WindowConstants;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.client.ui.util.UIUtil;
@@ -113,15 +115,20 @@ public class EditSkillPreRequisiteDialog extends JDialog {
             panMain.add(choiceLvl);
         }
 
-        JPanel panButtons = new JPanel();
         btnOK.setText(getText("Ok.text"));
         btnOK.addActionListener(evt -> done());
 
         btnClose.setText(getText("Cancel.text"));
         btnClose.addActionListener(evt -> cancel());
 
-        panButtons.add(btnOK);
-        panButtons.add(btnClose);
+        JPanel panButtons;
+        if (TokenLafDefaults.isActive()) {
+            panButtons = TokenDialogs.footer(btnOK, btnClose);
+        } else {
+            panButtons = new JPanel();
+            panButtons.add(btnOK);
+            panButtons.add(btnClose);
+        }
 
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setTitle(getText("EditSkillPreRequisiteDialog.title"));

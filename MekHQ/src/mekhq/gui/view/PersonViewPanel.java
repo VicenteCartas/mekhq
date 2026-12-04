@@ -99,6 +99,7 @@ import javax.accessibility.AccessibleRelation;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ImageIcon;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
@@ -108,6 +109,7 @@ import javax.swing.table.TableColumn;
 
 import jakarta.annotation.Nullable;
 import megamek.client.ratgenerator.RATGenerator;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.options.IOption;
 import megamek.common.rolls.TargetRoll;
@@ -2134,7 +2136,12 @@ public class PersonViewPanel extends JScrollablePanel {
 
         lblStatus2.setName("lblStatus2");
         lblStatus2.setText(person.getStatus().toString() + person.pregnancyStatus());
-        lblStatus1.setLabelFor(lblStatus2);
+        JComponent statusValue = lblStatus2;
+        if (TokenLafDefaults.isActive()) {
+            statusValue = StatusChips.chip(lblStatus2.getText(), StatusChips.tone(person.getStatus()), null);
+            statusValue.setName("lblStatus2");
+        }
+        lblStatus1.setLabelFor(statusValue);
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 1;
         gridBagConstraints.gridy = y;
@@ -2143,7 +2150,7 @@ public class PersonViewPanel extends JScrollablePanel {
         gridBagConstraints.insets = new Insets(0, 10, 0, 0);
         gridBagConstraints.fill = GridBagConstraints.NONE;
         gridBagConstraints.anchor = GridBagConstraints.NORTHWEST;
-        pnlInfo.add(lblStatus2, gridBagConstraints);
+        pnlInfo.add(statusValue, gridBagConstraints);
         y++;
 
         if (campaignOptions.get(CampaignOption.SHOW_ORIGIN_FACTION)) {

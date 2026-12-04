@@ -55,6 +55,8 @@ import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.util.UIUtil;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.digitalGM.stratCon.StratConCampaignState;
@@ -136,8 +138,13 @@ public class StratConFacilityOverviewDialog extends JDialog {
 
         RoundedJButton closeButton = new RoundedJButton(getTextAt(RESOURCE_BUNDLE, "dialog.close"));
         closeButton.addActionListener(evt -> dispose());
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttonPanel.add(closeButton);
+        JPanel buttonPanel;
+        if (TokenLafDefaults.isActive()) {
+            buttonPanel = TokenDialogs.footer(closeButton);
+        } else {
+            buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+            buttonPanel.add(closeButton);
+        }
 
         setLayout(new BorderLayout());
         add(splitPane, BorderLayout.CENTER);

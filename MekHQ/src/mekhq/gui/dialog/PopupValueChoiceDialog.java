@@ -47,6 +47,8 @@ import javax.swing.text.DefaultFormatter;
 
 import jakarta.annotation.Nullable;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import mekhq.MekHQ;
 
 /**
@@ -143,7 +145,8 @@ public class PopupValueChoiceDialog extends JDialog implements WindowListener {
             getContentPane().add(lblInstructions, BorderLayout.PAGE_START);
         }
         getContentPane().add(value, BorderLayout.CENTER);
-        getContentPane().add(pnlButton, BorderLayout.PAGE_END);
+        getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnDone, btnCancel) : pnlButton,
+              BorderLayout.PAGE_END);
         pack();
     }
 
