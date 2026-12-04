@@ -34,6 +34,7 @@ package mekhq.gui.view;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -43,6 +44,7 @@ import java.util.List;
 import java.util.ResourceBundle;
 import java.util.UUID;
 import java.util.Vector;
+import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JFrame;
@@ -58,6 +60,8 @@ import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.swing.TokenLafDefaults;
+import megamek.client.ui.util.UIUtil;
 import megamek.common.planetaryConditions.Atmosphere;
 import megamek.common.planetaryConditions.PlanetaryConditions;
 import mekhq.MekHQ;
@@ -199,10 +203,20 @@ public class ScenarioViewPanel extends JScrollablePanel {
         JPanel infoBody = new JPanel(new BorderLayout());
         pnlInfo.add(infoBody, BorderLayout.CENTER);
 
-        JLabel lblStatus = new JLabel("<html><b>" + scenario.getStatus() + "</b></html>");
-        lblStatus.setToolTipText(scenario.getStatus().getToolTipText());
+        if (TokenLafDefaults.isActive()) {
+            JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+            statusRow.setOpaque(false);
+            statusRow.setBorder(BorderFactory.createEmptyBorder(0, 0, UIUtil.scaleForGUI(8), 0));
+            statusRow.add(StatusChips.chip(scenario.getStatus().toString(),
+                  StatusChips.tone(scenario.getStatus()),
+                  scenario.getStatus().getToolTipText()));
+            infoBody.add(statusRow, BorderLayout.PAGE_START);
+        } else {
+            JLabel lblStatus = new JLabel("<html><b>" + scenario.getStatus() + "</b></html>");
+            lblStatus.setToolTipText(scenario.getStatus().getToolTipText());
 
-        infoBody.add(lblStatus, BorderLayout.PAGE_START);
+            infoBody.add(lblStatus, BorderLayout.PAGE_START);
+        }
 
         if (null != scenario.getDescription() && !scenario.getDescription().isEmpty()) {
             JTextPane txtDesc = new JTextPane();

@@ -36,6 +36,7 @@ import static mekhq.gui.commandGeneration.components.CommandGenerationUtilities.
 import static mekhq.utilities.MHQInternationalization.getTextAt;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -47,8 +48,11 @@ import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.SwingUtilities;
 
-import megamek.client.ui.util.UIUtil;
 import megamek.client.ratgenerator.Ruleset;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
+import megamek.client.ui.design.swing.TokenStatusCard;
+import megamek.client.ui.util.UIUtil;
 import megamek.logging.MMLogger;
 
 /**
@@ -60,6 +64,9 @@ import megamek.logging.MMLogger;
  * begins, the generator runs on a {@link javax.swing.SwingWorker} background thread, and the worker
  * calls {@link #setStatus(String)} (or pushes through the {@link Ruleset.ProgressListener}) as each
  * stage starts. The dialog disposes itself when {@link #finish()} is called.</p>
+ *
+ * <p>Under a MegaMek theme {@link #open} shows a {@link TokenStatusCard} over the given window instead, with the
+ * status as its step.</p>
  *
  * <p>The bar is intentionally indeterminate (no fraction): ratgen's {@code processRoot} reports its
  * own fraction-based progress, but mixing that with the walker / icon / polish stages we run
@@ -74,6 +81,7 @@ public class GenerationProgressDialog extends JDialog {
     private final JLabel statusLabel;
     private final JProgressBar progressBar;
     private final long createdAtNanos = System.nanoTime();
+    private final TokenStatusCard card;
 
     public GenerationProgressDialog(JFrame parent) {
         super(parent, "Generating Force", Dialog.ModalityType.APPLICATION_MODAL);
@@ -86,6 +94,8 @@ public class GenerationProgressDialog extends JDialog {
         progressBar = new JProgressBar();
         progressBar.setIndeterminate(true);
         progressBar.setStringPainted(false);
+
+        card = TokenLafDefaults.isActive() ? new TokenStatusCard(getTitle()).indeterminate().step(statusLabel.getText()) : null;
 
         JPanel content = new JPanel(new BorderLayout(8, 8));
         content.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
@@ -106,6 +116,18 @@ public class GenerationProgressDialog extends JDialog {
     }
 
     /**
+     * Shows the progress until {@link #finish()} is called, waiting like a modal dialog: a status card over
+     * {@code over}'s window under a MegaMek theme, else this dialog. Start the work first.
+     */
+    public void open(Component over) {
+        if (card != null) {
+            TokenDialogs.progress(over, card);
+        } else {
+            setVisible(true);
+        }
+    }
+
+    /**
      * Sets the status text shown above the progress bar. Safe to call from any thread; the update
      * is dispatched through {@link SwingUtilities#invokeLater(Runnable)}.
      */
@@ -116,6 +138,9 @@ public class GenerationProgressDialog extends JDialog {
               message, callerThread, elapsedMs);
         SwingUtilities.invokeLater(() -> {
             statusLabel.setText(message);
+            if (card != null) {
+                card.step(message);
+            }
             LOGGER.info("[CompanyGen][Progress]   statusLabel.setText '{}' applied (EDT)", message);
         });
     }
@@ -137,6 +162,9 @@ public class GenerationProgressDialog extends JDialog {
         LOGGER.info("[CompanyGen][Progress] finish requested (caller={} elapsed={}ms)",
               Thread.currentThread().getName(), elapsedMs);
         SwingUtilities.invokeLater(() -> {
+            if (card != null) {
+                card.finish();
+            }
             setVisible(false);
             dispose();
             LOGGER.info("[CompanyGen][Progress] disposed (EDT)");

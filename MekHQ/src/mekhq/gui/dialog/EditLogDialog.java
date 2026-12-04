@@ -42,6 +42,8 @@ import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.WindowConstants;
 
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -112,7 +114,7 @@ public class EditLogDialog extends JDialog {
         btnOK.setName("btnOK");
         btnOK.setText(getFormattedText("editLog.btnOK.text"));
         btnOK.addActionListener(x -> this.dispose());
-        getContentPane().add(btnOK, BorderLayout.PAGE_END);
+        getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnOK) : btnOK, BorderLayout.PAGE_END);
 
         pack();
     }

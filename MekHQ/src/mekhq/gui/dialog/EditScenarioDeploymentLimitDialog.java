@@ -45,6 +45,8 @@ import javax.swing.*;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.common.units.UnitType;
 import mekhq.MekHQ;
 import mekhq.campaign.mission.scenarios.ScenarioDeploymentLimit;
@@ -162,8 +164,12 @@ public class EditScenarioDeploymentLimitDialog extends JDialog {
         btnOk.addActionListener(this::complete);
         JButton btnClose = new JButton(resourceMap.getString("btnCancel.text"));
         btnClose.addActionListener(this::cancel);
-        panButtons.add(btnOk);
-        panButtons.add(btnClose);
+        if (TokenLafDefaults.isActive()) {
+            panButtons = TokenDialogs.footer(btnOk, btnClose);
+        } else {
+            panButtons.add(btnOk);
+            panButtons.add(btnClose);
+        }
 
         getContentPane().add(panMain, BorderLayout.CENTER);
         getContentPane().add(panButtons, BorderLayout.PAGE_END);

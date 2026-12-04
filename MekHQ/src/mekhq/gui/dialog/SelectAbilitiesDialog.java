@@ -47,6 +47,8 @@ import javax.swing.JPanel;
 import javax.swing.WindowConstants;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.client.ui.util.UIUtil;
@@ -117,7 +119,8 @@ public class SelectAbilitiesDialog extends JDialog {
         getContentPane().setLayout(new BorderLayout());
 
         getContentPane().add(panMain, BorderLayout.CENTER);
-        getContentPane().add(panButtons, BorderLayout.SOUTH);
+        getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnOK, btnClose) : panButtons,
+              BorderLayout.SOUTH);
 
         pack();
     }

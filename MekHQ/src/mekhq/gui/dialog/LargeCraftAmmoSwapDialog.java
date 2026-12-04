@@ -41,6 +41,8 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.dialogs.customMek.BayMunitionsChoicePanel;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -70,13 +72,18 @@ public class LargeCraftAmmoSwapDialog extends JDialog {
         getContentPane().setLayout(new BorderLayout());
         mainPanel = new BayMunitionsChoicePanel(unit.getEntity(), unit.getCampaign().getGame());
         getContentPane().add(new FastJScrollPane(mainPanel), BorderLayout.CENTER);
-        JPanel panButtons = new JPanel();
-        JButton button = TokenButtons.primaryStyle(new JButton("OK"));
-        button.addActionListener(ev -> apply());
-        panButtons.add(button);
-        button = new JButton("Cancel");
-        button.addActionListener(ev -> setVisible(false));
-        panButtons.add(button);
+        JButton btnOk = TokenButtons.primaryStyle(new JButton("OK"));
+        btnOk.addActionListener(ev -> apply());
+        JButton btnCancel = new JButton("Cancel");
+        btnCancel.addActionListener(ev -> setVisible(false));
+        JPanel panButtons;
+        if (TokenLafDefaults.isActive()) {
+            panButtons = TokenDialogs.footer(btnOk, btnCancel);
+        } else {
+            panButtons = new JPanel();
+            panButtons.add(btnOk);
+            panButtons.add(btnCancel);
+        }
         getContentPane().add(panButtons, BorderLayout.SOUTH);
 
         pack();

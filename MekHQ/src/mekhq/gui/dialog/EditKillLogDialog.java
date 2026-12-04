@@ -41,6 +41,8 @@ import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.WindowConstants;
 
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.logging.MMLogger;
@@ -89,7 +91,7 @@ public class EditKillLogDialog extends JDialog {
         btnOK.setText(resourceMap.getString("btnOK.text"));
         btnOK.setName("btnOK");
         btnOK.addActionListener(x -> this.setVisible(false));
-        getContentPane().add(btnOK, BorderLayout.PAGE_END);
+        getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnOK) : btnOK, BorderLayout.PAGE_END);
 
         pack();
     }

@@ -47,6 +47,8 @@ import javax.swing.JScrollPane;
 
 import megamek.client.ui.clientGUI.DialogOptionListener;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.dialogs.customMek.QuirksPanel;
 import megamek.client.ui.panels.DialogOptionComponentYPanel;
 import megamek.client.ui.preferences.JWindowPreference;
@@ -120,16 +122,20 @@ public class QuirksDialog extends JDialog implements DialogOptionListener, Actio
     }
 
     private JPanel buildButtonPanel() {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 2, 2));
-
         okayButton = TokenButtons.primaryStyle(new JButton("Okay"));
         okayButton.setMnemonic('o');
         okayButton.addActionListener(this);
-        panel.add(okayButton);
 
         cancelButton = new JButton("Cancel");
         cancelButton.setMnemonic('c');
         cancelButton.addActionListener(this);
+
+        if (TokenLafDefaults.isActive()) {
+            return TokenDialogs.footer(okayButton, cancelButton);
+        }
+
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 2, 2));
+        panel.add(okayButton);
         panel.add(cancelButton);
 
         return panel;

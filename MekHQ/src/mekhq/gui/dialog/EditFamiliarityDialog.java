@@ -48,6 +48,8 @@ import java.util.TreeSet;
 import javax.swing.*;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.common.units.Entity;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
@@ -126,7 +128,6 @@ public class EditFamiliarityDialog extends JDialog {
         footer.add(addPanel, BorderLayout.NORTH);
 
         // OK / Cancel.
-        JPanel buttonPanel = new JPanel();
         JButton btnOK = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE,
               "EditFamiliarityDialog.confirm")));
         btnOK.addActionListener(evt -> {
@@ -135,8 +136,14 @@ public class EditFamiliarityDialog extends JDialog {
         });
         JButton btnCancel = new JButton(getTextAt(RESOURCE_BUNDLE, "EditFamiliarityDialog.cancel"));
         btnCancel.addActionListener(evt -> dispose());
-        buttonPanel.add(btnOK);
-        buttonPanel.add(btnCancel);
+        JPanel buttonPanel;
+        if (TokenLafDefaults.isActive()) {
+            buttonPanel = TokenDialogs.footer(btnOK, btnCancel);
+        } else {
+            buttonPanel = new JPanel();
+            buttonPanel.add(btnOK);
+            buttonPanel.add(btnCancel);
+        }
         footer.add(buttonPanel, BorderLayout.SOUTH);
 
         return footer;

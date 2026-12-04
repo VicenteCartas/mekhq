@@ -58,6 +58,8 @@ import javax.swing.event.DocumentListener;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
 import megamek.common.util.sorter.NaturalOrderComparator;
@@ -150,10 +152,14 @@ public class AbilitySelectorDialog extends JDialog {
         btnOK.addActionListener(evt -> confirm());
         JButton btnCancel = new JButton(getTextAt(getCampaignOptionsResourceBundle(), "btnCancel.text"));
         btnCancel.addActionListener(evt -> cancel());
-        JPanel buttonPanel = new JPanel();
-        buttonPanel.add(btnOK);
-        buttonPanel.add(btnCancel);
-        getContentPane().add(buttonPanel, BorderLayout.SOUTH);
+        if (TokenLafDefaults.isActive()) {
+            getContentPane().add(TokenDialogs.footer(btnOK, btnCancel), BorderLayout.SOUTH);
+        } else {
+            JPanel buttonPanel = new JPanel();
+            buttonPanel.add(btnOK);
+            buttonPanel.add(btnCancel);
+            getContentPane().add(buttonPanel, BorderLayout.SOUTH);
+        }
 
         setPreferredSize(new Dimension(UIUtil.scaleForGUI(360), UIUtil.scaleForGUI(480)));
         pack();

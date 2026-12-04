@@ -579,8 +579,9 @@ public class CommandGenerationDialog extends AbstractMHQValidationButtonDialog {
             }
         };
         worker.execute();
-        // Modal dialog blocks the EDT until the worker's done() calls finish().
-        progressDialog.setVisible(true);
+        // Modal dialog blocks the EDT until the worker's done() calls finish(). The status card goes over this designer
+        // while it shows, so it can't sit behind it.
+        progressDialog.open(isShowing() ? this : getFrame());
     }
 
     /**

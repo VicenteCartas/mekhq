@@ -45,6 +45,8 @@ import javax.swing.*;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.common.OffBoardDirection;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.MHQConstants;
@@ -264,13 +266,18 @@ public class CustomizeScenarioObjectiveDialog extends JDialog {
 
         getContentPane().add(panMain, BorderLayout.CENTER);
 
-        JPanel panButtons = new JPanel(new FlowLayout());
         JButton btnCancel = new JButton(getTextAt(RESOURCE_BUNDLE, "btnCancel.text"));
         btnCancel.addActionListener(e -> this.setVisible(false));
         JButton btnOK = TokenButtons.primaryStyle(new JButton(getTextAt(RESOURCE_BUNDLE, "btnOK.text")));
         btnOK.addActionListener(e -> this.saveObjectiveAndClose());
-        panButtons.add(btnOK);
-        panButtons.add(btnCancel);
+        JPanel panButtons;
+        if (TokenLafDefaults.isActive()) {
+            panButtons = TokenDialogs.footer(btnOK, btnCancel);
+        } else {
+            panButtons = new JPanel(new FlowLayout());
+            panButtons.add(btnOK);
+            panButtons.add(btnCancel);
+        }
         getContentPane().add(panButtons, BorderLayout.PAGE_END);
 
     }

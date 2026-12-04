@@ -53,6 +53,8 @@ import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableColumn;
 
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.ui.FastJScrollPane;
@@ -136,7 +138,7 @@ public class ManageAssetsDialog extends JDialog {
         btnOK.setText(resourceMap.getString("btnOK.text"));
         btnOK.setName("btnOK");
         btnOK.addActionListener(this::btnOKActionPerformed);
-        getContentPane().add(btnOK, BorderLayout.PAGE_END);
+        getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnOK) : btnOK, BorderLayout.PAGE_END);
 
         pack();
         setUserPreferences();

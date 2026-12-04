@@ -402,7 +402,7 @@ public class CampaignGUI extends JPanel {
         // and if so change its color to standard
         tabMain.addChangeListener(evt -> {
             if ((commandCenterTab != null) && (tabMain.getSelectedComponent() == commandCenterTab)) {
-                tabMain.setBackgroundAt(tabMain.getSelectedIndex(), null);
+                CommandCenterTab.markNag(tabMain, tabMain.getSelectedIndex(), false);
                 logNagActive = false;
             }
         });
@@ -1790,11 +1790,11 @@ public class CampaignGUI extends JPanel {
     @Override
     public void updateUI() {
         super.updateUI();
-        // Tab backgrounds are not reset by a theme change, so recolor an active Command Center nag for the new theme
+        // Tab backgrounds are not reset by a theme change, so mark an active Command Center nag again for the new theme
         if (logNagActive && (tabMain != null) && (commandCenterTab != null)) {
             int commandCenterIndex = tabMain.indexOfComponent(commandCenterTab);
             if (commandCenterIndex >= 0) {
-                tabMain.setBackgroundAt(commandCenterIndex, UIUtil.uiDarkBlue());
+                CommandCenterTab.markNag(tabMain, commandCenterIndex, true);
             }
         }
     }
@@ -1845,7 +1845,7 @@ public class CampaignGUI extends JPanel {
         // If the Command Center is still attached and not currently selected, color that tab's label.
         int commandCenterIndex = tabMain.indexOfComponent(commandCenterTab);
         if ((commandCenterIndex >= 0) && (selectedTab != commandCenterTab)) {
-            tabMain.setBackgroundAt(commandCenterIndex, UIUtil.uiDarkBlue());
+            CommandCenterTab.markNag(tabMain, commandCenterIndex, true);
             logNagActive = true;
         }
 

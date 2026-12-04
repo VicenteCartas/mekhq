@@ -51,6 +51,8 @@ import megamek.client.bot.princess.BehaviorSettings;
 import megamek.client.bot.princess.PrincessException;
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.dialogs.buttonDialogs.BotConfigDialog;
 import megamek.client.ui.dialogs.iconChooser.CamoChooserDialog;
 import megamek.client.ui.util.MULVersionValidator;
@@ -165,13 +167,18 @@ public class CustomizeBotForceDialog extends JDialog {
         getContentPane().add(panLeft, BorderLayout.WEST);
         getContentPane().add(panCenter, BorderLayout.CENTER);
 
-        JPanel panButtons = new JPanel(new FlowLayout());
         JButton btnOK = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnOK.text")));
         btnOK.addActionListener(this::done);
         JButton btnClose = new JButton(resourceMap.getString("btnClose.text"));
         btnClose.addActionListener(this::cancel);
-        panButtons.add(btnOK);
-        panButtons.add(btnClose);
+        JPanel panButtons;
+        if (TokenLafDefaults.isActive()) {
+            panButtons = TokenDialogs.footer(btnOK, btnClose);
+        } else {
+            panButtons = new JPanel(new FlowLayout());
+            panButtons.add(btnOK);
+            panButtons.add(btnClose);
+        }
         getContentPane().add(panButtons, BorderLayout.PAGE_END);
 
         GridBagConstraints gbc = new GridBagConstraints();

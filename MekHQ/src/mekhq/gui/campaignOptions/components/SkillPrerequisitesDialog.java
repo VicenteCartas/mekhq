@@ -63,6 +63,8 @@ import javax.swing.WindowConstants;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.ui.FastJScrollPane;
 import mekhq.campaign.personnel.SkillPrerequisite;
@@ -227,6 +229,11 @@ public class SkillPrerequisitesDialog extends JDialog {
         });
         JButton cancelButton = new JButton(getTextAt(getCampaignOptionsResourceBundle(), "btnCancel.text"));
         cancelButton.addActionListener(evt -> dispose());
+
+        if (TokenLafDefaults.isActive()) {
+            getRootPane().setDefaultButton(okButton);
+            return TokenDialogs.footer(okButton, cancelButton);
+        }
 
         // GridBagLayout (rather than a trailing FlowLayout) lets the trailing margin
         // exactly match the list wrapper's

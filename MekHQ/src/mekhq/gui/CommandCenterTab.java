@@ -59,6 +59,7 @@ import javax.swing.table.TableRowSorter;
 import jakarta.annotation.Nullable;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.design.swing.TokenTables;
+import megamek.client.ui.design.swing.TokenTabs;
 import megamek.client.ui.util.ClickableLabel;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.enums.SkillLevel;
@@ -689,7 +690,7 @@ public final class CommandCenterTab extends CampaignGuiTab {
     public void clearDailyReportNag(DailyReportType type) {
         int logIndex = getLogTabIndex(type);
         if (logIndex >= 0) {
-            tabLogs.setBackgroundAt(logIndex, null);
+            markNag(tabLogs, logIndex, false);
         }
         setLogNagActive(type, false);
     }
@@ -792,14 +793,23 @@ public final class CommandCenterTab extends CampaignGuiTab {
     public void nagLogTab(DailyReportType type) {
         int logIndex = getLogTabIndex(type);
         if (logIndex >= 0) {
-            tabLogs.setBackgroundAt(logIndex, UIUtil.uiDarkBlue());
+            markNag(tabLogs, logIndex, true);
         }
+    }
+
+    /**
+     * Marks or unmarks a tab as having unread log lines: a dot after its title under a MegaMek theme, otherwise the
+     * classic dark blue tab background.
+     */
+    public static void markNag(JTabbedPane tabs, int index, boolean nag) {
+        boolean dot = TokenTabs.dot(tabs, index, nag);
+        tabs.setBackgroundAt(index, (nag && !dot) ? UIUtil.uiDarkBlue() : null);
     }
 
     @Override
     public void updateUI() {
         super.updateUI();
-        // Tab backgrounds are not reset by a theme change, so recolor active nags for the new theme
+        // Tab backgrounds are not reset by a theme change, so mark active nags again for the new theme
         if (tabLogs != null) {
             for (DailyReportType type : DailyReportType.values()) {
                 if (isLogNagActive(type)) {

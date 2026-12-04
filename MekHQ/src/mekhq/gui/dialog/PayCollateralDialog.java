@@ -49,6 +49,8 @@ import java.util.UUID;
 import javax.swing.*;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.ui.FastJScrollPane;
@@ -252,7 +254,8 @@ public class PayCollateralDialog extends JDialog {
         panMain.add("Assets", scrAssets);
         getContentPane().add(panInfo, BorderLayout.PAGE_START);
         getContentPane().add(panMain, BorderLayout.CENTER);
-        getContentPane().add(panBtn, BorderLayout.PAGE_END);
+        getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnPay, btnDontPay, btnCancel) : panBtn,
+              BorderLayout.PAGE_END);
         pack();
     }
 

@@ -49,6 +49,8 @@ import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
 import megamek.common.equipment.AmmoType;
@@ -89,17 +91,22 @@ public class SmallSVAmmoSwapDialog extends JDialog {
             }
         }
 
-        JPanel panButtons = new JPanel();
-        JButton button = new JButton(resourceMap.getString("cancel"));
-        button.addActionListener(ev -> setVisible(false));
-        panButtons.add(button);
-        button = TokenButtons.primaryStyle(new JButton(resourceMap.getString("ok")));
-        button.addActionListener(ev -> {
+        JButton btnCancel = new JButton(resourceMap.getString("cancel"));
+        btnCancel.addActionListener(ev -> setVisible(false));
+        JButton btnOk = TokenButtons.primaryStyle(new JButton(resourceMap.getString("ok")));
+        btnOk.addActionListener(ev -> {
             rows.forEach(WeaponRow::apply);
             canceled = false;
             setVisible(false);
         });
-        panButtons.add(button);
+        JPanel panButtons;
+        if (TokenLafDefaults.isActive()) {
+            panButtons = TokenDialogs.footer(btnOk, btnCancel);
+        } else {
+            panButtons = new JPanel();
+            panButtons.add(btnCancel);
+            panButtons.add(btnOk);
+        }
         getContentPane().add(panButtons, BorderLayout.SOUTH);
 
         pack();

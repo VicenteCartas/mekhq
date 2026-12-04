@@ -57,6 +57,8 @@ import javax.swing.table.TableRowSorter;
 
 import megamek.client.ratgenerator.RATGenerator;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.models.XTableColumnModel;
 import megamek.client.ui.preferences.JComboBoxPreference;
 import megamek.client.ui.preferences.JIntNumberSpinnerPreference;
@@ -514,7 +516,6 @@ public class RetirementDefectionDialog extends JDialog {
 
         cardLayout.show(panMain, currentPanel);
 
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 2, 2));
         btnCancel = new JButton(resourceMap.getString("btnCancel.text"));
         btnCancel.addActionListener(buttonListener);
         btnEdit = new JToggleButton(resourceMap.getString("btnEdit.text"));
@@ -529,12 +530,17 @@ public class RetirementDefectionDialog extends JDialog {
         btnRoll.addActionListener(buttonListener);
         btnDone = TokenButtons.primaryStyle(new JButton(resourceMap.getString("btnDone.text")));
         btnDone.addActionListener(buttonListener);
+        btnRoll.setVisible(doRetirement);
+        btnDone.setVisible(!doRetirement);
+        if (TokenLafDefaults.isActive()) {
+            add(TokenDialogs.footer(btnRoll, btnDone, btnEdit, btnCancel), BorderLayout.PAGE_END);
+            return;
+        }
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 2, 2));
         btnPanel.add(btnCancel);
         btnPanel.add(btnEdit);
         btnPanel.add(btnRoll);
         btnPanel.add(btnDone);
-        btnRoll.setVisible(doRetirement);
-        btnDone.setVisible(!doRetirement);
         add(btnPanel, BorderLayout.PAGE_END);
     }
 
@@ -991,7 +997,7 @@ public class RetirementDefectionDialog extends JDialog {
         // Options
         JButton okButton = new JButton(resourceMap.getString("btnDone.text"));
         okButton.addActionListener(e -> dialog.dispose());
-        dialog.add(okButton, BorderLayout.SOUTH);
+        dialog.add(TokenLafDefaults.isActive() ? TokenDialogs.footer(okButton) : okButton, BorderLayout.SOUTH);
 
         // Formating
         dialog.setSize(UIUtil.scaleForGUI(400, 200));

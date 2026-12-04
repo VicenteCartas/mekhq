@@ -55,6 +55,8 @@ import javax.swing.text.NumberFormatter;
 
 import megamek.client.ui.comboBoxes.MMComboBox;
 import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenDialogs;
+import megamek.client.ui.design.swing.TokenLafDefaults;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.preferences.JWindowPreference;
 import megamek.client.ui.preferences.PreferencesNode;
@@ -395,7 +397,8 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         panBtn.add(btnCancel);
 
         getContentPane().add(panMain, BorderLayout.CENTER);
-        getContentPane().add(panBtn, BorderLayout.PAGE_END);
+        getContentPane().add(TokenLafDefaults.isActive() ? TokenDialogs.footer(btnAdd, btnCancel) : panBtn,
+              BorderLayout.PAGE_END);
 
         pack();
     }
