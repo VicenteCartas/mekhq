@@ -44,6 +44,9 @@ import static mekhq.utilities.MHQInternationalization.getTextAt;
 
 import java.awt.BorderLayout;
 import java.awt.Container;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
@@ -68,6 +71,9 @@ import jakarta.annotation.Nullable;
 import megamek.Version;
 import megamek.client.generator.RandomCallsignGenerator;
 import megamek.client.generator.RandomNameGenerator;
+import megamek.client.ui.design.DesignTokens;
+import megamek.client.ui.design.swing.TokenLafDefaults;
+import megamek.client.ui.design.swing.TokenStatusCard;
 import megamek.client.ui.util.UIUtil;
 import megamek.client.ui.widget.RawImagePanel;
 import megamek.common.loaders.MekSummaryCache;
@@ -124,8 +130,13 @@ public class DataLoadingDialog extends AbstractMHQDialogBasic implements Propert
     private final Task task;
     private RawImagePanel splash;
     private JProgressBar progressBar;
+    // Under the MegaMek themes the progress shows as a status card over the splash; null under the classic ones
+    private TokenStatusCard card;
     private final boolean isInAppNewCampaign;
     private final Consumer<Campaign> completionHandler;
+
+    // If you add a new loading tier you MUST increase this
+    private static final int LOADING_STEPS = 8;
 
     private static final LocalDate DEFAULT_START_DATE = LocalDate.of(3151, 1, 1);
 
@@ -190,7 +201,11 @@ public class DataLoadingDialog extends AbstractMHQDialogBasic implements Propert
         setUndecorated(true);
         setLayout(new BorderLayout());
         add(createCenterPane(), BorderLayout.CENTER);
-        add(createProgressBar(), BorderLayout.PAGE_END);
+        if (TokenLafDefaults.isActive()) {
+            addStatusCard();
+        } else {
+            add(createProgressBar(), BorderLayout.PAGE_END);
+        }
         finalizeInitialization();
     }
 
@@ -200,8 +215,26 @@ public class DataLoadingDialog extends AbstractMHQDialogBasic implements Propert
         return getSplash();
     }
 
+    /** The status card, floating over the bottom of the splash image. */
+    private void addStatusCard() {
+        card = new TokenStatusCard(resources.getString((getCampaignFile() == null) ?
+                                                             "DataLoadingDialog.card.newCampaign" :
+                                                             "DataLoadingDialog.card.loadCampaign"))
+                     .step(resources.getString("loadingBaseData.text"))
+                     .progress(0);
+        setProgressBar(card.progressBar());
+        final int inset = UIUtil.scaleForGUI(Math.round(DesignTokens.shipped().space().get("xl")));
+        final GridBagConstraints cell = new GridBagConstraints();
+        cell.weightx = 1;
+        cell.weighty = 1;
+        cell.anchor = GridBagConstraints.PAGE_END;
+        cell.insets = new Insets(inset, inset, inset, inset);
+        getSplash().setLayout(new GridBagLayout());
+        getSplash().add(card, cell);
+    }
+
     private JProgressBar createProgressBar() {
-        setProgressBar(new JProgressBar(0, 8));
+        setProgressBar(new JProgressBar(0, LOADING_STEPS));
         getProgressBar().setString(resources.getString("loadingBaseData.text"));
         getProgressBar().setValue(0);
         getProgressBar().setStringPainted(true);
@@ -223,48 +256,55 @@ public class DataLoadingDialog extends AbstractMHQDialogBasic implements Propert
     @Override
     public void propertyChange(final PropertyChangeEvent evt) {
         int progress = task.getProgress();
-        progressBar.setValue(progress);
+        final String step;
 
         // If you add a new tier you MUST increase the levels of the progressBar
         switch (progress) {
             case 0:
-                progressBar.setString(resources.getString("loadingBaseData.text"));
+                step = resources.getString("loadingBaseData.text");
                 break;
             case 1:
-                progressBar.setString(resources.getString("loadingFactionData.text"));
+                step = resources.getString("loadingFactionData.text");
                 break;
             case 2:
-                progressBar.setString(resources.getString("loadingNameData.text"));
+                step = resources.getString("loadingNameData.text");
                 break;
             case 3:
-                progressBar.setString(resources.getString("loadingPlanetaryData.text"));
+                step = resources.getString("loadingPlanetaryData.text");
                 break;
             case 4:
-                progressBar.setString(resources.getString("loadingImageData.text"));
+                step = resources.getString("loadingImageData.text");
                 break;
             case 5:
-                progressBar.setString(resources.getString("loadingUnits.text"));
+                step = resources.getString("loadingUnits.text");
                 break;
             case 6:
-                progressBar.setString(resources.getString((getCampaignFile() == null) ?
+                step = resources.getString(((getCampaignFile() == null) ?
                                                                 "initializingNewCampaign.text" :
                                                                 "loadingCampaign.text"));
                 break;
             case 7:
-                progressBar.setString(resources.getString((getCampaignFile() == null) ?
+                step = resources.getString(((getCampaignFile() == null) ?
                                                                 "applyingNewCampaign.text" :
                                                                 "applyingLoadedCampaign.text"));
                 break;
             case 8:
-                progressBar.setString(resources.getString("performingFinalSteps.text"));
+                step = resources.getString("performingFinalSteps.text");
                 break;
             default:
-                progressBar.setString(resources.getString("Error.text"));
+                step = resources.getString("Error.text");
                 break;
         }
 
+        if (card != null) {
+            card.step(step).progress(progress / (double) LOADING_STEPS);
+        } else {
+            progressBar.setValue(progress);
+            progressBar.setString(step);
+        }
+
         getAccessibleContext().setAccessibleDescription(String.format(resources.getString(
-              "DataLoadingDialog.progress.accessibleDescription"), progressBar.getString()));
+              "DataLoadingDialog.progress.accessibleDescription"), step));
     }
     // endregion PropertyChangeListener
 

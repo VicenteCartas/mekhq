@@ -63,6 +63,7 @@ import mekhq.campaign.finances.Money;
 import mekhq.campaign.parts.AmmoStorage;
 import mekhq.campaign.parts.Part;
 import mekhq.campaign.unit.Unit;
+import mekhq.gui.utilities.SliderReadouts;
 
 /**
  * A dialog to decide how you want to pay off collateral when you default on a loan
@@ -183,7 +184,8 @@ public class PayCollateralDialog extends JDialog {
             if (j == spareParts.size()) {
                 gridBagConstraints.weighty = 1.0;
             }
-            pnlParts.add(partSlider, gridBagConstraints);
+            final int maximum = quantity;
+            pnlParts.add(SliderReadouts.withReadout(partSlider, value -> value + " / " + maximum), gridBagConstraints);
             gridBagConstraints.gridx = 1;
             gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
             gridBagConstraints.weightx = 1.0;

@@ -35,9 +35,11 @@ package mekhq.gui.view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import megamek.client.ui.design.swing.TokenChips.Tone;
+import megamek.common.units.Entity;
 import mekhq.campaign.mission.contract.contractData.MissionStatus;
 import mekhq.campaign.mission.scenarios.ScenarioStatus;
 import mekhq.campaign.personnel.enums.PersonnelStatus;
+import mekhq.campaign.unit.enums.CrewAssignmentState;
 import org.junit.jupiter.api.Test;
 
 class StatusChipsTest {
@@ -68,5 +70,25 @@ class StatusChipsTest {
         assertEquals(Tone.WARNING, StatusChips.tone(PersonnelStatus.POW));
         assertEquals(Tone.INFO, StatusChips.tone(PersonnelStatus.ON_LEAVE));
         assertEquals(Tone.NEUTRAL, StatusChips.tone(PersonnelStatus.RETIRED));
+    }
+
+    @Test
+    void unitConditionTones() {
+        assertEquals(Tone.SUCCESS, StatusChips.conditionTone(true, true, Entity.DMG_NONE));
+        assertEquals(Tone.WARNING, StatusChips.conditionTone(true, true, Entity.DMG_LIGHT));
+        assertEquals(Tone.WARNING, StatusChips.conditionTone(true, true, Entity.DMG_MODERATE));
+        assertEquals(Tone.DANGER, StatusChips.conditionTone(true, true, Entity.DMG_HEAVY));
+        assertEquals(Tone.DANGER, StatusChips.conditionTone(true, true, Entity.DMG_CRIPPLED));
+        assertEquals(Tone.DANGER, StatusChips.conditionTone(true, false, Entity.DMG_NONE));
+        assertEquals(Tone.DANGER, StatusChips.conditionTone(false, true, Entity.DMG_NONE));
+    }
+
+    @Test
+    void crewStateTones() {
+        assertEquals(Tone.SUCCESS, StatusChips.tone(CrewAssignmentState.FULLY_CREWED));
+        assertEquals(Tone.WARNING, StatusChips.tone(CrewAssignmentState.PARTIALLY_CREWED));
+        assertEquals(Tone.WARNING, StatusChips.tone(CrewAssignmentState.UNMAINTAINED));
+        assertEquals(Tone.NEUTRAL, StatusChips.tone(CrewAssignmentState.UNCREWED));
+        assertEquals(Tone.NEUTRAL, StatusChips.tone(CrewAssignmentState.UNSUPPORTED));
     }
 }

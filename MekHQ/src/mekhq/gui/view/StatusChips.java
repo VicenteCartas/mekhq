@@ -35,12 +35,15 @@ package mekhq.gui.view;
 import megamek.client.ui.design.swing.TokenChips;
 import megamek.client.ui.design.swing.TokenChips.StatusChip;
 import megamek.client.ui.design.swing.TokenChips.Tone;
+import megamek.common.units.Entity;
 import mekhq.campaign.mission.contract.contractData.MissionStatus;
 import mekhq.campaign.mission.scenarios.ScenarioStatus;
 import mekhq.campaign.personnel.enums.PersonnelStatus;
+import mekhq.campaign.unit.Unit;
+import mekhq.campaign.unit.enums.CrewAssignmentState;
 
 /**
- * Status chips for the mission, scenario and person views under a MegaMek theme: the status text with the tone that
+ * Status chips for the mission, scenario, person and unit views under a MegaMek theme: the status text with the tone that
  * says whether it is going well. Classic themes keep the plain status labels.
  */
 final class StatusChips {
@@ -85,5 +88,36 @@ final class StatusChips {
             return Tone.INFO;
         }
         return Tone.NEUTRAL;
+    }
+
+    /** The tone of {@link Unit#getStatus()}: neutral while stored or away, info while busy, else its condition's. */
+    static Tone statusTone(Unit unit) {
+        if (unit.isMothballing() || unit.isMothballed() || !unit.isPresent()) {
+            return Tone.NEUTRAL;
+        } else if (unit.isDeployed() || unit.isRefitting()) {
+            return Tone.INFO;
+        }
+        return conditionTone(unit.isRepairable(), unit.isFunctional(), unit.getDamageState());
+    }
+
+    /** The tone of {@link Unit#getCondition()}, from the same facts it is written from. */
+    static Tone conditionTone(boolean repairable, boolean functional, int damageState) {
+        if (!repairable || !functional) {
+            return Tone.DANGER;
+        }
+        return switch (damageState) {
+            case Entity.DMG_NONE -> Tone.SUCCESS;
+            case Entity.DMG_LIGHT, Entity.DMG_MODERATE -> Tone.WARNING;
+            case Entity.DMG_HEAVY, Entity.DMG_CRIPPLED -> Tone.DANGER;
+            default -> Tone.NEUTRAL;
+        };
+    }
+
+    static Tone tone(CrewAssignmentState state) {
+        return switch (state) {
+            case FULLY_CREWED -> Tone.SUCCESS;
+            case PARTIALLY_CREWED, UNMAINTAINED -> Tone.WARNING;
+            case UNCREWED, UNSUPPORTED -> Tone.NEUTRAL;
+        };
     }
 }

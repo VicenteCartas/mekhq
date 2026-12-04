@@ -36,6 +36,7 @@ package mekhq.gui.dialog;
 import static mekhq.campaign.randomEvents.other.GrayMonday.isGrayMonday;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
@@ -67,6 +68,7 @@ import mekhq.campaign.campaignOptions.CampaignOption;
 import mekhq.campaign.finances.Loan;
 import mekhq.campaign.finances.Money;
 import mekhq.campaign.finances.enums.FinancialTerm;
+import mekhq.gui.utilities.SliderReadouts;
 
 /**
  * @author Taharqa
@@ -318,7 +320,7 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        panMain.add(sldInterest, gridBagConstraints);
+        panMain.add(withReadout(sldInterest, "sldInterest.readout"), gridBagConstraints);
 
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
@@ -335,7 +337,7 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        panMain.add(sldCollateral, gridBagConstraints);
+        panMain.add(withReadout(sldCollateral, "sldCollateral.readout"), gridBagConstraints);
 
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
@@ -353,7 +355,7 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         gridBagConstraints.anchor = GridBagConstraints.WEST;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new Insets(5, 5, 5, 5);
-        panMain.add(sldLength, gridBagConstraints);
+        panMain.add(withReadout(sldLength, "sldLength.readout"), gridBagConstraints);
 
         gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridx = 0;
@@ -411,6 +413,9 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
             PreferencesNode preferences = MekHQ.getMHQPreferences().forClass(NewLoanDialog.class);
             this.setName("dialog");
             preferences.manage(new JWindowPreference(this));
+            // A size saved before the form grew would squash its rows: GridBagLayout drops to minimum sizes
+            Dimension preferred = getPreferredSize();
+            setSize(Math.max(getWidth(), preferred.width), Math.max(getHeight(), preferred.height));
         } catch (Exception ex) {
             LOGGER.error("Failed to set user preferences", ex);
         }
@@ -645,6 +650,11 @@ public class NewLoanDialog extends JDialog implements ActionListener, ChangeList
         sldLength.setMajorTickSpacing(1);
         sldLength.setPaintTicks(true);
         sldLength.setPaintLabels(true);
+    }
+
+    private JComponent withReadout(JSlider slider, String formatKey) {
+        String format = resourceMap.getString(formatKey);
+        return SliderReadouts.withReadout(slider, value -> String.format(format, value));
     }
 
     @Override
