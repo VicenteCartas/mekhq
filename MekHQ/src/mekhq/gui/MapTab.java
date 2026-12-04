@@ -51,6 +51,10 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.design.DesignTokens.Mode;
+import megamek.client.ui.design.swing.TokenButtons;
+import megamek.client.ui.design.swing.TokenLafDefaults;
+import megamek.client.ui.design.swing.TokenSegmented;
 import megamek.client.ui.util.UIUtil;
 import megamek.common.event.Subscribe;
 import megamek.common.ui.FastJScrollPane;
@@ -149,6 +153,8 @@ public final class MapTab extends CampaignGuiTab implements ActionListener,
     private JSuggestField suggestRouteOrigin;
     private JSuggestField suggestRouteDestination;
     private JPanel routeViewSelector;
+    // The route view selector under the MegaMek themes; null under the classic ones
+    private TokenSegmented routeViewSegmented;
     private JToggleButton activeRouteViewButton;
     private JToggleButton plannedRouteViewButton;
     private RouteViewMode routeViewMode = RouteViewMode.ACTIVE;
@@ -737,6 +743,9 @@ public final class MapTab extends CampaignGuiTab implements ActionListener,
     }
 
     private JPanel createRouteViewSelector() {
+        if (TokenLafDefaults.isActive()) {
+            return createRouteViewSegmented();
+        }
         JPanel selector = new JPanel(new GridBagLayout()) {
             @Override
             protected void paintChildren(Graphics graphics) {
@@ -778,6 +787,21 @@ public final class MapTab extends CampaignGuiTab implements ActionListener,
         constraints.fill = GridBagConstraints.HORIZONTAL;
         selector.add(plannedRouteViewButton, constraints);
         return selector;
+    }
+
+    /** The route view selector as a segmented control, painted dark like the rest of the map overlay. */
+    private TokenSegmented createRouteViewSegmented() {
+        routeViewSegmented = new TokenSegmented(TokenButtons.Size.COMPACT,
+              MHQInternationalization.getTextAt(RESOURCE_BUNDLE, "routePlanner.activeTrip.text"),
+              MHQInternationalization.getTextAt(RESOURCE_BUNDLE, "routePlanner.plannedRoute.text"));
+        routeViewSegmented.setMode(Mode.DARK);
+        activeRouteViewButton = routeViewSegmented.segment(0);
+        plannedRouteViewButton = routeViewSegmented.segment(1);
+        routeViewSegmented.addActionListener(event -> {
+            routeViewMode = routeViewSegmented.getSelectedIndex() == 0 ? RouteViewMode.ACTIVE : RouteViewMode.PLANNED;
+            refreshRouteView();
+        });
+        return routeViewSegmented;
     }
 
     private JToggleButton createRouteViewButton(String textKey, RouteViewMode mode) {
@@ -1527,10 +1551,15 @@ public final class MapTab extends CampaignGuiTab implements ActionListener,
             routeViewSelector.setVisible(true);
             activeRouteViewButton.setEnabled(hasActiveRoute);
             plannedRouteViewButton.setEnabled(hasPlannedRoute);
-            activeRouteViewButton.setSelected(routeViewMode == RouteViewMode.ACTIVE);
-            plannedRouteViewButton.setSelected(routeViewMode == RouteViewMode.PLANNED);
-            updateRouteViewButtonStyle(activeRouteViewButton, ACTIVE_ROUTE_COLOR);
-            updateRouteViewButtonStyle(plannedRouteViewButton, PLANNED_ROUTE_COLOR);
+            if (routeViewSegmented != null) {
+                // Silent, so it doesn't come back here through the selection listener
+                routeViewSegmented.setSelectedIndex(routeViewMode == RouteViewMode.ACTIVE ? 0 : 1);
+            } else {
+                activeRouteViewButton.setSelected(routeViewMode == RouteViewMode.ACTIVE);
+                plannedRouteViewButton.setSelected(routeViewMode == RouteViewMode.PLANNED);
+                updateRouteViewButtonStyle(activeRouteViewButton, ACTIVE_ROUTE_COLOR);
+                updateRouteViewButtonStyle(plannedRouteViewButton, PLANNED_ROUTE_COLOR);
+            }
             routeViewSelector.repaint();
         }
 

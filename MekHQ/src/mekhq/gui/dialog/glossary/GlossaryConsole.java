@@ -94,6 +94,7 @@ import mekhq.gui.baseComponents.hud.HudChip;
 import mekhq.gui.baseComponents.hud.HudGuideDrawer;
 import mekhq.gui.baseComponents.hud.HudModeSelector;
 import mekhq.gui.baseComponents.hud.HudStatTile;
+import mekhq.gui.utilities.ShortcutTooltips;
 import mekhq.gui.utilities.WrapLayout;
 
 /**
@@ -613,9 +614,12 @@ public class GlossaryConsole extends JDialog {
     private JPanel buildReader() {
         JPanel navigation = Hud.transparentPanel(null);
         navigation.setLayout(new BoxLayout(navigation, BoxLayout.X_AXIS));
-        backButton.setToolTipText(getTextAt(RESOURCE_BUNDLE, "GlossaryConsole.reader.back.toolTipText"));
+        ShortcutTooltips.withKey(backButton, getTextAt(RESOURCE_BUNDLE, "GlossaryConsole.reader.back.toolTipText"),
+              KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, KeyEvent.ALT_DOWN_MASK));
         backButton.addActionListener(event -> goBack());
-        forwardButton.setToolTipText(getTextAt(RESOURCE_BUNDLE, "GlossaryConsole.reader.forward.toolTipText"));
+        ShortcutTooltips.withKey(forwardButton,
+              getTextAt(RESOURCE_BUNDLE, "GlossaryConsole.reader.forward.toolTipText"),
+              KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, KeyEvent.ALT_DOWN_MASK));
         forwardButton.addActionListener(event -> goForward());
         overviewButton.setToolTipText(getTextAt(RESOURCE_BUNDLE, "GlossaryConsole.reader.overview.toolTipText"));
         overviewButton.addActionListener(event -> showOverview());
@@ -739,7 +743,8 @@ public class GlossaryConsole extends JDialog {
 
         markAllReadButton.setToolTipText(getTextAt(RESOURCE_BUNDLE, "GlossaryConsole.footer.markAllRead.toolTipText"));
         markAllReadButton.addActionListener(event -> markAllRead());
-        exportButton.setToolTipText(getTextAt(RESOURCE_BUNDLE, "GlossaryConsole.footer.export.toolTipText"));
+        ShortcutTooltips.withKey(exportButton, getTextAt(RESOURCE_BUNDLE, "GlossaryConsole.footer.export.toolTipText"),
+              KeyStroke.getKeyStroke(KeyEvent.VK_P, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
         exportButton.addActionListener(event -> exportPdf());
         HudButton close = new HudButton(text("GlossaryConsole.footer.close"), false);
         close.addActionListener(event -> dispose());
