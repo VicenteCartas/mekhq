@@ -1,0 +1,193 @@
+/*
+ * Copyright (C) 2026 The MegaMek Team. All Rights Reserved.
+ *
+ * This file is part of MekHQ.
+ *
+ * MekHQ is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License (GPL),
+ * version 3 or (at your option) any later version,
+ * as published by the Free Software Foundation.
+ *
+ * MekHQ is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * A copy of the GPL should have been included with this project;
+ * if not, see <https://www.gnu.org/licenses/>.
+ *
+ * NOTICE: The MegaMek organization is a non-profit group of volunteers
+ * creating free software for the BattleTech community.
+ *
+ * MechWarrior, BattleMech, `Mech and AeroTech are registered trademarks
+ * of The Topps Company, Inc. All Rights Reserved.
+ *
+ * Catalyst Game Labs and the Catalyst Game Labs logo are trademarks of
+ * InMediaRes Productions, LLC.
+ *
+ * MechWarrior Copyright Microsoft Corporation. MekHQ was created under
+ * Microsoft's "Game Content Usage Rules"
+ * <https://www.xbox.com/en-US/developers/rules> and it is not endorsed by or
+ * affiliated with Microsoft.
+ */
+package mekhq.gui.gdx.hub;
+
+import java.io.File;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+import com.badlogic.gdx.ApplicationAdapter;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
+import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.PixmapIO;
+import com.badlogic.gdx.utils.BufferUtils;
+import com.badlogic.gdx.utils.ScreenUtils;
+import mekhq.campaign.Campaign;
+import mekhq.campaign.setup.NewCampaignBuilder;
+import mekhq.campaign.setup.NewCampaignPlan;
+import mekhq.campaign.universe.Factions;
+import mekhq.campaign.universe.PlanetarySystem;
+import mekhq.campaign.universe.Systems;
+import mekhq.gui.model.view.Borders;
+import mekhq.gui.model.view.StarMap;
+
+/**
+ * A developer's look at the new-campaign flow without building a campaign: opens it over the shipped systems in a
+ * window, where BEGIN only prints the plan. With the argument {@code capture} it instead writes a shot of each year in
+ * {@link #YEARS} to build/new-campaign and exits; with {@code build}, it builds the campaign BEGIN would, without a
+ * window, and prints it. Run through the newCampaignDemo task.
+ */
+public final class NewCampaignDemo {
+    private static final int WIDTH = 1440;
+    private static final int HEIGHT = 896;
+    private static final int[] YEARS = { 3025, 2750, 3052, 3151 };
+    /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
+    private static final int SETTLE = 50;
+    private static final int TIMEOUT = 1200;
+
+    private NewCampaignDemo() {
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (List.of(args).contains("build")) {
+            build();
+            return;
+        }
+        boolean capture = List.of(args).contains("capture");
+        File out = new File(System.getProperty("mekhq.snapshots", "build/new-campaign"));
+        out.mkdirs();
+        Factions.setInstance(Factions.loadDefault(false));
+        Systems.setInstance(Systems.loadDefault());
+        List<PlanetarySystem> systems = List.copyOf(Systems.getInstance().getSystems().values());
+        Borders.Realms realms = new Borders.Realms();
+        BorderHistory history = new BorderHistory(date -> Borders.of(systems, realms, date));
+        LocalDate first = NewCampaignScreen.date(EraStep.DEFAULT_YEAR);
+        StarMap starMap = new StarMap(first, Borders.of(systems, realms, first).stars(), null, List.of(), null,
+              Map.of());
+
+        Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
+        configuration.setTitle("New campaign");
+        configuration.setWindowedMode(WIDTH, HEIGHT);
+        configuration.setInitialVisible(!capture);
+        configuration.setResizable(!capture);
+        configuration.useVsync(!capture);
+        configuration.setForegroundFPS(60);
+        configuration.setIdleFPS(60);
+        configuration.setBackBufferConfig(8, 8, 8, 8, 24, 8, 0);
+        configuration.disableAudio(true);
+        configuration.setOpenGLEmulation(Lwjgl3ApplicationConfiguration.GLEmulation.GL30, 4, 3);
+        new Lwjgl3Application(new ApplicationAdapter() {
+            private NewCampaignScreen screen;
+            private int shot;
+            private int frames;
+            private int settled;
+
+            @Override
+            public void create() {
+                screen = new NewCampaignScreen(1, new NewCampaignScreen.Flow() {
+                    @Override
+                    public void back() {
+                        Gdx.app.exit();
+                    }
+
+                    @Override
+                    public void begin(NewCampaignPlan plan) {
+                        System.out.println("Begin " + plan);
+                        Gdx.app.postRunnable(() -> screen.failed("The demo builds no campaign."));
+                    }
+                });
+                screen.create();
+                screen.universe(history, starMap);
+            }
+
+            @Override
+            public void resize(int width, int height) {
+                screen.resize(width, height);
+            }
+
+            @Override
+            public void render() {
+                if (!capture) {
+                    screen.render();
+                    return;
+                }
+                if (shot >= YEARS.length) {
+                    Gdx.app.exit();
+                    return;
+                }
+                if (frames == 0) {
+                    screen.showYear(YEARS[shot]);
+                }
+                screen.render();
+                frames++;
+                if (screen.settled()) {
+                    settled++;
+                }
+                if (settled >= SETTLE || frames >= TIMEOUT) {
+                    capture(new File(out, "era-" + YEARS[shot] + ".png"));
+                    System.out.println("Snapshot " + YEARS[shot] + (settled >= SETTLE ? "" : " (timed out)"));
+                    shot++;
+                    frames = 0;
+                    settled = 0;
+                }
+            }
+
+            @Override
+            public void dispose() {
+                screen.dispose();
+                history.close();
+            }
+        }, configuration);
+        System.exit(0);
+    }
+
+    /** Builds the campaign BEGIN would in the default year, without a window, and prints what it came to. */
+    private static void build() throws Exception {
+        long started = System.nanoTime();
+        NewCampaignBuilder.loadReferenceData();
+        Campaign campaign = NewCampaignBuilder.build(NewCampaignPlan.startingOn(NewCampaignScreen.date(EraStep
+              .DEFAULT_YEAR)));
+        System.out.println("Built " + campaign.getPlayerForce().getName() + " on " + campaign.getLocalDate()
+              + ", started " + campaign.getCampaignStartDate() + ", faction "
+              + campaign.getPlayerForce().getFaction().getShortName() + ", in "
+              + (System.nanoTime() - started) / 1_000_000 + " ms");
+        System.exit(0);
+    }
+
+    private static void capture(File file) {
+        int width = Gdx.graphics.getBackBufferWidth();
+        int height = Gdx.graphics.getBackBufferHeight();
+        byte[] pixels = ScreenUtils.getFrameBufferPixels(0, 0, width, height, true);
+        for (int i = 3; i < pixels.length; i += 4) {
+            pixels[i] = (byte) 255;
+        }
+        Pixmap pixmap = new Pixmap(width, height, Pixmap.Format.RGBA8888);
+        BufferUtils.copy(pixels, 0, pixmap.getPixels(), pixels.length);
+        PixmapIO.writePNG(new FileHandle(file), pixmap);
+        pixmap.dispose();
+    }
+}

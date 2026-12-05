@@ -638,6 +638,17 @@ tasks.register('hqRoomDemo', JavaExec) {
     workingDir = layout.projectDirectory.asFile
     maxHeapSize = '4g'
 }
+// A developer's look at the new-campaign flow without building a campaign, in a window; -Pcapture instead writes
+// shots to build/new-campaign and exits, and -PbuildCampaign builds the campaign BEGIN would and prints it.
+tasks.register('newCampaignDemo', JavaExec) {
+    dependsOn stageDataFiles
+    group = 'verification'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'mekhq.gui.gdx.hub.NewCampaignDemo'
+    workingDir = layout.projectDirectory.asFile
+    maxHeapSize = '4g'
+    args = (project.hasProperty('capture') ? ['capture'] : []) + (project.hasProperty('buildCampaign') ? ['build'] : [])
+}
 tasks.register('officialUnitList', JavaExec) {
     dependsOn jar
     mustRunAfter(stageDataFiles)

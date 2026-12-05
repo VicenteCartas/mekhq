@@ -1,0 +1,244 @@
+/*
+ * Copyright (C) 2026 The MegaMek Team. All Rights Reserved.
+ *
+ * This file is part of MekHQ.
+ *
+ * MekHQ is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License (GPL),
+ * version 3 or (at your option) any later version,
+ * as published by the Free Software Foundation.
+ *
+ * MekHQ is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * A copy of the GPL should have been included with this project;
+ * if not, see <https://www.gnu.org/licenses/>.
+ *
+ * NOTICE: The MegaMek organization is a non-profit group of volunteers
+ * creating free software for the BattleTech community.
+ *
+ * MechWarrior, BattleMech, `Mech and AeroTech are registered trademarks
+ * of The Topps Company, Inc. All Rights Reserved.
+ *
+ * Catalyst Game Labs and the Catalyst Game Labs logo are trademarks of
+ * InMediaRes Productions, LLC.
+ *
+ * MechWarrior Copyright Microsoft Corporation. MekHQ was created under
+ * Microsoft's "Game Content Usage Rules"
+ * <https://www.xbox.com/en-US/developers/rules> and it is not endorsed by or
+ * affiliated with Microsoft.
+ */
+package mekhq.campaign.setup;
+
+import static java.util.Arrays.sort;
+import static mekhq.campaign.enums.DailyReportType.POLITICS;
+import static mekhq.campaign.universe.warriorsAlmanac.WarriorsAlmanacEntry.buildAlmanacPartsData;
+import static mekhq.campaign.universe.warriorsAlmanac.WarriorsAlmanacEntry.buildAlmanacUnitsData;
+
+import java.util.List;
+import java.util.Map;
+
+import jakarta.annotation.Nullable;
+import megamek.client.generator.RandomCallsignGenerator;
+import megamek.client.generator.RandomNameGenerator;
+import megamek.common.loaders.MekSummaryCache;
+import megamek.common.options.OptionsConstants;
+import megamek.logging.MMLogger;
+import mekhq.CampaignPreset;
+import mekhq.MHQStaticDirectoryManager;
+import mekhq.MekHQ;
+import mekhq.campaign.Campaign;
+import mekhq.campaign.CampaignFactory;
+import mekhq.campaign.campaignOptions.CampaignOption;
+import mekhq.campaign.campaignOptions.CampaignOptions;
+import mekhq.campaign.events.OptionsChangedEvent;
+import mekhq.campaign.finances.CurrencyManager;
+import mekhq.campaign.finances.financialInstitutions.FinancialInstitutions;
+import mekhq.campaign.io.CustomUnitFileUUIDRepair;
+import mekhq.campaign.mission.scenarios.atb.AtBScenarioModifier;
+import mekhq.campaign.personnel.Bloodname;
+import mekhq.campaign.personnel.SpecialAbility;
+import mekhq.campaign.personnel.backgrounds.RandomCompanyNameGenerator;
+import mekhq.campaign.personnel.medical.advancedMedical.InjuryTypes;
+import mekhq.campaign.personnel.ranks.Ranks;
+import mekhq.campaign.personnel.skills.SkillType;
+import mekhq.campaign.reputation.camOpsReputation.ForceReputationController;
+import mekhq.campaign.roleplay.RandomOracleGenerator;
+import mekhq.campaign.universe.Faction;
+import mekhq.campaign.universe.Factions;
+import mekhq.campaign.universe.StartingLocationChoice;
+import mekhq.campaign.universe.Systems;
+import mekhq.campaign.universe.enums.StartingLocationMode;
+import mekhq.campaign.universe.eras.Eras;
+import mekhq.campaign.universe.factionHints.WarAndPeaceProcessor;
+import mekhq.campaign.universe.factionStanding.FactionStandings;
+
+/**
+ * Builds a new campaign from a {@link NewCampaignPlan} without any windows, as the command post's new-campaign flow
+ * does once the player has made their choices. It does what the campaign window's loading dialog does for a new
+ * campaign, with the choices the flow made in place of the dialogs that dialog opens: the preset picker, the campaign
+ * options and the rare personnel offer. Runs off the Swing and GPU threads; reading the reference data and building
+ * take a while.
+ */
+public final class NewCampaignBuilder {
+    private static final MMLogger LOGGER = MMLogger.create(NewCampaignBuilder.class);
+
+    private NewCampaignBuilder() {
+    }
+
+    /**
+     * Reads the universe the flow shows its choices from, and the campaign is built in: currencies, eras, ranks,
+     * skills, abilities, factions, names, systems and the portraits and camouflage directories. The units are read
+     * by MegaMek's own cache, which {@link #build} waits for.
+     *
+     * @throws Exception when a data file cannot be read
+     */
+    public static void loadReferenceData() throws Exception {
+        CurrencyManager.getInstance().loadCurrencies();
+        Eras.initializeEras();
+        FinancialInstitutions.initializeFinancialInstitutions();
+        InjuryTypes.registerAll();
+        Ranks.initializeRankSystems();
+        SkillType.initializeTypes();
+        sort(SkillType.getSkillList());
+        SpecialAbility.initializeSPA(false);
+        AtBScenarioModifier.initializeScenarioModifiers(false);
+        Factions.setInstance(Factions.loadDefault(false));
+        RandomNameGenerator.getInstance();
+        RandomCallsignGenerator.getInstance();
+        RandomCompanyNameGenerator.getInstance();
+        RandomOracleGenerator.getInstance();
+        Bloodname.loadBloodnameData();
+        Systems.initializeDefaultSystems();
+        MHQStaticDirectoryManager.initialize();
+    }
+
+    /**
+     * Builds the campaign {@code plan} describes, once {@link #loadReferenceData} has read the universe.
+     *
+     * @throws InterruptedException when interrupted while MegaMek still reads the units
+     */
+    public static Campaign build(NewCampaignPlan plan) throws InterruptedException {
+        while (!MekSummaryCache.getInstance().isInitialized()) {
+            Thread.sleep(50);
+        }
+        CustomUnitFileUUIDRepair.repairCustomUnitFiles();
+
+        LOGGER.info("Starting a new campaign on {} from the command post", plan.start());
+        Campaign campaign = CampaignFactory.createCampaign();
+        CampaignPreset preset = preset(plan.presetTitle());
+        if (preset != null) {
+            apply(campaign, preset);
+        }
+
+        campaign.setLocalDate(plan.start());
+        campaign.setCampaignStartDate(plan.start());
+        campaign.getGameOptions().getOption(OptionsConstants.ALLOWED_YEAR).setValue(campaign.getGameYear());
+        Faction faction = plan.factionCode() == null ? null : Factions.getInstance().getFaction(plan.factionCode());
+        if (faction != null) {
+            campaign.getPlayerForce().setFaction(faction);
+        }
+        if (plan.name() != null && !plan.name().isBlank()) {
+            campaign.getPlayerForce().setName(plan.name());
+        }
+        campaign.getPlayerForce().getFormations().setName(campaign.getPlayerForce().getName());
+        campaign.setStartingSystem(campaign.getNewCampaignStartingPlanet(new StartingLocationChoice(
+              StartingLocationMode.MERCENARY_CAPITAL, null, true, false)));
+        if (preset != null && preset.getPlanet() != null) {
+            campaign.setStartingSystem(preset.getPlanet());
+        }
+
+        ForceReputationController reputation = new ForceReputationController();
+        reputation.initializeReputation(campaign);
+        campaign.getPlayerForce().setCamOpsReputation(reputation);
+
+        CampaignOptions options = campaign.getCampaignOptions();
+        if (options.get(CampaignOption.TRACK_FACTION_STANDING)) {
+            FactionStandings standings = campaign.getPlayerForce().getFactionStandings();
+            String report = standings.updateClimateRegard(campaign.getPlayerForce().getFaction(),
+                  campaign.getLocalDate(), options.get(CampaignOption.REGARD_MULTIPLIER), true);
+            campaign.addReport(POLITICS, report);
+        }
+
+        campaign.beginReport("<b>" + MekHQ.getMHQOptions().getLongDisplayFormattedDate(campaign.getLocalDate())
+              + "</b>");
+        campaign.getPlayerForce().getHumanResources().setMarriage(options.get(CampaignOption.RANDOM_MARRIAGE_METHOD)
+              .getMethod(options));
+        campaign.getPlayerForce().getHumanResources().setDivorce(options.get(CampaignOption.RANDOM_DIVORCE_METHOD)
+              .getMethod(options));
+        campaign.getPlayerForce().getHumanResources().setProcreation(options
+              .get(CampaignOption.RANDOM_PROCREATION_METHOD).getMethod(options));
+        campaign.getPlayerForce().getHumanResources().refreshApplicants(campaign, true);
+        if (!options.get(CampaignOption.UNIT_MARKET_METHOD).isNone()) {
+            campaign.setUnitMarket(options.get(CampaignOption.UNIT_MARKET_METHOD).getUnitMarket());
+            campaign.getUnitMarket().generateUnitOffers(campaign);
+        }
+        campaign.reloadNews();
+        campaign.readNews();
+        campaign.setGMMode(preset == null || preset.isGM());
+        if (options.isUseStratCon()) {
+            campaign.initAtB(true);
+        }
+        campaign.initTurnover();
+
+        boolean clan = campaign.getPlayerForce().isClanForce();
+        campaign.setPartsAlmanac(buildAlmanacPartsData(campaign.getPartsStore(), clan));
+        campaign.setUnitsAlmanac(buildAlmanacUnitsData());
+        new WarAndPeaceProcessor(campaign, true);
+        return campaign;
+    }
+
+    /** The shipped or saved preset titled {@code title}, or the first when null or none is; null when there are none. */
+    private static @Nullable CampaignPreset preset(@Nullable String title) {
+        List<CampaignPreset> presets = CampaignPreset.getCampaignPresets();
+        return presets.stream().filter(preset -> preset.getTitle().equals(title)).findFirst()
+              .orElse(presets.isEmpty() ? null : presets.get(0));
+    }
+
+    /** Plays {@code campaign} by {@code preset}'s rules: its options, skills and abilities. */
+    private static void apply(Campaign campaign, CampaignPreset preset) {
+        // A preset may leave a section out; the campaign keeps its default for it
+        if (preset.getCampaignOptions() != null) {
+            campaign.setCampaignOptions(preset.getCampaignOptions());
+        }
+        if (preset.getGameOptions() != null) {
+            campaign.setGameOptions(preset.getGameOptions());
+        }
+        if (preset.getRandomSkillPreferences() != null) {
+            campaign.setRandomSkillPreferences(preset.getRandomSkillPreferences());
+        }
+        campaign.getCampaignOptions().updateGameOptionsFromCampaignOptions(campaign.getGameOptions());
+
+        Map<String, SkillType> skills = preset.getSkills();
+        for (String name : SkillType.getSkillList()) {
+            SkillType stored = SkillType.getType(name);
+            SkillType wanted = skills.get(name);
+            if (stored == null || wanted == null) {
+                continue;
+            }
+            stored.setTarget(wanted.getTarget());
+            Integer[] costs = wanted.getCosts();
+            for (int level = 0; level < Math.min(stored.getCosts().length, costs.length); level++) {
+                try {
+                    SkillType.setCost(name, costs[level], level);
+                } catch (IllegalArgumentException exception) {
+                    LOGGER.info("Skipping outdated skill level: {}", name);
+                }
+            }
+            stored.setNaturalAptitudeCost(wanted.getNaturalAptitudeCost());
+            stored.setGreenLevel(wanted.getGreenLevel());
+            stored.setRegularLevel(wanted.getRegularLevel());
+            stored.setVeteranLevel(wanted.getVeteranLevel());
+            stored.setEliteLevel(wanted.getEliteLevel());
+            stored.setHeroicLevel(wanted.getHeroicLevel());
+            stored.setLegendaryLevel(wanted.getLegendaryLevel());
+        }
+        SpecialAbility.replaceSpecialAbilities(preset.getSpecialAbilities());
+
+        campaign.getCampaignOptions().applyGlobalSettings();
+        campaign.resetRandomDeath();
+        MekHQ.triggerEvent(new OptionsChangedEvent(campaign));
+    }
+}

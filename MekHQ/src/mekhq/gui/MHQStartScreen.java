@@ -49,6 +49,7 @@ import javax.swing.JFrame;
 import javax.swing.SwingWorker;
 
 import jakarta.annotation.Nullable;
+import megamek.client.ui.clientGUI.boardview.gpu.GpuHost;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuStartWindow;
 import megamek.client.ui.clientGUI.boardview.gpu.StartMenuItem;
 import megamek.client.ui.clientGUI.boardview.gpu.StartMenuItem.Button;
@@ -66,6 +67,7 @@ import mekhq.gui.dialog.DataLoadingDialog;
 import mekhq.gui.dialog.MHQOptionsTreeDialog;
 import mekhq.gui.dialog.NewPlayerQuickstartDialog;
 import mekhq.gui.gdx.hub.CampaignHub;
+import mekhq.gui.gdx.hub.NewCampaignFlow;
 
 /**
  * MekHQ's start screen, shown in the suite's native start window: the MekHQ art, the greeting and a menu to continue
@@ -228,7 +230,15 @@ public final class MHQStartScreen extends StartScreenContent {
         }
         menu.add(new Button(getText("StartScreen.hq"), save == null ? getText("StartScreen.hqPick") : saveTitle(save
               .getName()), Emphasis.SECONDARY, () -> openHub(save)));
+        menu.add(new Button(getText("StartScreen.hqNew"), Emphasis.SECONDARY, this::newInHub));
         return menu;
+    }
+
+    /** EDT: starts a new campaign in the command post's own flow, in the start screen's window. */
+    private void newInHub() {
+        if (!loading) {
+            GpuHost.show(new NewCampaignFlow(app, anchor));
+        }
     }
 
     @Override

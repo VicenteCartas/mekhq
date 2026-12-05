@@ -221,7 +221,7 @@ public final class CampaignHub implements GpuHost.Scene, HubScreen.Hub {
     }
 
     /** The main screen's content scale, which the GUI scale multiplies, as the native window's screens read it. */
-    private static float contentScale() {
+    static float contentScale() {
         if (GraphicsEnvironment.isHeadless()) {
             return 1;
         }
