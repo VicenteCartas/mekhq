@@ -48,6 +48,8 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.utils.Disposable;
+import jakarta.annotation.Nullable;
+import megamek.common.util.ImageUtil;
 import megamek.logging.MMLogger;
 
 /**
@@ -162,6 +164,73 @@ final class SetupImages implements Disposable {
             fitted.dispose();
             return graded;
         };
+    }
+
+    /**
+     * The pictures {@code read} draws with AWT, one each and in order: cut to fill {@code width} by {@code height}
+     * texels about their middle when {@code cover}, else scaled to fit within it. One that cannot be read is a clear
+     * texel, so each still has its own.
+     */
+    static Supplier<List<Pixmap>> drawn(List<Supplier<java.awt.Image>> read, int width, int height,
+          boolean cover) {
+        return () -> {
+            List<Pixmap> pictures = new ArrayList<>();
+            for (Supplier<java.awt.Image> each : read) {
+                java.awt.Image image = null;
+                try {
+                    image = each.get();
+                } catch (RuntimeException e) {
+                    LOGGER.warn("A new campaign picture could not be drawn: {}", e.getMessage());
+                }
+                Pixmap source = image == null ? null : pixmap(image);
+                if (source == null) {
+                    Pixmap clear = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+                    clear.setBlending(Pixmap.Blending.None);
+                    clear.drawPixel(0, 0, 0);
+                    pictures.add(clear);
+                    continue;
+                }
+                try {
+                    int sourceWidth = source.getWidth();
+                    int sourceHeight = source.getHeight();
+                    if (cover) {
+                        float scale = Math.max(width / (float) sourceWidth, height / (float) sourceHeight);
+                        int cutWidth = Math.min(sourceWidth, Math.round(width / scale));
+                        int cutHeight = Math.min(sourceHeight, Math.round(height / scale));
+                        pictures.add(shrink(source, (sourceWidth - cutWidth) / 2, (sourceHeight - cutHeight) / 2,
+                              cutWidth, cutHeight, width, height));
+                    } else {
+                        float scale = Math.min(width / (float) sourceWidth, height / (float) sourceHeight);
+                        pictures.add(shrink(source, 0, 0, sourceWidth, sourceHeight,
+                              Math.max(1, Math.round(sourceWidth * scale)),
+                              Math.max(1, Math.round(sourceHeight * scale))));
+                    }
+                } finally {
+                    source.dispose();
+                }
+            }
+            return pictures;
+        };
+    }
+
+    /** The texels of an AWT {@code image}, or null when it has no size yet. */
+    private static @Nullable Pixmap pixmap(java.awt.Image image) {
+        java.awt.image.BufferedImage buffered = ImageUtil.convertToBufferedImage(image);
+        if (buffered == null || buffered.getWidth() <= 0 || buffered.getHeight() <= 0) {
+            return null;
+        }
+        int width = buffered.getWidth();
+        int height = buffered.getHeight();
+        int[] argb = buffered.getRGB(0, 0, width, height, null, 0, width);
+        Pixmap pixmap = new Pixmap(width, height, Pixmap.Format.RGBA8888);
+        pixmap.setBlending(Pixmap.Blending.None);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int pixel = argb[y * width + x];
+                pixmap.drawPixel(x, y, (pixel << 8) | (pixel >>> 24));
+            }
+        }
+        return pixmap;
     }
 
     /**

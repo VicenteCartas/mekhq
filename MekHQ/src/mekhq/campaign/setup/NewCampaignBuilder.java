@@ -144,6 +144,12 @@ public final class NewCampaignBuilder {
         if (plan.name() != null && !plan.name().isBlank()) {
             campaign.getPlayerForce().setName(plan.name());
         }
+        if (plan.camouflage() != null) {
+            campaign.getPlayerForce().setCamouflage(plan.camouflage());
+        }
+        if (plan.unitIcon() != null) {
+            campaign.getPlayerForce().setUnitIcon(plan.unitIcon());
+        }
         campaign.getPlayerForce().getFormations().setName(campaign.getPlayerForce().getName());
         PlanetarySystem home = plan.systemId() == null ? null
               : Systems.getInstance().getSystemById(plan.systemId());

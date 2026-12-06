@@ -36,6 +36,8 @@ import java.time.LocalDate;
 import java.util.Objects;
 
 import jakarta.annotation.Nullable;
+import megamek.common.icons.Camouflage;
+import mekhq.campaign.icons.StandardFormationIcon;
 
 /**
  * What the player chose in the command post's new-campaign flow, step by step: the day the campaign starts on and,
@@ -47,15 +49,18 @@ import jakarta.annotation.Nullable;
  * @param systemId    the id of the system the force starts in, or null for the default (the mercenary capital)
  * @param name        the force's name, or null for the default
  * @param presetTitle the title of the campaign preset whose rules the campaign plays by, or null for the first shipped
+ * @param camouflage  the colours the force paints its units in, or null for the default
+ * @param unitIcon    the icon the force flies, or null for the default
  */
 public record NewCampaignPlan(LocalDate start, @Nullable String factionCode, @Nullable String systemId,
-      @Nullable String name, @Nullable String presetTitle) {
+      @Nullable String name, @Nullable String presetTitle, @Nullable Camouflage camouflage,
+      @Nullable StandardFormationIcon unitIcon) {
     public NewCampaignPlan {
         Objects.requireNonNull(start);
     }
 
     /** A plan that starts on {@code start} and takes the defaults for everything else. */
     public static NewCampaignPlan startingOn(LocalDate start) {
-        return new NewCampaignPlan(start, null, null, null, null);
+        return new NewCampaignPlan(start, null, null, null, null, null, null);
     }
 }

@@ -45,6 +45,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.InputMultiplexer;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.math.Interpolation;
@@ -60,11 +61,13 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import jakarta.annotation.Nullable;
+import megamek.client.ui.clientGUI.boardview.gpu.GpuMeeplePreview;
 import megamek.client.ui.design.DesignTokens.Presentation;
 import megamek.client.ui.gdx.UiKit;
 import megamek.client.ui.gdx.UiTheme;
 import megamek.common.Configuration;
 import mekhq.campaign.setup.NewCampaignPlan;
+import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.Factions;
 import mekhq.gui.gdx.hub.AllegianceChoices.Choice;
 import mekhq.gui.gdx.hub.HomeWorldChoices.World;
@@ -115,6 +118,18 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private static final int ERA = 0;
     private static final int ALLEGIANCE = 1;
     private static final int HOME = 2;
+    private static final int COMPANY = 3;
+    /** How much of its brightness the map keeps behind the company step's charter and 'Mek. */
+    private static final float COMPANY_LIGHT = 0.6f;
+    /** The hex the company's 'Mek stands on: its top, its walls and the line around its top. */
+    private static final Color HEX_GROUND = new Color(0.06f, 0.072f, 0.076f, 1);
+    private static final Color HEX_SIDE = new Color(0.035f, 0.042f, 0.045f, 1);
+    /** On the company step: how far the camera looks down on the map, and where the world chosen sits on the page. */
+    private static final float COMPANY_HEIGHT = 420;
+    /** Where the world chosen shows on the screen, from -1 to 1 across and up. */
+    private final Vector2 worldAt = new Vector2();
+    private static final float COMPANY_WORLD_RIGHT = 540;
+    private static final float COMPANY_WORLD_TOP = 250;
 
     private final float scale;
     private final Flow flow;
@@ -131,12 +146,16 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private EraStep era;
     private AllegianceStep allegiance;
     private HomeWorldStep home;
-    /** The step being taken: {@link #ERA}, {@link #ALLEGIANCE} or {@link #HOME}. */
+    private CompanyStep company;
+    private GpuMeeplePreview meeple;
+    /** The step being taken: {@link #ERA}, {@link #ALLEGIANCE}, {@link #HOME} or {@link #COMPANY}. */
     private int step = ERA;
     /** The year and allegiance the home worlds were offered for. */
     private @Nullable String homeOffered;
     /** How far the backdrop has eased toward the home world step's lighter one. */
     private float homeLight;
+    /** How far the backdrop has eased toward the company step's darker one. */
+    private float companyShade;
     /** Where the camera is, how it is tilted and turned, and the realm it frames once pointed at long enough. */
     private double cameraX = MAP_X;
     private double cameraY = MAP_Y;
@@ -233,12 +252,27 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
             @Override
             public void proceed(World world) {
-                start();
+                go(COMPANY);
             }
         });
         home.setVisible(false);
         home.setTouchable(Touchable.disabled);
         stage.addActor(home);
+        meeple = new GpuMeeplePreview(HEX_GROUND, HEX_SIDE, UiTheme.MINT);
+        company = new CompanyStep(ui, paint, images, meeple, new CompanyStep.Listener() {
+            @Override
+            public void named(String name) {
+                strip();
+            }
+
+            @Override
+            public void proceed() {
+                start();
+            }
+        });
+        company.setVisible(false);
+        company.setTouchable(Touchable.disabled);
+        stage.addActor(company);
         back = new SetupBack(ui, paint, this::back);
         stage.addActor(back);
         strip = new SetupStrip(ui, paint, this::go);
@@ -300,7 +334,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (era == null) {
             early = reason;
         } else if (!disposed) {
-            if (step == HOME) {
+            if (step == COMPANY) {
+                company.failed(reason);
+            } else if (step == HOME) {
                 home.failed(reason);
             } else if (step == ALLEGIANCE) {
                 allegiance.failed(reason);
@@ -332,7 +368,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
     /** Shows the home world step for the faction {@code code}, or the mercenaries for null, for the snapshots. */
     void showHome(@Nullable String code) {
-        if (step == HOME) {
+        if (step >= HOME) {
             return;
         }
         showAllegiance(code);
@@ -352,9 +388,25 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
     }
 
+    /** Shows the company step from the home world step, with the world chosen there, for the snapshots. */
+    void showCompany() {
+        if (step == HOME) {
+            go(COMPANY);
+        }
+    }
+
+    /** Rolls a name for the company, as its die does, for the snapshots. */
+    void rollCompany() {
+        company.roll();
+    }
+
     /** Whether the backdrop, the page's pictures and the camera are all settled. */
     boolean settled() {
         LocalDate shown = map.shownDate();
+        if (step == COMPANY) {
+            return curtain.lifted() && company.ready() && map.still() && !company.hasActions()
+                  && !home.hasActions();
+        }
         if (step == HOME) {
             return curtain.lifted() && images.idle() && mapFade >= 1 && map.still() && home.chosen() != null
                   && !home.hasActions() && !allegiance.hasActions();
@@ -375,6 +427,28 @@ final class NewCampaignScreen extends ApplicationAdapter {
             }
             return true;
         }
+        if (step == COMPANY) {
+            // Keys typed into the name are the name's; it lets go of Esc and Enter itself
+            if (company.typing()) {
+                return false;
+            }
+            boolean shift = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)
+                  || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
+            switch (keycode) {
+                case Input.Keys.ESCAPE -> go(HOME);
+                case Input.Keys.R -> company.roll();
+                case Input.Keys.LEFT -> company.move(-1);
+                case Input.Keys.RIGHT -> company.move(1);
+                case Input.Keys.UP -> company.move(-5);
+                case Input.Keys.DOWN -> company.move(5);
+                case Input.Keys.TAB -> company.cycleTab(shift ? -1 : 1);
+                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> start();
+                default -> {
+                    return false;
+                }
+            }
+            return true;
+        }
         if (step == HOME) {
             // Keys typed into the search are the search's
             if (stage.getKeyboardFocus() instanceof TextField) {
@@ -385,7 +459,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
                 case Input.Keys.SLASH -> home.focusSearch();
                 case Input.Keys.UP -> home.cycle(-1);
                 case Input.Keys.DOWN -> home.cycle(1);
-                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> start();
+                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> go(COMPANY);
                 default -> {
                     return false;
                 }
@@ -433,14 +507,18 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
     /** Takes step {@code next}, the one taken fading out as it fades in. */
     private void go(int next) {
-        if (building || next == step || next < ERA || next > HOME) {
+        if (building || next == step || next < ERA || next > COMPANY) {
             return;
         }
         // The home worlds suggested depend on the allegiance, which needs the factions of the year offered
         if (next == HOME && (allegiance.year() != era.year() || map.shownDate() == null)) {
             return;
         }
-        if (step == HOME) {
+        // The company is founded on the world chosen, and its page offered from there
+        if (next == COMPANY && (step != HOME || home.chosen() == null)) {
+            return;
+        }
+        if (step >= HOME && next < HOME) {
             leaveHome();
         }
         Group leaving = page(step);
@@ -451,13 +529,15 @@ final class NewCampaignScreen extends ApplicationAdapter {
         leaving.addAction(Actions.sequence(Actions.fadeOut(CROSSFADE), Actions.visible(false)));
         coming.clearActions();
         coming.setVisible(true);
-        coming.setTouchable(next == HOME ? Touchable.childrenOnly : Touchable.enabled);
+        coming.setTouchable(next >= HOME ? Touchable.childrenOnly : Touchable.enabled);
         coming.getColor().a = 0;
         coming.addAction(Actions.fadeIn(CROSSFADE));
         if (next == ERA) {
             map.spotlightRealm(null);
         } else if (next == HOME) {
             enterHome();
+        } else if (next == COMPANY) {
+            enterCompany();
         }
         back.label(getText(step == ERA ? "NewCampaign.back" : "NewCampaign.step." + SetupStrip.STEPS.get(step - 1)));
         strip();
@@ -486,6 +566,28 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
     }
 
+    /** Offers the company a name, colours and an icon for the force, the year and the world chosen. */
+    private void enterCompany() {
+        Choice choice = allegiance.chosen();
+        Faction serving = Factions.getInstance().getFaction(choice == null ? "MERC" : choice.code());
+        String allegianceName = choice == null ? getText("NewCampaign.allegiance.mercenary") : choice.name();
+        World world = Objects.requireNonNull(home.chosen());
+        company.offer(serving, allegianceName, era.year(), EraStep.ERAS.get(era.era()).name(), world.name());
+        // Straight down, so the systems' strokes lie flat, with the world beside the 'Mek rather than behind it
+        float width = stage.getWidth();
+        float height = stage.getHeight();
+        double tangent = Math.tan(Math.toRadians(HoloTableView.FIELD_OF_VIEW / 2));
+        double perLightYear = (height / 2) / (COMPANY_HEIGHT * tangent);
+        double right = (width - COMPANY_WORLD_RIGHT - width / 2) / perLightYear;
+        double up = (height - COMPANY_WORLD_TOP - height / 2) / perLightYear;
+        map.realmsOnly(true);
+        map.chosenRing(true);
+        float yaw = map.yaw();
+        double x = world.x() - right * MathUtils.cosDeg(yaw) + up * MathUtils.sinDeg(yaw);
+        double y = world.y() - right * MathUtils.sinDeg(yaw) - up * MathUtils.cosDeg(yaw);
+        map.glide(x, y, COMPANY_HEIGHT, 90);
+    }
+
     /** Takes the camera back from the map where the player left it, for the other steps to ease it home. */
     private void leaveHome() {
         cameraX = map.focusX();
@@ -501,6 +603,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         return switch (index) {
             case ALLEGIANCE -> allegiance;
             case HOME -> home;
+            case COMPANY -> company;
             default -> era;
         };
     }
@@ -519,20 +622,23 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (step >= HOME && home.chosen() != null) {
             chosen.add(home.chosen().name());
         }
+        if (step >= COMPANY) {
+            chosen.add(company.name());
+        }
         back.place(40, stage.getHeight() - SetupStrip.MIDDLE_Y);
         strip.show(step, chosen, 40 + back.getWidth() + 24, stage.getHeight());
     }
 
     private void start() {
         World world = home.chosen();
-        if (building || world == null) {
+        if (building || step != COMPANY || world == null || company.name().isEmpty()) {
             return;
         }
         building = true;
-        home.busy(true);
+        company.busy(true);
         Choice choice = allegiance.chosen();
-        flow.begin(new NewCampaignPlan(date(era.year()), choice == null ? null : choice.code(), world.id(), null,
-              null));
+        flow.begin(new NewCampaignPlan(date(era.year()), choice == null ? null : choice.code(), world.id(),
+              company.name(), null, company.camouflage(), company.icon()));
     }
 
     /** Offers the factions of the year shown, once the map shows it: their holdings are the map's. */
@@ -608,6 +714,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         era.layout(stageWidth, stageHeight);
         allegiance.layout(stageWidth, stageHeight);
         home.layout(stageWidth, stageHeight);
+        company.layout(stageWidth, stageHeight);
         strip();
     }
 
@@ -615,11 +722,12 @@ final class NewCampaignScreen extends ApplicationAdapter {
     public void render() {
         float delta = Math.min(Gdx.graphics.getDeltaTime(), 0.1f);
         images.upload();
-        homeLight = SetupColors.ease(homeLight, step == HOME ? 1 : 0, delta);
+        homeLight = SetupColors.ease(homeLight, step >= HOME ? 1 : 0, delta);
+        companyShade = SetupColors.ease(companyShade, step == COMPANY ? 1 : 0, delta);
         if (map.loaded()) {
             offer();
             // On the home world step the player moves the camera
-            if (step != HOME) {
+            if (step < HOME) {
                 aim(delta);
                 map.look(cameraX, cameraY, cameraHeight, cameraTilt, cameraTurn);
             }
@@ -632,9 +740,21 @@ final class NewCampaignScreen extends ApplicationAdapter {
             Gdx.gl.glClearColor(SetupColors.BASE.r, SetupColors.BASE.g, SetupColors.BASE.b, 1);
             Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
         }
+        if (company.isVisible()) {
+            company.renderPreview(scale);
+        }
         stage.getViewport().apply(true);
         if (mapFade > 0) {
-            if (step == HOME) {
+            if (step == COMPANY) {
+                company.keepOut(keepOut);
+                World chosen = home.chosen();
+                if (chosen != null && map.device(chosen.id(), worldAt)) {
+                    company.mark((worldAt.x + 1) / 2 * stage.getWidth(), (worldAt.y + 1) / 2 * stage.getHeight());
+                } else {
+                    company.mark(Float.NaN, Float.NaN);
+                }
+                labels.skip(chosen == null ? Set.of() : Set.of(chosen.id()));
+            } else if (step == HOME) {
                 home.keepOut(keepOut);
                 labels.skip(home.marked());
             } else if (step == ALLEGIANCE) {
@@ -656,6 +776,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
         disposed = true;
         map.dispose();
         labels.dispose();
+        company.dispose();
+        meeple.dispose();
         stage.dispose();
         images.dispose();
         paint.dispose();
@@ -744,7 +866,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
         public void draw(Batch batch, float parentAlpha) {
             float width = stage.getWidth();
             float height = stage.getHeight();
-            float light = MathUtils.lerp(MAP_LIGHT, HOME_LIGHT, homeLight);
+            float light = MathUtils.lerp(MathUtils.lerp(MAP_LIGHT, HOME_LIGHT, homeLight), COMPANY_LIGHT,
+                  companyShade);
             float bottom = MathUtils.lerp(BOTTOM_FADE, HOME_BOTTOM_FADE, homeLight);
             paint.rect(batch, SetupColors.BASE, 1 - light, 0, 0, width, height);
             paint.fade(batch, SetupColors.BASE, 0.94f, 0, height - TOP_FADE, width, TOP_FADE, false);

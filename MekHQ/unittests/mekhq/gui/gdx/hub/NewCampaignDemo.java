@@ -46,10 +46,10 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.utils.BufferUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
+import megamek.common.loaders.MekSummaryCache;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.setup.NewCampaignBuilder;
 import mekhq.campaign.setup.NewCampaignPlan;
-import mekhq.campaign.universe.Factions;
 import mekhq.campaign.universe.PlanetarySystem;
 import mekhq.campaign.universe.Systems;
 import mekhq.gui.model.view.Borders;
@@ -76,13 +76,15 @@ public final class NewCampaignDemo {
     private static final int ERA = 0;
     private static final int ALLEGIANCE = 1;
     private static final int HOME = 2;
+    private static final int COMPANY = 3;
     private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
           new Shot("era-3025", 3025, ERA, null),
           new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
           new Shot("era-3151", 3151, ERA, null), new Shot("allegiance-3052", 3052, ALLEGIANCE, "CW"),
           new Shot("allegiance-3025", 3025, ALLEGIANCE, null), new Shot("allegiance-3052-fc", 3052, ALLEGIANCE, "FC"),
           new Shot("home-3052", 3052, HOME, null), new Shot("home-3052-dc", 3052, HOME, "DC"),
-          new Shot("home-3052-far", 3052, HOME, null, "Tharkad"));
+          new Shot("home-3052-far", 3052, HOME, null, "Tharkad"), new Shot("company-3052", 3052, COMPANY, null),
+          new Shot("company-3052-cw", 3052, COMPANY, "CW"), new Shot("company-3025-fs", 3025, COMPANY, "FS"));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
     private static final int TIMEOUT = 1200;
@@ -98,8 +100,9 @@ public final class NewCampaignDemo {
         boolean capture = List.of(args).contains("capture");
         File out = new File(System.getProperty("mekhq.snapshots", "build/new-campaign"));
         out.mkdirs();
-        Factions.setInstance(Factions.loadDefault(false));
-        Systems.setInstance(Systems.loadDefault());
+        // The company step offers the camouflage and icons, names and 'Meks the campaign is built from
+        NewCampaignBuilder.loadReferenceData();
+        MekSummaryCache.getInstance();
         List<PlanetarySystem> systems = List.copyOf(Systems.getInstance().getSystems().values());
         Borders.Realms realms = new Borders.Realms();
         BorderHistory history = new BorderHistory(date -> Borders.of(systems, realms, date));
@@ -181,6 +184,9 @@ public final class NewCampaignDemo {
                     if (taken.world() != null && settled > 0) {
                         screen.pointHome(taken.world());
                     }
+                } else if (taken.page() == COMPANY && frames >= 2) {
+                    screen.showHome(taken.faction());
+                    screen.showCompany();
                 }
                 screen.render();
                 frames++;
