@@ -124,7 +124,6 @@ final class HomeWorldStep extends Group {
     private final Label heading;
     private final Label subtitle;
     private final Label caption;
-    private final Label hint;
     private final Label note;
     private final Actor rail = new Actor();
     private final UiKit.SearchField search;
@@ -168,11 +167,10 @@ final class HomeWorldStep extends Group {
         subtitle = ui.label("", "hud-body", 16, SetupColors.SECOND);
         caption = ui.label(UiTheme.upper(getText("NewCampaign.home.suggested")), "hud-caption", 11,
               SetupColors.MUTED);
-        hint = ui.label(getText("NewCampaign.home.controls"), "hud-body", 12, SetupColors.MUTED);
         note = ui.label("", "hud-body", 13, SetupColors.MUTED);
         note.setAlignment(Align.center);
         arrowName = ui.label("", "hud-name", 12, UiTheme.TEXT);
-        for (Label label : new Label[] { heading, subtitle, caption, hint, note }) {
+        for (Label label : new Label[] { heading, subtitle, caption, note }) {
             label.setTouchable(Touchable.disabled);
             addActor(label);
         }
@@ -435,13 +433,15 @@ final class HomeWorldStep extends Group {
         float resultsHeight = Math.min(results.getPrefHeight(), search.getY() - floor);
         results.setBounds(search.getX(), search.getY() - 4 - resultsHeight, inner, resultsHeight);
 
+        // The button keeps its right edge and bottom, and grows to be as wide as the card over it
         float cardWidth = Math.max(CARD_WIDTH, proceed.getWidth());
+        proceed.setWidth(cardWidth);
+        proceed.setX(width - MARGIN - cardWidth);
+        note.setWidth(cardWidth);
+        note.setX(proceed.getX());
         float cardBottom = proceed.getTop() + CARD_GAP;
         // The card stands as high as the heading, beside it
         card.place(width - MARGIN - cardWidth, cardBottom, cardWidth, Math.max(0, heading.getTop() - cardBottom));
-
-        hint.pack();
-        hint.setPosition(MathUtils.round((width - hint.getWidth()) / 2), 18);
     }
 
     /**
@@ -456,7 +456,6 @@ final class HomeWorldStep extends Group {
         if (card.isVisible()) {
             boxes.addAll(card.getX() - pad, card.getY() - pad, card.getRight() + pad, card.getTop() + pad);
         }
-        boxes.addAll(hint.getX() - pad, hint.getY() - pad, hint.getRight() + pad, hint.getTop() + pad);
         project();
         for (Marker marker : markers) {
             if (marker.shown) {
@@ -504,10 +503,10 @@ final class HomeWorldStep extends Group {
                 starY = marker.y;
             }
         }
-        // The open view: between the rail and the card, over the hint and under the heading
+        // The open view: between the rail and the card, and under the heading
         float left = MARGIN + RAIL_WIDTH + 40;
         float right = card.isVisible() ? card.getX() - 60 : width - 60;
-        float bottom = 70;
+        float bottom = 40;
         float top = railTop;
         arrowShown = false;
         if (chosen == null || right <= left || top <= bottom) {
