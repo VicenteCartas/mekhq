@@ -71,13 +71,15 @@ final class NewCampaignScreen extends ApplicationAdapter {
         void begin(NewCampaignPlan plan);
     }
 
-    /** The map's camera over the whole Inner Sphere, a little right of Terra so the told era has open space. */
+    /** The map's camera over the whole Inner Sphere, Terra centred in the open band between the heading and the cards. */
     private static final float MAP_HEIGHT = 1600;
-    private static final double MAP_X = 195;
-    private static final double MAP_Y = 0;
+    private static final double MAP_X = 0;
+    private static final double MAP_Y = -110;
     /** How much of its brightness the map keeps under the scrim. */
     private static final float MAP_LIGHT = 0.64f;
     private static final float TOP_FADE = 210;
+    /** The band along the top the back plate and the step strip hold, clear of the map's names. */
+    private static final float STRIP_HEIGHT = 64;
     private static final float BOTTOM_FADE = 420;
 
     private final float scale;
@@ -269,6 +271,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         stage.getViewport().apply(true);
         if (mapFade > 0) {
             era.keepOut(keepOut);
+            keepOut.addAll(0, stage.getHeight() - STRIP_HEIGHT, stage.getWidth(), stage.getHeight());
             labels.draw(map, stage, keepOut);
         }
         stage.act(delta);
