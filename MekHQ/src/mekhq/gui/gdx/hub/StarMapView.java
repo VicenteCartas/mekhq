@@ -307,6 +307,7 @@ final class StarMapView {
     private int current = -1;
     private int hovered = -1;
     private int chosen = -1;
+    private boolean chosenRing = true;
     private int pressX;
     private int pressY;
     private int pressButton = -1;
@@ -640,6 +641,43 @@ final class StarMapView {
         return !flying;
     }
 
+    /** Whether the camera is still, neither flying nor gliding closer, further or to another tilt. */
+    boolean still() {
+        return !flying && Float.isNaN(wantedDistance) && Float.isNaN(wantedPitch);
+    }
+
+    /**
+     * Glides the camera over ({@code x}, {@code y}) light years, {@code height} light years away and tilted
+     * {@code tilt} degrees over the plane, keeping its turn.
+     */
+    void glide(double x, double y, float height, float tilt) {
+        world(x, y, flight);
+        flying = true;
+        posing = false;
+        wantedDistance = MathUtils.clamp(height, MIN_DISTANCE, MAX_DISTANCE);
+        wantedPitch = MathUtils.clamp(tilt, MIN_PITCH, 90);
+    }
+
+    /** Light years spinward of Terra the camera looks at. */
+    float focusX() {
+        return target.x;
+    }
+
+    /** Light years coreward of Terra the camera looks at. */
+    float focusY() {
+        return -target.z;
+    }
+
+    /** How far the camera is from where it looks, in light years. */
+    float distance() {
+        return distance;
+    }
+
+    /** How far the camera is tilted over the plane, in degrees; 90 looks straight down. */
+    float pitch() {
+        return pitch;
+    }
+
     /** Which way the camera faces over the plane, in degrees from coreward, anticlockwise. */
     float yaw() {
         return yaw;
@@ -702,15 +740,20 @@ final class StarMapView {
         return adminShown;
     }
 
-    /**
-     * Lights the realm of the faction {@code code}, as the cursor would over its territory, whatever the cursor is
-     * over; null hands the spotlight back to the cursor.
-     */
     /** Names only the realms, from any distance, and no system, when {@code only}. */
     void realmsOnly(boolean only) {
         realmsOnly = only;
     }
 
+    /** Rings the chosen system, or leaves it to whatever shows the view to mark. */
+    void chosenRing(boolean shown) {
+        chosenRing = shown;
+    }
+
+    /**
+     * Lights the realm of the faction {@code code}, as the cursor would over its territory, whatever the cursor is
+     * over; null hands the spotlight back to the cursor.
+     */
     void spotlightRealm(@Nullable String code) {
         litRealm = code;
     }
@@ -1669,8 +1712,10 @@ final class StarMapView {
             float scale = Gdx.graphics.getBackBufferHeight() / (float) Math.max(1, Gdx.graphics.getHeight());
             vertices.addAll(ship.x, 0, ship.z, WHITE.x * 1.3f, WHITE.y * 1.3f, WHITE.z * 1.3f, 1, 14 * scale, 1);
         }
-        ring(vertices, star(chosen), AMBER, 1.4f, 34, 0);
-        if (hovered != chosen) {
+        if (chosenRing) {
+            ring(vertices, star(chosen), AMBER, 1.4f, 34, 0);
+        }
+        if (hovered != chosen || !chosenRing) {
             ring(vertices, star(hovered), WHITE, 0.7f, 24, 0);
         }
         int count = Math.min(vertices.size / POINT_FLOATS, rings.getMaxVertices());

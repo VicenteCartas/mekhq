@@ -44,17 +44,18 @@ import jakarta.annotation.Nullable;
  *
  * @param start       the campaign's first day
  * @param factionCode the code of the faction the force serves, or null for the default (mercenaries)
+ * @param systemId    the id of the system the force starts in, or null for the default (the mercenary capital)
  * @param name        the force's name, or null for the default
  * @param presetTitle the title of the campaign preset whose rules the campaign plays by, or null for the first shipped
  */
-public record NewCampaignPlan(LocalDate start, @Nullable String factionCode, @Nullable String name,
-      @Nullable String presetTitle) {
+public record NewCampaignPlan(LocalDate start, @Nullable String factionCode, @Nullable String systemId,
+      @Nullable String name, @Nullable String presetTitle) {
     public NewCampaignPlan {
         Objects.requireNonNull(start);
     }
 
     /** A plan that starts on {@code start} and takes the defaults for everything else. */
     public static NewCampaignPlan startingOn(LocalDate start) {
-        return new NewCampaignPlan(start, null, null, null);
+        return new NewCampaignPlan(start, null, null, null, null);
     }
 }

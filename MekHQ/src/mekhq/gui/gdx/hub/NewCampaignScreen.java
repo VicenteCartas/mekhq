@@ -38,6 +38,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
@@ -48,12 +49,14 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import jakarta.annotation.Nullable;
@@ -64,6 +67,7 @@ import megamek.common.Configuration;
 import mekhq.campaign.setup.NewCampaignPlan;
 import mekhq.campaign.universe.Factions;
 import mekhq.gui.gdx.hub.AllegianceChoices.Choice;
+import mekhq.gui.gdx.hub.HomeWorldChoices.World;
 import mekhq.gui.model.view.StarMap;
 
 
@@ -103,8 +107,14 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private static final float FRAME_DWELL = 0.35f;
     private static final float CAMERA_EASE = 3;
     private static final float CROSSFADE = 0.25f;
+    /** On the home world step: how close and how tilted the camera comes to a world, and how much lighter the map is. */
+    private static final float HOME_HEIGHT = 190;
+    private static final float HOME_TILT = 55;
+    private static final float HOME_LIGHT = 0.82f;
+    private static final float HOME_BOTTOM_FADE = 240;
     private static final int ERA = 0;
     private static final int ALLEGIANCE = 1;
+    private static final int HOME = 2;
 
     private final float scale;
     private final Flow flow;
@@ -120,12 +130,19 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private SetupStrip strip;
     private EraStep era;
     private AllegianceStep allegiance;
-    /** The step being taken: {@link #ERA} or {@link #ALLEGIANCE}. */
+    private HomeWorldStep home;
+    /** The step being taken: {@link #ERA}, {@link #ALLEGIANCE} or {@link #HOME}. */
     private int step = ERA;
-    /** Where the camera is, and the realm it frames once pointed at long enough. */
+    /** The year and allegiance the home worlds were offered for. */
+    private @Nullable String homeOffered;
+    /** How far the backdrop has eased toward the home world step's lighter one. */
+    private float homeLight;
+    /** Where the camera is, how it is tilted and turned, and the realm it frames once pointed at long enough. */
     private double cameraX = MAP_X;
     private double cameraY = MAP_Y;
     private float cameraHeight = MAP_HEIGHT;
+    private float cameraTilt = 90;
+    private float cameraTurn;
     private @Nullable Choice framed;
     private @Nullable Choice pointed;
     private float pointedFor;
@@ -152,6 +169,15 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
             @Override
             public void chosen(@Nullable StarMap.Star star) {
+                LocalDate shown = map.shownDate();
+                if (star == null || step != HOME || shown == null) {
+                    return;
+                }
+                World world = HomeWorldChoices.world(star, shown);
+                if (world != null) {
+                    home.select(world);
+                    strip();
+                }
             }
         });
         map.create();
@@ -185,12 +211,34 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
             @Override
             public void proceed(@Nullable Choice choice) {
-                start(choice);
+                go(HOME);
             }
         });
         allegiance.setVisible(false);
         allegiance.setTouchable(Touchable.disabled);
         stage.addActor(allegiance);
+        home = new HomeWorldStep(ui, paint, images, map, new HomeWorldStep.Listener() {
+            @Override
+            public void find(String id) {
+                StarMap.Star star = map.system(id);
+                if (star != null) {
+                    map.focus(star);
+                }
+            }
+
+            @Override
+            public List<StarMap.Star> search(String query) {
+                return StarMapView.search(map.stars(), query, HomeWorldChoices.MOST);
+            }
+
+            @Override
+            public void proceed(World world) {
+                start();
+            }
+        });
+        home.setVisible(false);
+        home.setTouchable(Touchable.disabled);
+        stage.addActor(home);
         back = new SetupBack(ui, paint, this::back);
         stage.addActor(back);
         strip = new SetupStrip(ui, paint, this::go);
@@ -223,7 +271,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
                 }
                 return true;
             }
-        }));
+        }, new MapInput()));
         resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         if (early != null) {
             era.failed(early);
@@ -252,7 +300,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (era == null) {
             early = reason;
         } else if (!disposed) {
-            if (step == ALLEGIANCE) {
+            if (step == HOME) {
+                home.failed(reason);
+            } else if (step == ALLEGIANCE) {
                 allegiance.failed(reason);
             } else {
                 era.failed(reason);
@@ -280,13 +330,39 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
     }
 
+    /** Shows the home world step for the faction {@code code}, or the mercenaries for null, for the snapshots. */
+    void showHome(@Nullable String code) {
+        if (step == HOME) {
+            return;
+        }
+        showAllegiance(code);
+        if (allegiance.year() == era.year()) {
+            go(HOME);
+        }
+    }
+
+    /** Chooses the system {@code id} on the home world step as a click on the map would, for the snapshots. */
+    void pointHome(String id) {
+        LocalDate shown = map.shownDate();
+        StarMap.Star star = map.system(id);
+        World world = step == HOME && shown != null && star != null ? HomeWorldChoices.world(star, shown) : null;
+        if (world != null && (home.chosen() == null || !home.chosen().id().equals(id))) {
+            home.select(world);
+            strip();
+        }
+    }
+
     /** Whether the backdrop, the page's pictures and the camera are all settled. */
     boolean settled() {
         LocalDate shown = map.shownDate();
+        if (step == HOME) {
+            return curtain.lifted() && images.idle() && mapFade >= 1 && map.still() && home.chosen() != null
+                  && !home.hasActions() && !allegiance.hasActions();
+        }
         boolean offered = step != ALLEGIANCE || allegiance.year() == era.year();
         return curtain.lifted() && images.idle() && mapFade >= 1 && shown != null && shown.getYear() == era.year() && offered
-              && !era.hasActions() && !allegiance.hasActions() && Objects.equals(framed, pointed)
-              && Math.abs(cameraHeight - target(framed)[2]) < 1;
+              && !era.hasActions() && !allegiance.hasActions() && !home.hasActions() && Objects.equals(framed, pointed)
+              && Math.abs(cameraHeight - target(framed)[2]) < 1 && 90 - cameraTilt < 0.5f;
     }
 
     private boolean key(int keycode) {
@@ -299,6 +375,23 @@ final class NewCampaignScreen extends ApplicationAdapter {
             }
             return true;
         }
+        if (step == HOME) {
+            // Keys typed into the search are the search's
+            if (stage.getKeyboardFocus() instanceof TextField) {
+                return false;
+            }
+            switch (keycode) {
+                case Input.Keys.ESCAPE -> go(ALLEGIANCE);
+                case Input.Keys.SLASH -> home.focusSearch();
+                case Input.Keys.UP -> home.cycle(-1);
+                case Input.Keys.DOWN -> home.cycle(1);
+                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> start();
+                default -> {
+                    return false;
+                }
+            }
+            return true;
+        }
         if (step == ALLEGIANCE) {
             switch (keycode) {
                 case Input.Keys.ESCAPE -> go(ERA);
@@ -306,7 +399,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
                 case Input.Keys.RIGHT -> allegiance.page(1);
                 case Input.Keys.TAB -> allegiance.tab(Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)
                       || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT) ? -1 : 1);
-                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> start(allegiance.chosen());
+                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> go(HOME);
                 default -> {
                     return false;
                 }
@@ -340,8 +433,15 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
     /** Takes step {@code next}, the one taken fading out as it fades in. */
     private void go(int next) {
-        if (building || next == step || next < ERA || next > ALLEGIANCE) {
+        if (building || next == step || next < ERA || next > HOME) {
             return;
+        }
+        // The home worlds suggested depend on the allegiance, which needs the factions of the year offered
+        if (next == HOME && (allegiance.year() != era.year() || map.shownDate() == null)) {
+            return;
+        }
+        if (step == HOME) {
+            leaveHome();
         }
         Group leaving = page(step);
         Group coming = page(next);
@@ -351,18 +451,58 @@ final class NewCampaignScreen extends ApplicationAdapter {
         leaving.addAction(Actions.sequence(Actions.fadeOut(CROSSFADE), Actions.visible(false)));
         coming.clearActions();
         coming.setVisible(true);
-        coming.setTouchable(Touchable.enabled);
+        coming.setTouchable(next == HOME ? Touchable.childrenOnly : Touchable.enabled);
         coming.getColor().a = 0;
         coming.addAction(Actions.fadeIn(CROSSFADE));
         if (next == ERA) {
             map.spotlightRealm(null);
+        } else if (next == HOME) {
+            enterHome();
         }
         back.label(getText(step == ERA ? "NewCampaign.back" : "NewCampaign.step." + SetupStrip.STEPS.get(step - 1)));
         strip();
     }
 
+    /**
+     * Offers the home worlds for the year and allegiance chosen, unless they were offered already, and hands the camera
+     * to the map: it glides down over the world chosen, tilted, and the player moves it from there.
+     */
+    private void enterHome() {
+        LocalDate shown = Objects.requireNonNull(map.shownDate());
+        Choice choice = allegiance.chosen();
+        String code = choice == null ? null : choice.code();
+        String offered = shown + "/" + code;
+        if (!offered.equals(homeOffered)) {
+            homeOffered = offered;
+            home.offer(HomeWorldChoices.suggested(code == null ? null : Factions.getInstance().getFaction(code),
+                  map.stars(), shown), code == null, null);
+        }
+        map.realmsOnly(false);
+        map.chosenRing(false);
+        map.spotlightRealm(null);
+        World chosen = home.chosen();
+        if (chosen != null) {
+            map.glide(chosen.x(), chosen.y(), HOME_HEIGHT, HOME_TILT);
+        }
+    }
+
+    /** Takes the camera back from the map where the player left it, for the other steps to ease it home. */
+    private void leaveHome() {
+        cameraX = map.focusX();
+        cameraY = map.focusY();
+        cameraHeight = map.distance();
+        cameraTilt = map.pitch();
+        cameraTurn = ((map.yaw() % 360) + 540) % 360 - 180;
+        map.realmsOnly(true);
+        map.chosenRing(true);
+    }
+
     private Group page(int index) {
-        return index == ALLEGIANCE ? allegiance : era;
+        return switch (index) {
+            case ALLEGIANCE -> allegiance;
+            case HOME -> home;
+            default -> era;
+        };
     }
 
     /** Shows the steps along the top, with the choices made so far and the one being made. */
@@ -376,17 +516,23 @@ final class NewCampaignScreen extends ApplicationAdapter {
             Choice choice = allegiance.chosen();
             chosen.add(choice == null ? getText("NewCampaign.allegiance.mercenary") : choice.name());
         }
+        if (step >= HOME && home.chosen() != null) {
+            chosen.add(home.chosen().name());
+        }
         back.place(40, stage.getHeight() - SetupStrip.MIDDLE_Y);
         strip.show(step, chosen, 40 + back.getWidth() + 24, stage.getHeight());
     }
 
-    private void start(@Nullable Choice choice) {
-        if (building) {
+    private void start() {
+        World world = home.chosen();
+        if (building || world == null) {
             return;
         }
         building = true;
-        allegiance.busy(true);
-        flow.begin(new NewCampaignPlan(date(era.year()), choice == null ? null : choice.code(), null, null));
+        home.busy(true);
+        Choice choice = allegiance.chosen();
+        flow.begin(new NewCampaignPlan(date(era.year()), choice == null ? null : choice.code(), world.id(), null,
+              null));
     }
 
     /** Offers the factions of the year shown, once the map shows it: their holdings are the map's. */
@@ -421,6 +567,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
         cameraY += (target[1] - cameraY) * ease;
         cameraHeight = (float) Math.exp(Math.log(cameraHeight) + (Math.log(target[2]) - Math.log(cameraHeight))
               * ease);
+        cameraTilt += (90 - cameraTilt) * ease;
+        cameraTurn -= cameraTurn * ease;
     }
 
     /** Where the camera frames {@code choice}'s realm, x, y and height; the whole Inner Sphere for null. */
@@ -459,6 +607,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         curtain.setBounds(0, 0, stageWidth, stageHeight);
         era.layout(stageWidth, stageHeight);
         allegiance.layout(stageWidth, stageHeight);
+        home.layout(stageWidth, stageHeight);
         strip();
     }
 
@@ -466,10 +615,14 @@ final class NewCampaignScreen extends ApplicationAdapter {
     public void render() {
         float delta = Math.min(Gdx.graphics.getDeltaTime(), 0.1f);
         images.upload();
+        homeLight = SetupColors.ease(homeLight, step == HOME ? 1 : 0, delta);
         if (map.loaded()) {
             offer();
-            aim(delta);
-            map.look(cameraX, cameraY, cameraHeight, 90, 0);
+            // On the home world step the player moves the camera
+            if (step != HOME) {
+                aim(delta);
+                map.look(cameraX, cameraY, cameraHeight, cameraTilt, cameraTurn);
+            }
             map.render(mapFade, true);
             mapFade = map.shownDate() == null ? 0 : Math.min(1, mapFade + delta * 1.5f);
             if (mapFade >= 1 && images.idle()) {
@@ -481,10 +634,15 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
         stage.getViewport().apply(true);
         if (mapFade > 0) {
-            if (step == ALLEGIANCE) {
+            if (step == HOME) {
+                home.keepOut(keepOut);
+                labels.skip(home.marked());
+            } else if (step == ALLEGIANCE) {
                 allegiance.keepOut(keepOut);
+                labels.skip(Set.of());
             } else {
                 era.keepOut(keepOut);
+                labels.skip(Set.of());
             }
             keepOut.addAll(0, stage.getHeight() - STRIP_HEIGHT, stage.getWidth(), stage.getHeight());
             labels.draw(map, stage, keepOut);
@@ -586,9 +744,63 @@ final class NewCampaignScreen extends ApplicationAdapter {
         public void draw(Batch batch, float parentAlpha) {
             float width = stage.getWidth();
             float height = stage.getHeight();
-            paint.rect(batch, SetupColors.BASE, 1 - MAP_LIGHT, 0, 0, width, height);
+            float light = MathUtils.lerp(MAP_LIGHT, HOME_LIGHT, homeLight);
+            float bottom = MathUtils.lerp(BOTTOM_FADE, HOME_BOTTOM_FADE, homeLight);
+            paint.rect(batch, SetupColors.BASE, 1 - light, 0, 0, width, height);
             paint.fade(batch, SetupColors.BASE, 0.94f, 0, height - TOP_FADE, width, TOP_FADE, false);
-            paint.fade(batch, SetupColors.BASE, 0.96f, 0, 0, width, BOTTOM_FADE, true);
+            paint.fade(batch, SetupColors.BASE, 0.96f, 0, 0, width, bottom, true);
+        }
+    }
+
+    /**
+     * The map's own controls, on the home world step only: a press, a pointer moving or a scroll the page leaves alone
+     * goes to the map, and the drag and release of a press it took.
+     */
+    private final class MapInput extends InputAdapter {
+        private final Vector2 at = new Vector2();
+        private boolean pressed;
+
+        private boolean open(int screenX, int screenY) {
+            if (step != HOME || building || !curtain.lifted()) {
+                return false;
+            }
+            stage.screenToStageCoordinates(at.set(screenX, screenY));
+            return stage.hit(at.x, at.y, true) == null;
+        }
+
+        @Override
+        public boolean touchDown(int screenX, int screenY, int pointer, int button) {
+            pressed = open(screenX, screenY);
+            return pressed && map.input().touchDown(screenX, screenY, pointer, button);
+        }
+
+        @Override
+        public boolean touchDragged(int screenX, int screenY, int pointer) {
+            return pressed && map.input().touchDragged(screenX, screenY, pointer);
+        }
+
+        @Override
+        public boolean touchUp(int screenX, int screenY, int pointer, int button) {
+            if (!pressed) {
+                return false;
+            }
+            pressed = false;
+            return map.input().touchUp(screenX, screenY, pointer, button);
+        }
+
+        @Override
+        public boolean mouseMoved(int screenX, int screenY) {
+            if (step != HOME) {
+                return false;
+            }
+            // Over the page, nothing on the map is pointed at
+            boolean over = open(screenX, screenY);
+            return map.input().mouseMoved(over ? screenX : -10_000, over ? screenY : -10_000);
+        }
+
+        @Override
+        public boolean scrolled(float amountX, float amountY) {
+            return open(Gdx.input.getX(), Gdx.input.getY()) && map.input().scrolled(amountX, amountY);
         }
     }
 }

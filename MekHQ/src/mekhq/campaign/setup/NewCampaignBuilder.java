@@ -68,6 +68,7 @@ import mekhq.campaign.reputation.camOpsReputation.ForceReputationController;
 import mekhq.campaign.roleplay.RandomOracleGenerator;
 import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.Factions;
+import mekhq.campaign.universe.PlanetarySystem;
 import mekhq.campaign.universe.StartingLocationChoice;
 import mekhq.campaign.universe.Systems;
 import mekhq.campaign.universe.enums.StartingLocationMode;
@@ -144,10 +145,16 @@ public final class NewCampaignBuilder {
             campaign.getPlayerForce().setName(plan.name());
         }
         campaign.getPlayerForce().getFormations().setName(campaign.getPlayerForce().getName());
-        campaign.setStartingSystem(campaign.getNewCampaignStartingPlanet(new StartingLocationChoice(
-              StartingLocationMode.MERCENARY_CAPITAL, null, true, false)));
-        if (preset != null && preset.getPlanet() != null) {
-            campaign.setStartingSystem(preset.getPlanet());
+        PlanetarySystem home = plan.systemId() == null ? null
+              : Systems.getInstance().getSystemById(plan.systemId());
+        if (home != null && home.getPrimaryPlanet() != null) {
+            campaign.setStartingSystem(home.getPrimaryPlanet());
+        } else {
+            campaign.setStartingSystem(campaign.getNewCampaignStartingPlanet(new StartingLocationChoice(
+                  StartingLocationMode.MERCENARY_CAPITAL, null, true, false)));
+            if (preset != null && preset.getPlanet() != null) {
+                campaign.setStartingSystem(preset.getPlanet());
+            }
         }
 
         ForceReputationController reputation = new ForceReputationController();

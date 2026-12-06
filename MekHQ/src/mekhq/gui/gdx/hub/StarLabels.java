@@ -36,6 +36,7 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -103,6 +104,8 @@ final class StarLabels implements Disposable {
     private final FloatArray kept = new FloatArray();
     /** How far each realm's name has faded in, by name, 0 to 1. */
     private final Map<String, Float> realmShown = new HashMap<>();
+    /** The systems whose names someone else writes. */
+    private Set<String> skipped = Set.of();
 
     StarLabels(UiTheme theme) {
         for (int i = 0; i < SIZES.length; i++) {
@@ -110,6 +113,11 @@ final class StarLabels implements Disposable {
             outlines[i] = theme.font("starmap-label-outline-" + i, UiTheme.ROBOTO, SIZES[i], BORDER);
         }
         realmFont = theme.font("starmap-realm", UiTheme.ROBOTO, REALM_SIZE);
+    }
+
+    /** Leaves the names of the systems {@code ids} to whoever marks them. */
+    void skip(Set<String> ids) {
+        skipped = ids;
     }
 
     /** Writes {@code view}'s names over the stage {@code stage} draws to. */
@@ -247,6 +255,9 @@ final class StarLabels implements Disposable {
     }
 
     private boolean write(Stage stage, StarMap.Star star, float x, float y, int tier, float alpha, boolean wanted) {
+        if (skipped.contains(star.id())) {
+            return false;
+        }
         int size = switch (star.settled() ? star.capital() : 0) {
             case 3 -> 0;
             case 2 -> 1;

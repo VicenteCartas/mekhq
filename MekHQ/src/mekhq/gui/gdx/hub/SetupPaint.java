@@ -53,6 +53,7 @@ final class SetupPaint implements Disposable {
     private final Texture spot;
     private final Texture disc;
     private final Texture ring;
+    private final Texture hoop;
     private final Texture marker;
     private final Color tint = new Color();
 
@@ -63,6 +64,8 @@ final class SetupPaint implements Disposable {
         disc = texture(disc(0), true);
         // An outline an eighth of the dot wide: one unit round an 8-unit dot
         ring = texture(disc(DISC / 8f), true);
+        // About a unit wide drawn some 34 units across, for rings round stars
+        hoop = texture(disc(2.4f), true);
         marker = texture(marker(), true);
     }
 
@@ -214,6 +217,24 @@ final class SetupPaint implements Disposable {
         batch.setColor(Color.WHITE);
     }
 
+    /** A thin ring filling the ellipse in a rectangle, as a star seen at a tilt is ringed. */
+    void hoop(Batch batch, Color color, float alpha, float x, float y, float width, float height) {
+        color(batch, color, alpha);
+        batch.draw(hoop, x, y, width, height);
+        batch.setColor(Color.WHITE);
+    }
+
+    /**
+     * A triangle {@code size} across centred on ({@code x}, {@code y}), pointing {@code degrees} anticlockwise from
+     * the right.
+     */
+    void arrow(Batch batch, Color color, float alpha, float x, float y, float size, float degrees) {
+        color(batch, color, alpha);
+        batch.draw(marker, x - size / 2, y - size / 2, size / 2, size / 2, size, size, 1, 1, degrees + 90, 0, 0,
+              marker.getWidth(), marker.getHeight(), false, false);
+        batch.setColor(Color.WHITE);
+    }
+
     /** {@code texture} at {@code alpha}, tinted {@code color}, in a rectangle. */
     void image(Batch batch, Texture texture, Color color, float alpha, float x, float y, float width, float height) {
         color(batch, color, alpha);
@@ -248,5 +269,6 @@ final class SetupPaint implements Disposable {
         spot.dispose();
         disc.dispose();
         ring.dispose();
+        hoop.dispose();
     }
 }

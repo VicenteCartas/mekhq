@@ -165,6 +165,28 @@ final class SetupImages implements Disposable {
     }
 
     /**
+     * The parts {@code boxes} (left, top, width, height texels each) of the picture in {@code file}, as they are; a
+     * part running past the picture is cut at its edge.
+     */
+    static Supplier<List<Pixmap>> crops(File file, List<int[]> boxes) {
+        return () -> {
+            Pixmap source = new Pixmap(new FileHandle(file));
+            try {
+                List<Pixmap> parts = new ArrayList<>();
+                for (int[] box : boxes) {
+                    Pixmap part = new Pixmap(Math.max(1, box[2]), Math.max(1, box[3]), Pixmap.Format.RGBA8888);
+                    part.setBlending(Pixmap.Blending.None);
+                    part.drawPixmap(source, 0, 0, box[0], box[1], box[2], box[3]);
+                    parts.add(part);
+                }
+                return parts;
+            } finally {
+                source.dispose();
+            }
+        };
+    }
+
+    /**
      * The emblem in {@code file} in white, its own alpha kept, at {@code size} texels; and the soft light around it,
      * its alpha blurred over a canvas {@link #GLOW_PAD} of its size larger on each side, to draw under it.
      */

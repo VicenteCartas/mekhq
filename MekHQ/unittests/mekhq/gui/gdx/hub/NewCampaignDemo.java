@@ -66,15 +66,23 @@ public final class NewCampaignDemo {
     private static final int HEIGHT = 896;
     /** The first shot, taken before the universe is handed over, of the curtain over the page. */
     private static final String LOADING = "loading";
-    /** The shots taken: a year shown on the era step, or with a faction (null for the mercenaries) on the next. */
-    private record Shot(String name, int year, boolean allegiance, String faction) {
+    /** The shots taken: a year shown on the era step, or with a faction (null for the mercenaries) on a later page. */
+    private record Shot(String name, int year, int page, String faction, String world) {
+        Shot(String name, int year, int page, String faction) {
+            this(name, year, page, faction, null);
+        }
     }
 
-    private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, false, null),
-          new Shot("era-3025", 3025, false, null),
-          new Shot("era-2750", 2750, false, null), new Shot("era-3052", 3052, false, null),
-          new Shot("era-3151", 3151, false, null), new Shot("allegiance-3052", 3052, true, "CW"),
-          new Shot("allegiance-3025", 3025, true, null), new Shot("allegiance-3052-fc", 3052, true, "FC"));
+    private static final int ERA = 0;
+    private static final int ALLEGIANCE = 1;
+    private static final int HOME = 2;
+    private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
+          new Shot("era-3025", 3025, ERA, null),
+          new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
+          new Shot("era-3151", 3151, ERA, null), new Shot("allegiance-3052", 3052, ALLEGIANCE, "CW"),
+          new Shot("allegiance-3025", 3025, ALLEGIANCE, null), new Shot("allegiance-3052-fc", 3052, ALLEGIANCE, "FC"),
+          new Shot("home-3052", 3052, HOME, null), new Shot("home-3052-dc", 3052, HOME, "DC"),
+          new Shot("home-3052-far", 3052, HOME, null, "Tharkad"));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
     private static final int TIMEOUT = 1200;
@@ -166,8 +174,13 @@ public final class NewCampaignDemo {
                 if (frames == 0) {
                     screen.showYear(taken.year());
                 }
-                if (taken.allegiance() && frames >= 2) {
+                if (taken.page() == ALLEGIANCE && frames >= 2) {
                     screen.showAllegiance(taken.faction());
+                } else if (taken.page() == HOME && frames >= 2) {
+                    screen.showHome(taken.faction());
+                    if (taken.world() != null && settled > 0) {
+                        screen.pointHome(taken.world());
+                    }
                 }
                 screen.render();
                 frames++;
