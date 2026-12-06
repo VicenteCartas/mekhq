@@ -34,18 +34,22 @@ package mekhq.gui.gdx.hub;
 
 import static mekhq.utilities.MHQInternationalization.getText;
 
+import java.io.File;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.function.Consumer;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 import com.badlogic.gdx.ApplicationListener;
 import jakarta.annotation.Nullable;
 import megamek.client.ui.clientGUI.GUIPreferences;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuHost;
+import megamek.client.ui.clientGUI.boardview.gpu.GpuSceneDialogs;
 import megamek.client.ui.gdx.DisplayScale;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
@@ -71,6 +75,24 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
     /** The universe read off the UI threads: the borders through the years, and the stars the backdrop starts on. */
     private final CompletableFuture<Universe> ready;
     private volatile boolean building;
+    private volatile boolean ending;
+    /** The dialogs the flow opens over the window: the picture an insignia is taken from. */
+    private final GpuSceneDialogs dialogs = new GpuSceneDialogs(new GpuSceneDialogs.Host() {
+        @Override
+        public @Nullable JFrame frame() {
+            return anchor;
+        }
+
+        @Override
+        public void inputBlocked(boolean blocked) {
+            screen.blocked(blocked);
+        }
+
+        @Override
+        public boolean closing() {
+            return ending;
+        }
+    });
 
     /** The backdrop's borders through the years, and its stars on the first year shown. */
     private record Universe(BorderHistory history, StarMap starMap) {
@@ -82,6 +104,7 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
         this.anchor = anchor;
         float scale = DisplayScale.read(GUIPreferences.getInstance().getGUIScale(), CampaignHub.contentScale());
         screen = new NewCampaignScreen(scale, this);
+        dialogs.install();
         ready = CompletableFuture.supplyAsync(NewCampaignFlow::universe);
         ready.whenComplete((universe, failure) -> {
             if (failure != null) {
@@ -118,6 +141,31 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
     }
 
     @Override
+    public void started(long windowHandle) {
+        dialogs.started(windowHandle);
+        SwingUtilities.invokeLater(dialogs::presented);
+    }
+
+    @Override
+    public void focusGained() {
+        if (dialogs.blocked()) {
+            SwingUtilities.invokeLater(dialogs::frontModal);
+        }
+    }
+
+    @Override
+    public void choosePicture(Consumer<File> chosen) {
+        dialogs.openFile(null, getText("NewCampaign.company.pictureTitle"),
+              new FileNameExtensionFilter(getText("NewCampaign.company.pictures"), "png", "jpg", "jpeg", "gif"),
+              file -> GpuHost.post(() -> chosen.accept(file)));
+    }
+
+    @Override
+    public void disposed() {
+        dialogs.released();
+    }
+
+    @Override
     public void back() {
         if (!building) {
             GpuHost.end(this);
@@ -149,9 +197,13 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
 
     @Override
     public void closeRequested() {
-        if (!building) {
-            SwingUtilities.invokeLater(() -> app.exit(true));
-        }
+        SwingUtilities.invokeLater(() -> {
+            if (dialogs.blocked()) {
+                dialogs.frontModal();
+            } else if (!building) {
+                app.exit(true);
+            }
+        });
     }
 
     @Override
@@ -159,6 +211,8 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
         if (failure != null) {
             LOGGER.error(failure, "The new campaign flow failed");
         }
+        ending = true;
+        SwingUtilities.invokeLater(dialogs::uninstall);
         ready.thenAccept(universe -> universe.history().close());
     }
 }

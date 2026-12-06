@@ -34,11 +34,13 @@ package mekhq.gui.gdx.hub;
 
 import static mekhq.utilities.MHQInternationalization.getText;
 
+import java.io.File;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
@@ -87,6 +89,18 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
         /** The player finished the flow with {@code plan}. */
         void begin(NewCampaignPlan plan);
+
+        /**
+         * Asks the player for a picture of their own to fly as the company's insignia; {@code chosen} gets it on the
+         * GPU thread, or null when they cancel or there is no dialog to ask in.
+         */
+        default void choosePicture(Consumer<File> chosen) {
+            chosen.accept(null);
+        }
+
+        /** GPU thread: the screen is being disposed. */
+        default void disposed() {
+        }
     }
 
     /** The map's camera over the whole Inner Sphere, Terra centred in the open band between the heading and the cards. */
@@ -169,8 +183,11 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private float mapFade;
     /** Covers the page until the map and the cards are ready to show. */
     private Curtain curtain;
+    private boolean companyReadied;
     private boolean building;
     private boolean disposed;
+    /** Whether a dialog over the window holds the input. */
+    private volatile boolean blocked;
     /** A failure told before the page was made, told once it is. */
     private @Nullable String early;
 
@@ -269,6 +286,11 @@ final class NewCampaignScreen extends ApplicationAdapter {
             public void proceed() {
                 start();
             }
+
+            @Override
+            public void choosePicture(Consumer<File> chosen) {
+                flow.choosePicture(chosen);
+            }
         });
         company.setVisible(false);
         company.setTouchable(Touchable.disabled);
@@ -279,7 +301,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         stage.addActor(strip);
         curtain = new Curtain(ui);
         stage.addActor(curtain);
-        Gdx.input.setInputProcessor(new InputMultiplexer(stage, new InputAdapter() {
+        Gdx.input.setInputProcessor(new InputMultiplexer(blocker(), stage, new InputAdapter() {
             @Override
             public boolean keyDown(int keycode) {
                 return key(keycode);
@@ -395,6 +417,12 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
     }
 
+    /** Starts building an insignia from the first offered, as its Build button does, for the snapshots. */
+    void buildInsignia() {
+        company.flyOffered(0);
+        company.startBuild();
+    }
+
     /** Rolls a name for the company, as its die does, for the snapshots. */
     void rollCompany() {
         company.roll();
@@ -417,6 +445,56 @@ final class NewCampaignScreen extends ApplicationAdapter {
               && Math.abs(cameraHeight - target(framed)[2]) < 1 && 90 - cameraTilt < 0.5f;
     }
 
+    /** Any thread: whether a dialog over the window holds the input. */
+    void blocked(boolean holding) {
+        blocked = holding;
+    }
+
+    /** Swallows every input while a dialog over the window holds it. */
+    private InputAdapter blocker() {
+        return new InputAdapter() {
+            @Override
+            public boolean keyDown(int keycode) {
+                return blocked;
+            }
+
+            @Override
+            public boolean keyUp(int keycode) {
+                return blocked;
+            }
+
+            @Override
+            public boolean keyTyped(char character) {
+                return blocked;
+            }
+
+            @Override
+            public boolean touchDown(int screenX, int screenY, int pointer, int button) {
+                return blocked;
+            }
+
+            @Override
+            public boolean touchUp(int screenX, int screenY, int pointer, int button) {
+                return blocked;
+            }
+
+            @Override
+            public boolean touchDragged(int screenX, int screenY, int pointer) {
+                return blocked;
+            }
+
+            @Override
+            public boolean mouseMoved(int screenX, int screenY) {
+                return blocked;
+            }
+
+            @Override
+            public boolean scrolled(float amountX, float amountY) {
+                return blocked;
+            }
+        };
+    }
+
     private boolean key(int keycode) {
         if (building) {
             return false;
@@ -435,14 +513,26 @@ final class NewCampaignScreen extends ApplicationAdapter {
             boolean shift = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)
                   || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
             switch (keycode) {
-                case Input.Keys.ESCAPE -> go(HOME);
+                case Input.Keys.ESCAPE -> {
+                    if (company.building()) {
+                        company.build(false);
+                    } else {
+                        go(HOME);
+                    }
+                }
                 case Input.Keys.R -> company.roll();
                 case Input.Keys.LEFT -> company.move(-1);
                 case Input.Keys.RIGHT -> company.move(1);
                 case Input.Keys.UP -> company.move(-5);
                 case Input.Keys.DOWN -> company.move(5);
                 case Input.Keys.TAB -> company.cycleTab(shift ? -1 : 1);
-                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> start();
+                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> {
+                    if (company.building()) {
+                        company.build(true);
+                    } else {
+                        start();
+                    }
+                }
                 default -> {
                     return false;
                 }
@@ -557,6 +647,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             home.offer(HomeWorldChoices.suggested(code == null ? null : Factions.getInstance().getFaction(code),
                   map.stars(), shown), code == null, null);
         }
+        company.prepare(Factions.getInstance().getFaction(code == null ? "MERC" : code), era.year());
         map.realmsOnly(false);
         map.chosenRing(false);
         map.spotlightRealm(null);
@@ -570,9 +661,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private void enterCompany() {
         Choice choice = allegiance.chosen();
         Faction serving = Factions.getInstance().getFaction(choice == null ? "MERC" : choice.code());
-        String allegianceName = choice == null ? getText("NewCampaign.allegiance.mercenary") : choice.name();
         World world = Objects.requireNonNull(home.chosen());
-        company.offer(serving, allegianceName, era.year(), EraStep.ERAS.get(era.era()).name(), world.name());
+        company.offer(serving, era.year(), world.name());
         // Straight down, so the systems' strokes lie flat, with the world beside the 'Mek rather than behind it
         float width = stage.getWidth();
         float height = stage.getHeight();
@@ -740,9 +830,12 @@ final class NewCampaignScreen extends ApplicationAdapter {
             Gdx.gl.glClearColor(SetupColors.BASE.r, SetupColors.BASE.g, SetupColors.BASE.b, 1);
             Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
         }
-        if (company.isVisible()) {
-            company.renderPreview(scale);
+        if (!companyReadied && curtain.lifted() && map.shownDate() != null) {
+            // The company's 'Mek is read and drawn while the player chooses the rest, for its page to show at once
+            companyReadied = true;
+            company.prepare(Factions.getInstance().getFaction("MERC"), era.year());
         }
+        company.renderPreview(scale);
         stage.getViewport().apply(true);
         if (mapFade > 0) {
             if (step == COMPANY) {
@@ -777,6 +870,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         map.dispose();
         labels.dispose();
         company.dispose();
+        flow.disposed();
         meeple.dispose();
         stage.dispose();
         images.dispose();

@@ -35,18 +35,26 @@ package mekhq.gui.gdx.hub;
 import static mekhq.utilities.MHQInternationalization.getFormattedText;
 import static mekhq.utilities.MHQInternationalization.getText;
 
+import java.io.File;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import java.util.function.IntPredicate;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
@@ -71,18 +79,22 @@ import megamek.client.ui.clientGUI.boardview.gpu.GpuMeeplePreview;
 import megamek.client.ui.gdx.UiButton;
 import megamek.client.ui.gdx.UiKit;
 import megamek.client.ui.gdx.UiTheme;
+import megamek.common.icons.AbstractIcon;
 import megamek.common.icons.Camouflage;
 import megamek.common.units.Entity;
 import megamek.logging.MMLogger;
+import mekhq.campaign.icons.FormationPieceIcon;
+import mekhq.campaign.icons.LayeredFormationIcon;
 import mekhq.campaign.icons.StandardFormationIcon;
+import mekhq.campaign.icons.enums.LayeredFormationIconLayer;
 import mekhq.campaign.universe.Faction;
-import mekhq.gui.gdx.hub.CompanyChoices.Emblem;
 import mekhq.gui.gdx.hub.CompanyChoices.Swatch;
 
 /**
- * The new-campaign flow's fourth step: the company itself. Down the left its charter, which takes its name and sums up
- * what was chosen so far; on the right the colours it paints its units in and the icon it flies; and between them a
- * 'Mek on a board hex in those colours, drawn as the board draws it, which can be turned.
+ * The new-campaign flow's fourth step: the company itself. Under the heading its insignia, its name and a die that rolls
+ * one; on the right the colours it paints its units in and the insignia it flies, which can be taken from a picture or
+ * built of a field, an emblem and a border; and below the name a 'Mek on a board hex in those colours, drawn as the
+ * board draws it, which can be turned.
  */
 final class CompanyStep extends Group {
     private static final MMLogger LOGGER = MMLogger.create(CompanyStep.class);
@@ -94,36 +106,43 @@ final class CompanyStep extends Group {
 
         /** The player went on with the company as it is. */
         void proceed();
+
+        /** Asks the player for a picture to fly as the insignia; {@code chosen} gets it, or null when they cancel. */
+        void choosePicture(Consumer<File> chosen);
     }
 
     private static final float MARGIN = 40;
-    /** The charter's width, where its top sits below the stage's, and how far its contents are inset. */
-    private static final float CHARTER_WIDTH = 428;
-    private static final float CHARTER_TOP = 215;
-    private static final float CHARTER_PAD = 24;
-    /** The name field's height, and how much larger than the heading font its text is drawn. */
-    private static final float FIELD_HEIGHT = 56;
+    /** The name row: how far below the heading it starts, how tall it is, and its insignia's and field's widths. */
+    private static final float ROW_GAP = 24;
+    private static final float ROW_HEIGHT = 64;
+    private static final float BADGE_WIDTH = 104;
+    private static final float FIELD_WIDTH = 460;
+    private static final float ROW_SPACE = 12;
+    /** How much larger than the heading font the name is drawn, at most. */
     private static final float FIELD_SCALE = 1.5f;
     private static final float WORLD_RING = 30;
     private static final int NAME_LENGTH = 32;
-    /** From one fact to the next, and where their values start. */
-    private static final float FACT_STEP = 30;
-    private static final float VALUE_X = 128;
-    /** The colours' and the icon's pictures on the charter. */
-    private static final float SAMPLE = 52;
     /** The locker's width, the room between the button's top and its bottom, and how far its contents are inset. */
     private static final float LOCKER_WIDTH = 360;
     private static final float LOCKER_GAP = 24;
     private static final float LOCKER_PAD = 16;
-    private static final int COLUMNS = 5;
+    private static final float SECTION_GAP = 20;
+    private static final int COLOUR_COLUMNS = 5;
+    private static final int BADGE_COLUMNS = 3;
+    private static final int INSIGNIA_ROWS = 2;
+    /** How much wider than tall an insignia's cell is, and a piece's, as the pieces are drawn. */
+    private static final float INSIGNIA_ASPECT = 1.6f;
+    private static final float PIECE_ASPECT = 1.9f;
     private static final float CELL = 58;
     private static final float CELL_GAP = 7;
-    private static final float EMBLEM = 56;
-    private static final int EMBLEMS = 4;
+    private static final float CHIP_HEIGHT = 28;
+    private static final float BUTTON_HEIGHT = 34;
+    private static final float PREVIEW_HEIGHT = 104;
     private static final float TAB_HEIGHT = 28;
     private static final float TAB_SPACE = 22;
-    /** How many pixels across the pictures are read at. */
+    /** How many pixels across the pictures are read at, and the insignia being built. */
     private static final int THUMB = 128;
+    private static final int PREVIEW_THUMB = 256;
     /** How many pictures are read together. */
     private static final int BATCH = 10;
     /** How far the 'Mek starts turned, how far a drag turns it per stage unit, and how fast a spin dies away. */
@@ -150,6 +169,25 @@ final class CompanyStep extends Group {
         }
     }
 
+    /** The parts an insignia is built of, each on its own layer. */
+    private enum Part {
+        FIELD("field", LayeredFormationIconLayer.BACKGROUND),
+        EMBLEM("emblem", LayeredFormationIconLayer.LOGO),
+        BORDER("border", LayeredFormationIconLayer.FRAME);
+
+        private final String key;
+        private final LayeredFormationIconLayer layer;
+
+        Part(String key, LayeredFormationIconLayer layer) {
+            this.key = key;
+            this.layer = layer;
+        }
+
+        String title() {
+            return getText("NewCampaign.company.part." + key);
+        }
+    }
+
     /** The colours and year the 'Mek is wanted painted in. */
     private record Request(boolean clan, int year, Camouflage camouflage) {
     }
@@ -167,7 +205,7 @@ final class CompanyStep extends Group {
     private final Label subtitle;
     private final Label note;
     private final UiButton proceed;
-    private final Charter charter;
+    private final NameRow nameRow;
     private final Locker locker;
     private final Viewer viewer;
     /** The world chosen, ringed on the map beside the 'Mek, and where it shows; NaN while it does not. */
@@ -178,14 +216,24 @@ final class CompanyStep extends Group {
     private final Map<String, Texture> pictures = new HashMap<>();
     private final Set<String> asked = new HashSet<>();
     private final Map<Tab, List<Swatch>> swatches = new HashMap<>();
-    private List<Emblem> emblems = List.of();
+    /** The insignia offered, the player's own first, and those they made or took from a picture this time. */
+    private List<StandardFormationIcon> insignia = List.of();
+    private final List<StandardFormationIcon> made = new ArrayList<>();
     private Tab tab = Tab.PATTERNS;
     private @Nullable Swatch colours;
-    private @Nullable Emblem emblem;
+    private @Nullable StandardFormationIcon flown;
     private @Nullable Faction faction;
     private int year;
     private boolean busy;
     private boolean failed;
+    /** Whether a picture is being asked for or taken in. */
+    private boolean importing;
+    /** The insignia being built: the pieces of each part, the part shown, and what they come to. */
+    private boolean building;
+    private final Map<Part, List<FormationPieceIcon>> pieces = new EnumMap<>(Part.class);
+    private final Map<Part, FormationPieceIcon> layers = new EnumMap<>(Part.class);
+    private Part part = Part.FIELD;
+    private @Nullable LayeredFormationIcon composite;
     /** The worker that paints the 'Mek, the latest painting asked of it, and the last it finished. */
     private final ExecutorService painter = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "Company preview");
@@ -194,10 +242,10 @@ final class CompanyStep extends Group {
     });
     private final AtomicReference<Request> wanted = new AtomicReference<>();
     private final AtomicReference<Ready> painted = new AtomicReference<>();
-    /** The painter's own: the 'Mek it paints, and for what. */
-    private @Nullable Entity model;
-    private @Nullable String modelFor;
+    /** The painter's own: the 'Meks it has read, by whom and when they are for; null for none in service. */
+    private final Map<String, Optional<Entity>> models = new HashMap<>();
     private boolean tokenShown;
+    private boolean warmed;
     private @Nullable TextureRegion drawn;
 
     CompanyStep(UiKit ui, SetupPaint paint, SetupImages images, GpuMeeplePreview preview, Listener listener) {
@@ -219,8 +267,8 @@ final class CompanyStep extends Group {
         worldName.setTouchable(Touchable.disabled);
         viewer = new Viewer();
         addActor(viewer);
-        charter = new Charter();
-        addActor(charter);
+        nameRow = new NameRow();
+        addActor(nameRow);
         locker = new Locker();
         addActor(locker);
         proceed = ui.button("button-primary", null, ui.cased("button", getText("NewCampaign.company.proceed")),
@@ -231,39 +279,61 @@ final class CompanyStep extends Group {
     }
 
     /**
-     * Offers the company a name, colours and an icon for a force serving {@code serving}, called {@code allegiance},
-     * starting in {@code year} of the era {@code eraName} on {@code world}. What was chosen before stays chosen where
-     * it can.
+     * Offers the company a name, colours and an insignia for a force serving {@code serving} from {@code startYear} on
+     * {@code world}. What was chosen before stays chosen where it can.
      */
-    void offer(Faction serving, String allegiance, int startYear, String eraName, String world) {
+    void offer(Faction serving, int startYear, String world) {
+        prepare(serving, startYear);
+        worldName.setText(UiTheme.upper(world));
+        worldName.pack();
+        if (nameRow.field.getText().isBlank()) {
+            roll(false);
+        }
+        Tab holding = holding(colours);
+        show(holding == null ? tab : holding);
+        refresh();
+    }
+
+    /**
+     * Readies the page for a force serving {@code serving} from {@code startYear} before it shows: reads its colours
+     * and insignia, and has the 'Mek painted, so the page shows at once when the player comes to it.
+     */
+    void prepare(Faction serving, int startYear) {
         boolean changed = faction != serving || year != startYear;
         faction = serving;
         year = startYear;
-        charter.show(serving, allegiance, startYear, eraName, world);
-        worldName.setText(UiTheme.upper(world));
-        worldName.pack();
         if (changed) {
             swatches.put(Tab.PATTERNS, CompanyChoices.patterns());
             swatches.put(Tab.SOLIDS, CompanyChoices.solids());
             swatches.put(Tab.FAMOUS, CompanyChoices.famous(serving, startYear));
-            List<Emblem> offered = CompanyChoices.emblems(serving, startYear);
-            emblems = offered.subList(0, Math.min(EMBLEMS, offered.size()));
-            if (emblem == null || !emblems.contains(emblem)) {
-                emblem = emblems.isEmpty() ? null : emblems.get(0);
-            }
-            readEmblems();
+            offerInsignia();
             locker.offer();
         }
         if (colours == null) {
             colours = first();
         }
-        if (charter.name().isBlank()) {
-            roll();
+        if (changed) {
+            Tab holding = holding(colours);
+            show(holding == null ? tab : holding);
+            paint();
         }
-        Tab holding = holding(colours);
-        show(holding == null ? tab : holding);
-        paint();
-        refresh();
+    }
+
+    /** Offers the insignia the player made first, then those of the force's faction and the units'. */
+    private void offerInsignia() {
+        List<StandardFormationIcon> offered = new ArrayList<>(made);
+        if (faction != null) {
+            for (StandardFormationIcon each : CompanyChoices.insignia(faction, year)) {
+                if (!offered.contains(each)) {
+                    offered.add(each);
+                }
+            }
+        }
+        insignia = offered;
+        if (flown != null && !insignia.contains(flown)) {
+            flown = null;
+        }
+        locker.insigniaGrid.reveal();
     }
 
     private @Nullable Swatch first() {
@@ -293,8 +363,12 @@ final class CompanyStep extends Group {
         return null;
     }
 
-    /** Rolls a name for the company. */
+    /** Rolls a name for the company, the die turning as it does. */
     void roll() {
+        roll(true);
+    }
+
+    private void roll(boolean shown) {
         if (faction == null) {
             return;
         }
@@ -302,13 +376,15 @@ final class CompanyStep extends Group {
         if (name.length() > NAME_LENGTH) {
             name = name.substring(0, NAME_LENGTH).trim();
         }
-        charter.name(name);
-        charter.die.roll();
+        nameRow.name(name);
+        if (shown) {
+            nameRow.die.roll();
+        }
     }
 
     /** The company's name as typed. */
     String name() {
-        return charter.name().trim();
+        return nameRow.field.getText().trim();
     }
 
     /** The colours chosen, or null when there are none to choose from. */
@@ -316,23 +392,31 @@ final class CompanyStep extends Group {
         return colours == null ? null : colours.camouflage();
     }
 
-    /** The icon chosen, or null when there are none to choose from. */
+    /** The insignia chosen, or null for none. */
     @Nullable StandardFormationIcon icon() {
-        return emblem == null ? null : emblem.icon();
+        return flown;
     }
 
-    /** Chooses the colours {@code by} along, a row along for {@link #COLUMNS}. */
+    /** Chooses the colours {@code by} along, a row along for {@link #COLOUR_COLUMNS}; not while building. */
     void move(int by) {
         List<Swatch> shown = swatches.getOrDefault(tab, List.of());
-        if (shown.isEmpty()) {
+        if (building || shown.isEmpty()) {
             return;
         }
         int at = colours == null ? -1 : shown.indexOf(colours);
         choose(shown.get(at < 0 ? 0 : MathUtils.clamp(at + by, 0, shown.size() - 1)));
     }
 
-    /** Shows the next tab with colours in it, or the one before when {@code by} is negative. */
+    /**
+     * Shows the next tab with colours in it, or the one before when {@code by} is negative; the next part while an
+     * insignia is being built.
+     */
     void cycleTab(int by) {
+        if (building) {
+            Part[] parts = Part.values();
+            part(parts[Math.floorMod(part.ordinal() + Integer.signum(by), parts.length)]);
+            return;
+        }
         Tab[] tabs = Tab.values();
         int at = tab.ordinal();
         for (int i = 1; i < tabs.length; i++) {
@@ -347,25 +431,137 @@ final class CompanyStep extends Group {
     /** Whether the name field has the keyboard. */
     boolean typing() {
         Stage stage = getStage();
-        return stage != null && stage.getKeyboardFocus() == charter.field;
+        return stage != null && stage.getKeyboardFocus() == nameRow.field;
+    }
+
+    /** Whether an insignia is being built. */
+    boolean building() {
+        return building;
+    }
+
+    /** Starts building an insignia, from the one flown when it was built too. */
+    void startBuild() {
+        if (building) {
+            return;
+        }
+        if (pieces.isEmpty()) {
+            for (Part each : Part.values()) {
+                pieces.put(each, CompanyChoices.pieces(each.layer));
+            }
+        }
+        layers.clear();
+        if (flown instanceof LayeredFormationIcon layered) {
+            for (Part each : Part.values()) {
+                List<FormationPieceIcon> on = layered.getPieces().get(each.layer);
+                if (on != null && !on.isEmpty()) {
+                    layers.put(each, on.get(0));
+                }
+            }
+        }
+        building = true;
+        part = Part.FIELD;
+        compose();
+        locker.mode();
+    }
+
+    /** Stops building the insignia: flies it when {@code keep}, if it has a piece to it, else leaves it. */
+    void build(boolean keep) {
+        if (!building) {
+            return;
+        }
+        LayeredFormationIcon built = composite;
+        if (keep) {
+            if (built == null) {
+                return;
+            }
+            made.remove(built);
+            made.add(0, built);
+            offerInsignia();
+        }
+        building = false;
+        locker.mode();
+        if (keep) {
+            fly(built);
+        }
+    }
+
+    private void part(Part shown) {
+        part = shown;
+        locker.pieceGrid.reveal();
+    }
+
+    private void piece(@Nullable FormationPieceIcon piece) {
+        if (piece == null) {
+            layers.remove(part);
+        } else {
+            layers.put(part, piece);
+        }
+        compose();
+    }
+
+    /** Builds the insignia of the pieces chosen, and reads its picture. */
+    private void compose() {
+        composite = CompanyChoices.built(new ArrayList<>(layers.values()));
+        if (composite != null) {
+            read(List.of(composite), PREVIEW_THUMB, false);
+        }
+        locker.done.setDisabled(composite == null);
+    }
+
+    /** Asks the player for a picture, and flies it once it is among the units' insignia. */
+    private void fromFile() {
+        if (importing || building) {
+            return;
+        }
+        importing = true;
+        locker.refresh();
+        listener.choosePicture(file -> {
+            if (file == null) {
+                importing = false;
+                locker.refresh();
+                return;
+            }
+            CompletableFuture.supplyAsync(() -> CompanyChoices.adopt(file))
+                  .whenComplete((icon, failure) -> Gdx.app.postRunnable(() -> {
+                      importing = false;
+                      if (failure != null) {
+                          LOGGER.error("Could not take the picture as an insignia", failure);
+                      } else if (icon != null) {
+                          made.remove(icon);
+                          made.add(0, icon);
+                          offerInsignia();
+                          fly(icon);
+                      }
+                      locker.refresh();
+                  }));
+        });
+    }
+
+    /** Flies the insignia offered at {@code index}, for the snapshots. */
+    void flyOffered(int index) {
+        if (index < insignia.size()) {
+            fly(insignia.get(index));
+        }
+    }
+
+    private void fly(@Nullable StandardFormationIcon chosen) {
+        flown = chosen;
+        if (chosen != null) {
+            read(List.of(chosen), THUMB, false);
+        }
+        locker.insigniaGrid.reveal();
     }
 
     private void choose(Swatch swatch) {
         colours = swatch;
-        locker.reveal();
+        locker.colourGrid.reveal();
         paint();
-        refresh();
-    }
-
-    private void choose(Emblem chosen) {
-        emblem = chosen;
         refresh();
     }
 
     private void show(Tab shown) {
         tab = shown;
-        locker.reveal();
-        place();
+        locker.colourGrid.reveal();
     }
 
     private void go() {
@@ -402,7 +598,6 @@ final class CompanyStep extends Group {
 
     private void refresh() {
         proceed.setDisabled(busy || name().isEmpty());
-        charter.refresh();
     }
 
     /** Whether the page's pictures are read and the 'Mek is drawn in the colours chosen. */
@@ -412,56 +607,47 @@ final class CompanyStep extends Group {
 
     // region Pictures
 
-    private static String key(Camouflage camouflage) {
-        return "camo:" + camouflage.getCategory() + '/' + camouflage.getFilename();
+    private static String key(AbstractIcon icon, int size) {
+        String kind = icon instanceof Camouflage ? "camo" : icon instanceof FormationPieceIcon ? "piece"
+              : icon instanceof LayeredFormationIcon ? "layered" : "icon";
+        String name = icon instanceof Camouflage ? icon.getCategory() + '/' + icon.getFilename() : icon.toString();
+        return kind + ':' + size + ':' + name;
     }
 
-    private static String key(Emblem shown) {
-        return "icon:" + shown.icon();
+    private @Nullable Texture picture(@Nullable AbstractIcon icon, int size) {
+        return icon == null ? null : pictures.get(key(icon, size));
     }
 
-    private @Nullable Texture picture(@Nullable Swatch swatch) {
-        return swatch == null ? null : pictures.get(key(swatch.camouflage()));
-    }
-
-    private @Nullable Texture picture(@Nullable Emblem shown) {
-        return shown == null ? null : pictures.get(key(shown));
-    }
-
-    /** Reads the pictures of {@code wanted} not yet asked for, a few at a time. */
-    private void readSwatches(List<Swatch> wantedSwatches) {
-        List<Swatch> unread = new ArrayList<>();
-        for (Swatch swatch : wantedSwatches) {
-            if (asked.add(key(swatch.camouflage()))) {
-                unread.add(swatch);
+    /**
+     * Reads the pictures of {@code icons} not yet asked for, a few at a time, {@code size} texels across: cut to fill
+     * it when {@code cover}, else whole within it.
+     */
+    private void read(List<? extends AbstractIcon> icons, int size, boolean cover) {
+        List<AbstractIcon> unread = new ArrayList<>();
+        for (AbstractIcon icon : icons) {
+            if (asked.add(key(icon, size))) {
+                unread.add(icon);
             }
         }
         for (int from = 0; from < unread.size(); from += BATCH) {
-            List<Supplier<java.awt.Image>> read = new ArrayList<>();
+            List<Supplier<java.awt.Image>> reads = new ArrayList<>();
             List<Consumer<Texture>> loaded = new ArrayList<>();
-            for (Swatch swatch : unread.subList(from, Math.min(unread.size(), from + BATCH))) {
-                Camouflage camouflage = swatch.camouflage();
-                read.add(camouflage::getBaseImage);
-                String key = key(camouflage);
+            for (AbstractIcon icon : unread.subList(from, Math.min(unread.size(), from + BATCH))) {
+                reads.add(icon::getBaseImage);
+                String key = key(icon, size);
                 loaded.add(texture -> pictures.put(key, texture));
             }
-            images.load(SetupImages.drawn(read, THUMB, THUMB, true), true, loaded);
+            images.load(SetupImages.drawn(reads, size, size, cover), true, loaded);
         }
     }
 
-    private void readEmblems() {
-        List<Supplier<java.awt.Image>> read = new ArrayList<>();
-        List<Consumer<Texture>> loaded = new ArrayList<>();
-        for (Emblem each : emblems) {
-            String key = key(each);
-            if (asked.add(key)) {
-                read.add(each.icon()::getBaseImage);
-                loaded.add(texture -> pictures.put(key, texture));
-            }
-        }
-        if (!read.isEmpty()) {
-            images.load(SetupImages.drawn(read, THUMB, THUMB, false), true, loaded);
-        }
+    /** Draws {@code texture} as large as fits in the box, about its middle, keeping its shape. */
+    private void fitted(Batch batch, Texture texture, float alpha, float x, float y, float width, float height) {
+        float scale = Math.min(width / texture.getWidth(), height / texture.getHeight());
+        float shownWidth = texture.getWidth() * scale;
+        float shownHeight = texture.getHeight() * scale;
+        paint.image(batch, texture, Color.WHITE, alpha, MathUtils.round(x + (width - shownWidth) / 2),
+              MathUtils.round(y + (height - shownHeight) / 2), shownWidth, shownHeight);
     }
 
     // endregion Pictures
@@ -484,11 +670,8 @@ final class CompanyStep extends Group {
             return;
         }
         try {
-            String wantedFor = request.clan() + "/" + request.year();
-            if (!wantedFor.equals(modelFor)) {
-                model = CompanyChoices.preview(request.clan(), request.year());
-                modelFor = wantedFor;
-            }
+            Entity model = models.computeIfAbsent(request.clan() + "/" + request.year(),
+                  key -> Optional.ofNullable(CompanyChoices.preview(request.clan(), request.year()))).orElse(null);
             if (model == null) {
                 painted.set(new Ready(null));
                 return;
@@ -510,12 +693,15 @@ final class CompanyStep extends Group {
         if (ready != null) {
             preview.show(ready.token());
             tokenShown = true;
+            warmed = false;
         }
-        if (!isVisible() || viewer.getWidth() <= 0 || viewer.getHeight() <= 0) {
+        // Hidden, the 'Mek is drawn once all the same, for its programs to link before the page shows
+        if (viewer.getWidth() <= 0 || viewer.getHeight() <= 0 || !isVisible() && (warmed || !tokenShown)) {
             return;
         }
         drawn = preview.render(MathUtils.round(viewer.getWidth() * scale), MathUtils.round(viewer.getHeight() * scale),
               viewer.turn);
+        warmed = drawn != null;
     }
 
     // endregion Preview
@@ -543,12 +729,10 @@ final class CompanyStep extends Group {
         float lockerBottom = proceed.getTop() + LOCKER_GAP;
         locker.place(width - MARGIN - lockerWidth, lockerBottom, lockerWidth,
               Math.max(0, heading.getTop() - lockerBottom));
-        float charterTop = MathUtils.round(height - CHARTER_TOP);
-        charter.place(MARGIN, charterTop, CHARTER_WIDTH);
-        float left = MARGIN + CHARTER_WIDTH + 20;
+        nameRow.place(MARGIN, heading.getY() - ROW_GAP);
         float right = locker.getX() - 20;
-        viewer.setBounds(MathUtils.round(left), MARGIN, Math.max(0, MathUtils.round(right - left)),
-              Math.max(0, charterTop - MARGIN));
+        viewer.setBounds(MARGIN, MARGIN, Math.max(0, MathUtils.round(right - MARGIN)),
+              Math.max(0, MathUtils.round(nameRow.getY() - 20 - MARGIN)));
     }
 
     /**
@@ -559,7 +743,7 @@ final class CompanyStep extends Group {
         boxes.clear();
         float pad = 10;
         SetupLayout.keepOut(boxes, heading, subtitle, proceed, note);
-        boxes.addAll(charter.getX() - pad, charter.getY() - pad, charter.getRight() + pad, charter.getTop() + pad);
+        boxes.addAll(nameRow.getX() - pad, nameRow.getY() - pad, nameRow.getRight() + pad, nameRow.getTop() + pad);
         boxes.addAll(locker.getX() - pad, locker.getY() - pad, locker.getRight() + pad, locker.getTop() + pad);
         boxes.addAll(viewer.getX(), viewer.getY(), viewer.getRight(), viewer.getTop());
     }
@@ -574,7 +758,9 @@ final class CompanyStep extends Group {
     public void draw(Batch batch, float parentAlpha) {
         float alpha = parentAlpha * getColor().a;
         SetupLayout.shade(paint, batch, alpha, heading, proceed);
-        if (!Float.isNaN(worldX) && worldX > charter.getRight() && worldX + WORLD_RING < locker.getX()) {
+        float labelRight = worldX + WORLD_RING / 2 + 10 + worldName.getWidth();
+        boolean clear = worldX - WORLD_RING > nameRow.getRight() || worldY + WORLD_RING < nameRow.getY();
+        if (!Float.isNaN(worldX) && worldX - WORLD_RING > MARGIN && labelRight < locker.getX() - 10 && clear) {
             paint.spot(batch, SetupColors.BASE, alpha * 0.5f, worldX - WORLD_RING, worldY - WORLD_RING,
                   WORLD_RING * 2, WORLD_RING * 2);
             paint.hoop(batch, UiTheme.MINT, alpha, worldX - WORLD_RING / 2, worldY - WORLD_RING / 2, WORLD_RING,
@@ -592,70 +778,26 @@ final class CompanyStep extends Group {
         painter.shutdownNow();
     }
 
-    /** The company's charter: its name, what was chosen so far, its colours and icon, and what is still to come. */
-    private final class Charter extends Group {
-        private final Label title;
-        private final Label place;
-        private final Label nameCaption;
+    private Label caption(String text) {
+        Label caption = ui.label(UiTheme.upper(text), "hud-caption", 10.5f, SetupColors.MUTED);
+        caption.setTouchable(Touchable.disabled);
+        return caption;
+    }
+
+    /** The company's insignia, its name, and the die that rolls one. */
+    private final class NameRow extends Group {
+        private final Badge badge;
         private final TextField field;
         private final Group fieldBox;
         private final GlyphLayout measure = new GlyphLayout();
         private final Die die;
-        private final Label[] factCaptions = new Label[3];
-        private final Label[] facts = new Label[3];
-        private final Label coloursCaption;
-        private final Label coloursName;
-        private final Label coloursKind;
-        private final Label iconCaption;
-        private final Label iconName;
-        private final Label iconKind;
-        private final Label[] laterCaptions = new Label[3];
-        private final Label[] later = new Label[3];
-        /** Where the dividers run, below the charter's top. */
-        private final float[] dividers = new float[4];
-        private float fieldY;
-        private float fieldWidth;
-        private float samplesY;
         private float focus;
 
-        Charter() {
+        NameRow() {
             setTransform(false);
             setTouchable(Touchable.childrenOnly);
-            title = ui.label("", "hud-caption", 11, SetupColors.SECOND);
-            place = ui.label("", "hud-caption", 11, SetupColors.MUTED);
-            nameCaption = caption(getText("NewCampaign.company.name"));
-            String[] steps = { "era", "allegiance", "homeWorld" };
-            for (int i = 0; i < 3; i++) {
-                factCaptions[i] = caption(getText("NewCampaign.step." + steps[i]));
-                facts[i] = ui.label("", "hud-body", 15, UiTheme.TEXT);
-                facts[i].setEllipsis(true);
-            }
-            coloursCaption = caption(getText("NewCampaign.company.colours"));
-            coloursName = ui.label("", "hud-name", 14, UiTheme.TEXT);
-            coloursKind = ui.label("", "hud-body", 12, SetupColors.MUTED);
-            iconCaption = caption(getText("NewCampaign.company.icon"));
-            iconName = ui.label("", "hud-name", 14, UiTheme.TEXT);
-            iconKind = ui.label("", "hud-body", 12, SetupColors.MUTED);
-            String[] toCome = { "rules", "force", "support" };
-            for (int i = 0; i < 3; i++) {
-                laterCaptions[i] = caption(getText("NewCampaign.step." + toCome[i]));
-                laterCaptions[i].setColor(SetupColors.DIM);
-                later[i] = ui.label(getText("NewCampaign.company.later"), "hud-body", 15, SetupColors.DIM);
-            }
-            List<Label> all = new ArrayList<>(List.of(title, place, nameCaption, coloursCaption, coloursName,
-                  coloursKind, iconCaption, iconName, iconKind));
-            all.addAll(List.of(factCaptions));
-            all.addAll(List.of(facts));
-            all.addAll(List.of(laterCaptions));
-            all.addAll(List.of(later));
-            for (Label label : all) {
-                label.setTouchable(Touchable.disabled);
-                addActor(label);
-            }
-            for (Label label : new Label[] { coloursName, coloursKind, iconName, iconKind }) {
-                label.setEllipsis(true);
-            }
-
+            badge = new Badge();
+            addActor(badge);
             TextField.TextFieldStyle style = new TextField.TextFieldStyle(ui.skin.get("hud",
                   TextField.TextFieldStyle.class));
             style.font = ui.skin.getFont("hud-heading");
@@ -670,7 +812,7 @@ final class CompanyStep extends Group {
             field.setMessageText(getText("NewCampaign.company.namePrompt"));
             field.setTextFieldFilter((typed, character) -> character >= ' ');
             UiKit.onChange(field, () -> {
-                listener.named(name());
+                listener.named(CompanyStep.this.name());
                 fit();
                 refresh();
             });
@@ -699,14 +841,6 @@ final class CompanyStep extends Group {
             addActor(die);
         }
 
-        private Label caption(String text) {
-            return ui.label(UiTheme.upper(text), "hud-caption", 10.5f, SetupColors.MUTED);
-        }
-
-        String name() {
-            return field.getText();
-        }
-
         void name(String name) {
             field.setText(name);
             field.setCursorPosition(name.length());
@@ -715,123 +849,53 @@ final class CompanyStep extends Group {
             refresh();
         }
 
-        void show(Faction serving, String allegiance, int startYear, String eraName, String world) {
-            String kind = serving.isMercenary() ? "charter" : serving.isPirate() ? "band" : "commission";
-            title.setText(UiTheme.upper(getText("NewCampaign.company." + kind)));
-            place.setText(UiTheme.upper(getFormattedText("NewCampaign.company.place", world,
-                  String.valueOf(startYear))));
-            facts[0].setText(getFormattedText("NewCampaign.company.era", String.valueOf(startYear), eraName));
-            facts[1].setText(allegiance);
-            facts[2].setText(world);
-        }
-
-        /** Shows the colours and icon chosen. */
-        void refresh() {
-            coloursName.setText(colours == null ? "" : colours.name());
-            coloursKind.setText(colours == null ? "" : colours.kind());
-            iconName.setText(emblem == null ? "" : emblem.name());
-            iconKind.setText(emblem == null ? "" : emblem.kind());
-        }
-
-        /** Lays the charter out from its top left at ({@code x}, {@code top}), {@code width} wide. */
-        void place(float x, float top, float width) {
-            float inner = width - 2 * CHARTER_PAD;
-            // Distances from the charter's top
-            title.pack();
-            place.pack();
-            float at = CHARTER_PAD;
-            float titleAt = at;
-            at += title.getHeight() + 14;
-            dividers[0] = at;
-            at += 18;
-            nameCaption.pack();
-            float nameCaptionAt = at;
-            at += nameCaption.getHeight() + 10;
-            float fieldAt = at;
-            at += FIELD_HEIGHT + 22;
-            dividers[1] = at;
-            at += 20;
-            float factsAt = at;
-            at += 2 * FACT_STEP + 16 + 20;
-            dividers[2] = at;
-            at += 20;
-            coloursCaption.pack();
-            float samplesCaptionAt = at;
-            at += coloursCaption.getHeight() + 10;
-            float samplesAt = at;
-            at += SAMPLE + 22;
-            dividers[3] = at;
-            at += 20;
-            float laterAt = at;
-            at += 2 * FACT_STEP + 16 + CHARTER_PAD;
-            float height = at;
-            setBounds(MathUtils.round(x), MathUtils.round(top - height), width, height);
-
-            title.setPosition(CHARTER_PAD, MathUtils.round(height - titleAt - title.getHeight()));
-            place.setPosition(MathUtils.round(width - CHARTER_PAD - place.getWidth()), title.getY());
-            nameCaption.setPosition(CHARTER_PAD, MathUtils.round(height - nameCaptionAt - nameCaption.getHeight()));
-            fieldY = MathUtils.round(height - fieldAt - FIELD_HEIGHT);
-            fieldWidth = inner - FIELD_HEIGHT - 12;
+        /** Lays the row out from its top left at ({@code x}, {@code top}). */
+        void place(float x, float top) {
+            float fieldX = BADGE_WIDTH + ROW_SPACE;
+            setBounds(MathUtils.round(x), MathUtils.round(top - ROW_HEIGHT),
+                  fieldX + FIELD_WIDTH + ROW_SPACE + ROW_HEIGHT, ROW_HEIGHT);
+            badge.setBounds(0, 0, BADGE_WIDTH, ROW_HEIGHT);
+            die.setBounds(fieldX + FIELD_WIDTH + ROW_SPACE, 0, ROW_HEIGHT, ROW_HEIGHT);
             fit();
-            die.setBounds(CHARTER_PAD + fieldWidth + 12, fieldY, FIELD_HEIGHT, FIELD_HEIGHT);
-            for (int i = 0; i < 3; i++) {
-                rows(factCaptions[i], facts[i], height - factsAt - i * FACT_STEP, inner);
-                rows(laterCaptions[i], later[i], height - laterAt - i * FACT_STEP, inner);
-            }
-            iconCaption.pack();
-            float column = (inner - 16) / 2;
-            coloursCaption.setPosition(CHARTER_PAD, MathUtils.round(height - samplesCaptionAt
-                  - coloursCaption.getHeight()));
-            iconCaption.setPosition(CHARTER_PAD + column + 16, coloursCaption.getY());
-            samplesY = MathUtils.round(height - samplesAt - SAMPLE);
-            sample(coloursName, coloursKind, CHARTER_PAD, column);
-            sample(iconName, iconKind, CHARTER_PAD + column + 16, column);
         }
 
         /** Sizes the name down from its full size as far as it must to show whole in the field. */
         private void fit() {
-            if (fieldWidth <= 0) {
-                return;
-            }
-            float room = fieldWidth - 2 * 16;
+            float room = FIELD_WIDTH - 2 * 16;
             measure.setText(field.getStyle().font, field.getText());
             float scale = MathUtils.clamp(room / (measure.width + 8), 1, FIELD_SCALE);
             float textHeight = field.getPrefHeight();
             field.setSize(room / scale, textHeight);
             fieldBox.setScale(scale);
             fieldBox.setSize(field.getWidth(), textHeight);
-            fieldBox.setPosition(CHARTER_PAD + 16, MathUtils.round(fieldY + (FIELD_HEIGHT - textHeight * scale) / 2));
-        }
-
-        /** Puts a fact's {@code caption} and {@code value} on the row whose top is {@code rowTop}. */
-        private void rows(Label caption, Label value, float rowTop, float inner) {
-            caption.pack();
-            value.pack();
-            value.setWidth(Math.min(value.getPrefWidth(), inner - VALUE_X));
-            float middle = rowTop - value.getHeight() / 2;
-            value.setPosition(CHARTER_PAD + VALUE_X, MathUtils.round(middle - value.getHeight() / 2));
-            caption.setPosition(CHARTER_PAD, MathUtils.round(middle - caption.getHeight() / 2));
-        }
-
-        private void sample(Label name, Label kind, float x, float column) {
-            float textX = x + SAMPLE + 12;
-            float room = column - SAMPLE - 12;
-            name.pack();
-            kind.pack();
-            name.setWidth(Math.min(name.getPrefWidth(), room));
-            kind.setWidth(Math.min(kind.getPrefWidth(), room));
-            name.setPosition(textX, MathUtils.round(samplesY + SAMPLE / 2 + 1));
-            kind.setPosition(textX, MathUtils.round(samplesY + SAMPLE / 2 - 3 - kind.getHeight()));
+            fieldBox.setPosition(BADGE_WIDTH + ROW_SPACE + 16,
+                  MathUtils.round((ROW_HEIGHT - textHeight * scale) / 2));
         }
 
         @Override
         public void act(float delta) {
             super.act(delta);
             focus = SetupColors.ease(focus, typing() ? 1 : 0, delta);
-            // The samples' names may have changed length
-            float column = (getWidth() - 2 * CHARTER_PAD - 16) / 2;
-            sample(coloursName, coloursKind, CHARTER_PAD, column);
-            sample(iconName, iconKind, CHARTER_PAD + column + 16, column);
+        }
+
+        @Override
+        public void draw(Batch batch, float parentAlpha) {
+            float fieldX = getX() + BADGE_WIDTH + ROW_SPACE;
+            float y = getY();
+            paint.rect(batch, SetupColors.PLATE, parentAlpha, fieldX, y, FIELD_WIDTH, ROW_HEIGHT);
+            paint.frame(batch, SetupColors.mix(SetupColors.CONTROL, UiTheme.MINT, focus), parentAlpha, fieldX, y,
+                  FIELD_WIDTH, ROW_HEIGHT, 1);
+            if (focus > 0.01f) {
+                paint.rect(batch, UiTheme.MINT, parentAlpha * focus, fieldX, y, FIELD_WIDTH, 2);
+            }
+            super.draw(batch, parentAlpha);
+        }
+    }
+
+    /** The insignia flown, or its empty place. */
+    private final class Badge extends Actor {
+        Badge() {
+            setTouchable(Touchable.disabled);
         }
 
         @Override
@@ -840,45 +904,25 @@ final class CompanyStep extends Group {
             float y = getY();
             float width = getWidth();
             float height = getHeight();
-            paint.rect(batch, SetupColors.PANEL, parentAlpha, x, y, width, height);
+            if (flown == null) {
+                paint.ticks(batch, SetupColors.SUBTLE, parentAlpha, x, y, width, height, 10, 1);
+                return;
+            }
+            paint.rect(batch, SetupColors.PLATE, parentAlpha, x, y, width, height);
             paint.frame(batch, SetupColors.SUBTLE, parentAlpha, x, y, width, height, 1);
-            paint.ticks(batch, UiTheme.MINT, parentAlpha * 0.9f, x - 6, y - 6, width + 12, height + 12, 12, 2);
-            for (float divider : dividers) {
-                paint.rect(batch, SetupColors.SUBTLE, parentAlpha, x + CHARTER_PAD, y + height - divider,
-                      width - 2 * CHARTER_PAD, 1);
-            }
-            float fieldX = x + CHARTER_PAD;
-            paint.rect(batch, SetupColors.PLATE, parentAlpha, fieldX, y + fieldY, fieldWidth, FIELD_HEIGHT);
-            paint.frame(batch, SetupColors.mix(SetupColors.CONTROL, UiTheme.MINT, focus), parentAlpha, fieldX,
-                  y + fieldY, fieldWidth, FIELD_HEIGHT, 1);
-            if (focus > 0.01f) {
-                paint.rect(batch, UiTheme.MINT, parentAlpha * focus, fieldX, y + fieldY, fieldWidth, 2);
-            }
-            float column = (width - 2 * CHARTER_PAD - 16) / 2;
-            swatch(batch, parentAlpha, picture(colours), x + CHARTER_PAD, true);
-            swatch(batch, parentAlpha, picture(emblem), x + CHARTER_PAD + column + 16, false);
-            super.draw(batch, parentAlpha);
-        }
-
-        private void swatch(Batch batch, float alpha, @Nullable Texture texture, float x, boolean framed) {
-            float sampleY = getY() + samplesY;
+            Texture texture = picture(flown, THUMB);
             if (texture != null) {
-                paint.image(batch, texture, Color.WHITE, alpha, x, sampleY, SAMPLE, SAMPLE);
-            } else {
-                paint.rect(batch, SetupColors.PLATE, alpha, x, sampleY, SAMPLE, SAMPLE);
-            }
-            if (framed) {
-                paint.frame(batch, SetupColors.SUBTLE, alpha, x, sampleY, SAMPLE, SAMPLE, 1);
+                fitted(batch, texture, parentAlpha, x + 6, y + 6, width - 12, height - 12);
             }
         }
     }
 
-    /** A die beside the name: a click rolls a name, and its face turns as it does. */
+    /** A die beside the name, showing six until it is first rolled: a click rolls a name, and its face turns as it does. */
     private final class Die extends Actor {
         private final ClickListener click;
         private float hover;
         private float rolling;
-        private int face = 5;
+        private int face = 6;
 
         Die() {
             setTouchable(Touchable.enabled);
@@ -917,14 +961,14 @@ final class CompanyStep extends Group {
             paint.rect(batch, SetupColors.HOVER, parentAlpha * hover, x, y, size, size);
             paint.frame(batch, SetupColors.mix(SetupColors.CONTROL, UiTheme.MINT, hover), parentAlpha, x, y, size,
                   size, 1);
-            float body = 26;
+            float body = 28;
             float left = x + (size - body) / 2;
             float bottom = y + (size - body) / 2;
             Color line = SetupColors.mix(SetupColors.SECOND, UiTheme.TEXT, hover);
             paint.frame(batch, line, parentAlpha, MathUtils.round(left), MathUtils.round(bottom), body, body, 1.5f);
             float middleX = left + body / 2;
             float middleY = bottom + body / 2;
-            float step = 7;
+            float step = 7.5f;
             for (int[] pip : pips(face)) {
                 paint.dot(batch, line, parentAlpha, middleX + pip[0] * step, middleY + pip[1] * step, 4.5f, true);
             }
@@ -942,101 +986,282 @@ final class CompanyStep extends Group {
         }
     }
 
-    /** The colours and icons to choose from: tabs of colours over a grid of them, and the icons under it. */
+    /**
+     * The colours and insignia to choose from: tabs of colours over a grid of them, and the insignia under them; or,
+     * while one is being built, it as it stands over the pieces of each of its parts.
+     */
     private final class Locker extends Group {
         private final Label coloursCaption;
-        private final Label iconCaption;
-        private final List<TabButton> tabs = new ArrayList<>();
-        private final Grid grid;
-        private final List<EmblemTile> tiles = new ArrayList<>();
-        private float tabsBottom;
-        private float underlineX;
-        private float underlineWidth;
-        private boolean underlinePlaced;
+        private final TabRow colourTabs;
+        private final Grid colourGrid;
+        private final Label insigniaCaption;
+        private final UiButton fromFile;
+        private final UiButton builder;
+        private final Grid insigniaGrid;
+        private final List<Actor> picking;
+        private final Label buildCaption;
+        private final Composite built;
+        private final TabRow partTabs;
+        private final Grid pieceGrid;
+        private final UiButton cancel;
+        private final UiButton done;
+        private final List<Actor> building;
 
         Locker() {
             setTransform(false);
             setTouchable(Touchable.enabled);
-            coloursCaption = ui.label(UiTheme.upper(getText("NewCampaign.company.colours")), "hud-caption", 10.5f,
-                  SetupColors.MUTED);
-            iconCaption = ui.label(UiTheme.upper(getText("NewCampaign.company.icon")), "hud-caption", 10.5f,
-                  SetupColors.MUTED);
-            for (Label label : new Label[] { coloursCaption, iconCaption }) {
-                label.setTouchable(Touchable.disabled);
-                addActor(label);
-            }
+            coloursCaption = caption(getText("NewCampaign.company.colours"));
+            List<String> tabTitles = new ArrayList<>();
             for (Tab each : Tab.values()) {
-                TabButton button = new TabButton(each);
-                tabs.add(button);
-                addActor(button);
+                tabTitles.add(each.title());
             }
-            grid = new Grid();
-            addActor(grid);
-            for (int i = 0; i < EMBLEMS; i++) {
-                EmblemTile tile = new EmblemTile(i);
-                tiles.add(tile);
-                addActor(tile);
+            colourTabs = new TabRow(tabTitles, () -> tab.ordinal(), index -> show(Tab.values()[index]),
+                  index -> !swatches.getOrDefault(Tab.values()[index], List.of()).isEmpty());
+            colourGrid = new Grid(colourCells(), COLOUR_COLUMNS, 1, true);
+            insigniaCaption = caption(getText("NewCampaign.company.insignia"));
+            fromFile = chip(getText("NewCampaign.company.fromFile"), "button-quiet");
+            UiKit.onChange(fromFile, CompanyStep.this::fromFile);
+            builder = chip(getText("NewCampaign.company.build"), "button-quiet");
+            UiKit.onChange(builder, CompanyStep.this::startBuild);
+            insigniaGrid = new Grid(insigniaCells(), BADGE_COLUMNS, INSIGNIA_ASPECT, false);
+            picking = List.of(coloursCaption, colourTabs, colourGrid, insigniaCaption, fromFile, builder,
+                  insigniaGrid);
+
+            buildCaption = caption(getText("NewCampaign.company.insignia"));
+            built = new Composite();
+            List<String> partTitles = new ArrayList<>();
+            for (Part each : Part.values()) {
+                partTitles.add(each.title());
             }
+            partTabs = new TabRow(partTitles, () -> part.ordinal(), index -> part(Part.values()[index]),
+                  index -> true);
+            pieceGrid = new Grid(pieceCells(), BADGE_COLUMNS, PIECE_ASPECT, false);
+            cancel = chip(getText("NewCampaign.company.cancel"), "button-quiet");
+            UiKit.onChange(cancel, () -> build(false));
+            done = chip(getText("NewCampaign.company.done"), "button-secondary");
+            UiKit.onChange(done, () -> build(true));
+            building = List.of(buildCaption, built, partTabs, pieceGrid, cancel, done);
+
+            for (Actor actor : picking) {
+                addActor(actor);
+            }
+            for (Actor actor : building) {
+                addActor(actor);
+            }
+            mode();
             // Clicks on the locker are the locker's, not the map's under it
             addListener(new ClickListener());
         }
 
-        /** Shows the tabs that hold colours, and the icons offered. */
-        void offer() {
-            for (TabButton button : tabs) {
-                button.setVisible(!swatches.getOrDefault(button.tab, List.of()).isEmpty());
+        private UiButton chip(String text, String style) {
+            UiButton button = ui.button(style + UiTheme.COMPACT, null, ui.cased("button", text), null);
+            UiKit.size(button.getLabel(), UiTheme.CAPS_FONT, 12);
+            return button;
+        }
+
+        /** Shows what is chosen from now, or what an insignia is built of. */
+        void mode() {
+            for (Actor actor : picking) {
+                actor.setVisible(!CompanyStep.this.building);
             }
-            for (int i = 0; i < tiles.size(); i++) {
-                tiles.get(i).setVisible(i < emblems.size());
+            for (Actor actor : building) {
+                actor.setVisible(CompanyStep.this.building);
             }
+            refresh();
             place(getX(), getY(), getWidth(), getHeight());
         }
 
-        /** Scrolls the grid to the colours chosen, if the tab shown holds them, and reads what it shows. */
-        void reveal() {
-            grid.reveal();
+        void refresh() {
+            fromFile.setDisabled(importing);
+            done.setDisabled(composite == null);
+        }
+
+        /** Shows the tabs that hold colours, and the insignia offered. */
+        void offer() {
+            place(getX(), getY(), getWidth(), getHeight());
         }
 
         void place(float x, float y, float width, float height) {
             setBounds(MathUtils.round(x), MathUtils.round(y), width, height);
+            if (width <= 0 || height <= 0) {
+                return;
+            }
             float inner = width - 2 * LOCKER_PAD;
+            float captionY = MathUtils.round(height - LOCKER_PAD - coloursCaption.getPrefHeight());
+
             coloursCaption.pack();
-            coloursCaption.setPosition(LOCKER_PAD, MathUtils.round(height - LOCKER_PAD - coloursCaption.getHeight()));
-            float tabTop = coloursCaption.getY() - 10;
-            float tabX = LOCKER_PAD;
-            for (TabButton button : tabs) {
-                if (button.isVisible()) {
-                    button.place(tabX, tabTop);
-                    tabX += button.getWidth() + TAB_SPACE;
-                }
+            coloursCaption.setPosition(LOCKER_PAD, captionY);
+            colourTabs.place(LOCKER_PAD, captionY - 10, inner);
+            float insigniaHeight = insigniaGrid.measure(inner, INSIGNIA_ROWS);
+            insigniaGrid.place(LOCKER_PAD, LOCKER_PAD, inner, insigniaHeight);
+            float chipY = LOCKER_PAD + insigniaHeight + 12;
+            chipRow(chipY, inner, fromFile, builder);
+            insigniaCaption.pack();
+            insigniaCaption.setPosition(LOCKER_PAD,
+                  MathUtils.round(chipY + (CHIP_HEIGHT - insigniaCaption.getHeight()) / 2));
+            float gridTop = colourTabs.getY() - 14;
+            float gridBottom = chipY + CHIP_HEIGHT + SECTION_GAP;
+            colourGrid.measure(inner, 1);
+            float coloursHeight = colourGrid.whole(gridTop - gridBottom);
+            colourGrid.place(LOCKER_PAD, gridTop - coloursHeight, inner, coloursHeight);
+
+            buildCaption.pack();
+            buildCaption.setPosition(LOCKER_PAD, captionY);
+            built.setBounds(LOCKER_PAD, MathUtils.round(captionY - 10 - PREVIEW_HEIGHT), inner, PREVIEW_HEIGHT);
+            partTabs.place(LOCKER_PAD, built.getY() - 14, inner);
+            float half = (inner - 8) / 2;
+            cancel.setBounds(LOCKER_PAD, LOCKER_PAD, half, BUTTON_HEIGHT);
+            done.setBounds(LOCKER_PAD + half + 8, LOCKER_PAD, half, BUTTON_HEIGHT);
+            float piecesTop = partTabs.getY() - 14;
+            float piecesBottom = LOCKER_PAD + BUTTON_HEIGHT + SECTION_GAP;
+            pieceGrid.measure(inner, 1);
+            float piecesHeight = pieceGrid.whole(piecesTop - piecesBottom);
+            pieceGrid.place(LOCKER_PAD, piecesTop - piecesHeight, inner, piecesHeight);
+        }
+
+        /** Sets {@code buttons} in a row at {@code y}, the last at the right edge. */
+        private void chipRow(float y, float inner, UiButton... buttons) {
+            float right = LOCKER_PAD + inner;
+            for (int i = buttons.length - 1; i >= 0; i--) {
+                UiButton button = buttons[i];
+                float width = Math.max(button.getPrefWidth(), 72);
+                button.setBounds(MathUtils.round(right - width), MathUtils.round(y), width, CHIP_HEIGHT);
+                right -= width + 8;
             }
-            tabsBottom = tabTop - TAB_HEIGHT;
-            if (!underlinePlaced && tabs.get(tab.ordinal()).getWidth() > 0) {
-                underlineX = tabs.get(tab.ordinal()).getX();
-                underlineWidth = tabs.get(tab.ordinal()).getWidth();
-                underlinePlaced = true;
-            }
-            for (int i = 0; i < tiles.size(); i++) {
-                tiles.get(i).setBounds(LOCKER_PAD + i * (EMBLEM + 12), LOCKER_PAD, EMBLEM, EMBLEM);
-            }
-            iconCaption.pack();
-            iconCaption.setPosition(LOCKER_PAD, MathUtils.round(LOCKER_PAD + EMBLEM + 10));
-            float gridTop = tabsBottom - 14;
-            float gridRoom = gridTop - (iconCaption.getTop() + 22);
-            // The grid takes all the room it has, a row cut short at its foot showing there are more
-            float gridHeight = Math.max(CELL, gridRoom);
-            grid.setBounds(LOCKER_PAD, MathUtils.round(gridTop - gridHeight), inner, gridHeight);
-            grid.fit = (gridHeight + CELL_GAP) / (CELL + CELL_GAP);
-            grid.rows = Math.max(1, (int) grid.fit);
-            grid.reveal();
         }
 
         @Override
-        public void act(float delta) {
-            super.act(delta);
-            TabButton active = tabs.get(tab.ordinal());
-            underlineX = SetupColors.ease(underlineX, active.getX(), delta * 0.8f);
-            underlineWidth = SetupColors.ease(underlineWidth, active.getWidth(), delta * 0.8f);
+        public void draw(Batch batch, float parentAlpha) {
+            float x = getX();
+            float y = getY();
+            paint.rect(batch, SetupColors.PANEL, parentAlpha, x, y, getWidth(), getHeight());
+            paint.frame(batch, SetupColors.SUBTLE, parentAlpha, x, y, getWidth(), getHeight(), 1);
+            super.draw(batch, parentAlpha);
+        }
+    }
+
+    private Cells colourCells() {
+        return new Cells() {
+            private List<Swatch> shown() {
+                return swatches.getOrDefault(tab, List.of());
+            }
+
+            @Override
+            public int count() {
+                return shown().size();
+            }
+
+            @Override
+            public @Nullable Texture picture(int index) {
+                return CompanyStep.this.picture(shown().get(index).camouflage(), THUMB);
+            }
+
+            @Override
+            public boolean none(int index) {
+                return false;
+            }
+
+            @Override
+            public int chosen() {
+                return colours == null ? -1 : shown().indexOf(colours);
+            }
+
+            @Override
+            public void choose(int index) {
+                CompanyStep.this.choose(shown().get(index));
+            }
+
+            @Override
+            public void read(int from, int to) {
+                List<Camouflage> camouflages = new ArrayList<>();
+                for (Swatch swatch : shown().subList(from, to)) {
+                    camouflages.add(swatch.camouflage());
+                }
+                CompanyStep.this.read(camouflages, THUMB, true);
+            }
+        };
+    }
+
+    private Cells insigniaCells() {
+        return new Cells() {
+            @Override
+            public int count() {
+                return insignia.size() + 1;
+            }
+
+            @Override
+            public @Nullable Texture picture(int index) {
+                return index == 0 ? null : CompanyStep.this.picture(insignia.get(index - 1), THUMB);
+            }
+
+            @Override
+            public boolean none(int index) {
+                return index == 0;
+            }
+
+            @Override
+            public int chosen() {
+                return flown == null ? 0 : insignia.indexOf(flown) + 1;
+            }
+
+            @Override
+            public void choose(int index) {
+                fly(index == 0 ? null : insignia.get(index - 1));
+            }
+
+            @Override
+            public void read(int from, int to) {
+                CompanyStep.this.read(insignia.subList(Math.max(0, from - 1), Math.max(0, to - 1)), THUMB, false);
+            }
+        };
+    }
+
+    private Cells pieceCells() {
+        return new Cells() {
+            private List<FormationPieceIcon> shown() {
+                return pieces.getOrDefault(part, List.of());
+            }
+
+            @Override
+            public int count() {
+                return shown().size() + 1;
+            }
+
+            @Override
+            public @Nullable Texture picture(int index) {
+                return index == 0 ? null : CompanyStep.this.picture(shown().get(index - 1), THUMB);
+            }
+
+            @Override
+            public boolean none(int index) {
+                return index == 0;
+            }
+
+            @Override
+            public int chosen() {
+                FormationPieceIcon on = layers.get(part);
+                return on == null ? 0 : shown().indexOf(on) + 1;
+            }
+
+            @Override
+            public void choose(int index) {
+                piece(index == 0 ? null : shown().get(index - 1));
+            }
+
+            @Override
+            public void read(int from, int to) {
+                List<FormationPieceIcon> shown = shown();
+                CompanyStep.this.read(shown.subList(Math.max(0, from - 1), Math.max(0, to - 1)), THUMB, false);
+            }
+        };
+    }
+
+    /** The insignia being built, as it stands. */
+    private final class Composite extends Actor {
+        private @Nullable Texture shown;
+
+        Composite() {
+            setTouchable(Touchable.disabled);
         }
 
         @Override
@@ -1045,65 +1270,166 @@ final class CompanyStep extends Group {
             float y = getY();
             float width = getWidth();
             float height = getHeight();
-            paint.rect(batch, SetupColors.PANEL, parentAlpha, x, y, width, height);
+            paint.rect(batch, SetupColors.PLATE, parentAlpha, x, y, width, height);
             paint.frame(batch, SetupColors.SUBTLE, parentAlpha, x, y, width, height, 1);
-            paint.rect(batch, SetupColors.SUBTLE, parentAlpha, x + LOCKER_PAD, y + tabsBottom,
-                  width - 2 * LOCKER_PAD, 1);
-            paint.rect(batch, UiTheme.MINT, parentAlpha, x + underlineX, y + tabsBottom - 1, underlineWidth, 2);
-            super.draw(batch, parentAlpha);
+            if (composite == null) {
+                shown = null;
+                return;
+            }
+            // The last read stays until the next is, so a change does not blink
+            Texture now = picture(composite, PREVIEW_THUMB);
+            if (now != null) {
+                shown = now;
+            }
+            if (shown != null) {
+                fitted(batch, shown, parentAlpha, x + 10, y + 10, width - 20, height - 20);
+            }
         }
     }
 
-    /** A tab of colours, bright when it is shown. */
-    private final class TabButton extends Group {
-        private final Tab tab;
-        private final Label name;
-        private final ClickListener click;
-        private float lit;
-        private float hover;
+    /** What a grid shows: its cells' pictures, which is chosen, and how to choose one and read their pictures. */
+    private interface Cells {
+        int count();
 
-        TabButton(Tab tab) {
-            this.tab = tab;
+        @Nullable Texture picture(int index);
+
+        /** Whether the cell at {@code index} stands for none. */
+        boolean none(int index);
+
+        /** The index chosen, or -1 for none. */
+        int chosen();
+
+        void choose(int index);
+
+        /** Reads the pictures of the cells from {@code from} to before {@code to}. */
+        void read(int from, int to);
+    }
+
+    /** A row of tabs over a line, the one shown bright and underlined. */
+    private final class TabRow extends Group {
+        private final List<TabButton> buttons = new ArrayList<>();
+        private final IntSupplier active;
+        private final IntPredicate shown;
+        private float underlineX;
+        private float underlineWidth;
+        private boolean underlinePlaced;
+
+        TabRow(List<String> titles, IntSupplier active, IntConsumer pick, IntPredicate shown) {
+            this.active = active;
+            this.shown = shown;
             setTransform(false);
-            setTouchable(Touchable.enabled);
-            name = ui.label(tab.title(), "hud-button", 13, SetupColors.SECOND);
-            name.setTouchable(Touchable.disabled);
-            addActor(name);
-            click = new ClickListener() {
-                @Override
-                public void clicked(InputEvent event, float x, float y) {
-                    show(TabButton.this.tab);
-                }
-            };
-            addListener(click);
+            setTouchable(Touchable.childrenOnly);
+            for (int i = 0; i < titles.size(); i++) {
+                TabButton button = new TabButton(i, titles.get(i), pick);
+                buttons.add(button);
+                addActor(button);
+            }
         }
 
-        void place(float x, float top) {
-            name.pack();
-            name.setPosition(0, MathUtils.round(TAB_HEIGHT - 6 - name.getHeight()));
-            setBounds(MathUtils.round(x), MathUtils.round(top - TAB_HEIGHT), name.getWidth(), TAB_HEIGHT);
+        /** Lays the row out from its top left at ({@code x}, {@code top}), {@code width} wide. */
+        void place(float x, float top, float width) {
+            setBounds(MathUtils.round(x), MathUtils.round(top - TAB_HEIGHT), width, TAB_HEIGHT);
+            float at = 0;
+            for (int i = 0; i < buttons.size(); i++) {
+                TabButton button = buttons.get(i);
+                button.setVisible(shown.test(i));
+                if (button.isVisible()) {
+                    button.place(at);
+                    at += button.getWidth() + TAB_SPACE;
+                }
+            }
+            TabButton lit = buttons.get(active.getAsInt());
+            if (!underlinePlaced && lit.getWidth() > 0) {
+                underlineX = lit.getX();
+                underlineWidth = lit.getWidth();
+                underlinePlaced = true;
+            }
         }
 
         @Override
         public void act(float delta) {
             super.act(delta);
-            lit = SetupColors.ease(lit, CompanyStep.this.tab == tab ? 1 : 0, delta);
-            hover = SetupColors.ease(hover, click.isOver() ? 1 : 0, delta);
-            name.setColor(SetupColors.mix(SetupColors.SECOND, UiTheme.TEXT, Math.max(lit, hover)));
+            TabButton lit = buttons.get(active.getAsInt());
+            underlineX = SetupColors.ease(underlineX, lit.getX(), delta * 0.8f);
+            underlineWidth = SetupColors.ease(underlineWidth, lit.getWidth(), delta * 0.8f);
+        }
+
+        @Override
+        public void draw(Batch batch, float parentAlpha) {
+            float x = getX();
+            float y = getY();
+            paint.rect(batch, SetupColors.SUBTLE, parentAlpha, x, y, getWidth(), 1);
+            paint.rect(batch, UiTheme.MINT, parentAlpha, x + underlineX, y - 1, underlineWidth, 2);
+            super.draw(batch, parentAlpha);
+        }
+
+        /** A tab, bright when it is shown. */
+        private final class TabButton extends Group {
+            private final int index;
+            private final Label name;
+            private final ClickListener click;
+            private float lit;
+            private float hover;
+
+            TabButton(int index, String title, IntConsumer pick) {
+                this.index = index;
+                setTransform(false);
+                setTouchable(Touchable.enabled);
+                name = ui.label(title, "hud-button", 13, SetupColors.SECOND);
+                name.setTouchable(Touchable.disabled);
+                addActor(name);
+                click = new ClickListener() {
+                    @Override
+                    public void clicked(InputEvent event, float x, float y) {
+                        pick.accept(TabButton.this.index);
+                    }
+                };
+                addListener(click);
+            }
+
+            void place(float x) {
+                name.pack();
+                name.setPosition(0, MathUtils.round(TAB_HEIGHT - 6 - name.getHeight()));
+                setBounds(MathUtils.round(x), 0, name.getWidth(), TAB_HEIGHT);
+            }
+
+            @Override
+            public void act(float delta) {
+                super.act(delta);
+                lit = SetupColors.ease(lit, active.getAsInt() == index ? 1 : 0, delta);
+                hover = SetupColors.ease(hover, click.isOver() ? 1 : 0, delta);
+                name.setColor(SetupColors.mix(SetupColors.SECOND, UiTheme.TEXT, Math.max(lit, hover)));
+            }
         }
     }
 
-    /** The colours of the tab shown, a few rows at a time; the wheel scrolls it. */
+    /** Cells of pictures to choose from, a few rows at a time; the wheel scrolls it. */
     private final class Grid extends Actor {
+        private final Cells cells;
+        private final int columns;
+        /** How much wider than tall a cell is. */
+        private final float aspect;
+        /** Whether a picture is cut to fill its cell, rather than shown whole on a plate. */
+        private final boolean cover;
+        private final Label none;
+        private float cellWidth = CELL;
+        private float cellHeight = CELL;
         /** The rows shown whole, and the rows there is room for, a part of one included. */
-        private int rows = 3;
-        private float fit = 3;
+        private int rows = 1;
+        private float fit = 1;
         /** The row at the top, and where the grid has eased to on its way there, in rows. */
         private float top;
         private float scroll;
         private int hovered = -1;
 
-        Grid() {
+        Grid(Cells cells, int columns, float aspect, boolean cover) {
+            this.cells = cells;
+            this.columns = columns;
+            this.aspect = aspect;
+            this.cover = cover;
+            none = ui.label(UiTheme.upper(getText("NewCampaign.company.none")), "hud-caption", 10.5f,
+                  SetupColors.MUTED);
+            none.pack();
             setTouchable(Touchable.enabled);
             addListener(new InputListener() {
                 @Override
@@ -1135,9 +1461,8 @@ final class CompanyStep extends Group {
                 @Override
                 public void touchUp(InputEvent event, float x, float y, int pointer, int button) {
                     int index = at(x, y);
-                    List<Swatch> shown = swatches.getOrDefault(tab, List.of());
-                    if (index >= 0 && index < shown.size()) {
-                        choose(shown.get(index));
+                    if (index >= 0 && index < Grid.this.cells.count()) {
+                        Grid.this.cells.choose(index);
                     }
                 }
 
@@ -1150,12 +1475,28 @@ final class CompanyStep extends Group {
             });
         }
 
-        private int count() {
-            return swatches.getOrDefault(tab, List.of()).size();
+        /** Sizes the cells to {@code width}, room kept for the scroll bar, and returns how tall {@code count} rows are. */
+        float measure(float width, int count) {
+            cellWidth = (float) Math.floor((width - 10 - (columns - 1) * CELL_GAP) / columns);
+            cellHeight = MathUtils.round(cellWidth / aspect);
+            return count * cellHeight + (count - 1) * CELL_GAP;
+        }
+
+        /** Returns the height of as many whole rows as fit in {@code height}, at least one. */
+        float whole(float height) {
+            int count = Math.max(1, (int) ((height + CELL_GAP) / (cellHeight + CELL_GAP)));
+            return count * cellHeight + (count - 1) * CELL_GAP;
+        }
+
+        void place(float x, float y, float width, float height) {
+            setBounds(MathUtils.round(x), MathUtils.round(y), width, height);
+            fit = (height + CELL_GAP) / (cellHeight + CELL_GAP);
+            rows = Math.max(1, (int) fit);
+            reveal();
         }
 
         private float lastTop() {
-            return Math.max(0, (count() + COLUMNS - 1) / COLUMNS - fit);
+            return Math.max(0, (cells.count() + columns - 1) / columns - fit);
         }
 
         private void scrollTo(float row) {
@@ -1163,15 +1504,17 @@ final class CompanyStep extends Group {
             read();
         }
 
-        /** Scrolls to the colours chosen when this tab holds them, else to the top, and reads what it shows. */
+        /** Scrolls to the cell chosen, else keeps its place, and reads what it shows. */
         void reveal() {
-            List<Swatch> shown = swatches.getOrDefault(tab, List.of());
-            int index = colours == null ? -1 : shown.indexOf(colours);
+            if (getHeight() <= 0) {
+                return;
+            }
+            int index = cells.chosen();
             if (index < 0) {
                 scrollTo(top > lastTop() ? 0 : top);
                 return;
             }
-            int row = index / COLUMNS;
+            int row = index / columns;
             if (row < top) {
                 scrollTo(row);
             } else if (row + 1 > top + fit) {
@@ -1183,28 +1526,28 @@ final class CompanyStep extends Group {
 
         /** Reads the pictures of the rows shown, and of the rows either side. */
         private void read() {
-            List<Swatch> shown = swatches.getOrDefault(tab, List.of());
-            int from = Math.max(0, ((int) Math.floor(top) - 1) * COLUMNS);
-            int to = Math.min(shown.size(), ((int) Math.ceil(top) + rows + 2) * COLUMNS);
+            int from = Math.max(0, ((int) Math.floor(top) - 1) * columns);
+            int to = Math.min(cells.count(), ((int) Math.ceil(top) + rows + 2) * columns);
             if (from < to) {
-                readSwatches(shown.subList(from, to));
+                cells.read(from, to);
             }
         }
 
-        /** The index of the colours at ({@code x}, {@code y}), or -1 when none are there. */
+        /** The index of the cell at ({@code x}, {@code y}), or -1 when none is there. */
         private int at(float x, float y) {
-            float pitch = CELL + CELL_GAP;
-            if (x < 0 || y < 0 || x >= COLUMNS * pitch || y > getHeight()) {
+            float pitchX = cellWidth + CELL_GAP;
+            float pitchY = cellHeight + CELL_GAP;
+            if (x < 0 || y < 0 || x >= columns * pitchX || y > getHeight()) {
                 return -1;
             }
-            int column = (int) (x / pitch);
-            float down = getHeight() - y + scroll * pitch;
-            int row = (int) (down / pitch);
-            if (x - column * pitch > CELL || down - row * pitch > CELL) {
+            int column = (int) (x / pitchX);
+            float down = getHeight() - y + scroll * pitchY;
+            int row = (int) (down / pitchY);
+            if (x - column * pitchX > cellWidth || down - row * pitchY > cellHeight) {
                 return -1;
             }
-            int index = row * COLUMNS + column;
-            return index < count() ? index : -1;
+            int index = row * columns + column;
+            return index < cells.count() ? index : -1;
         }
 
         @Override
@@ -1218,43 +1561,39 @@ final class CompanyStep extends Group {
 
         @Override
         public void draw(Batch batch, float parentAlpha) {
-            List<Swatch> shown = swatches.getOrDefault(tab, List.of());
+            int count = cells.count();
+            int chosen = cells.chosen();
             float x = getX();
             float y = getY();
             float height = getHeight();
-            float pitch = CELL + CELL_GAP;
+            float pitchX = cellWidth + CELL_GAP;
+            float pitchY = cellHeight + CELL_GAP;
             batch.flush();
             // Room for the chosen cell's frame, which stands out of the cell
-            if (clipBegin(x - 3, y - 3, COLUMNS * pitch + 3, height + 6)) {
-                int first = Math.max(0, (int) Math.floor(scroll) * COLUMNS);
-                int last = Math.min(shown.size(), ((int) Math.ceil(scroll) + rows + 2) * COLUMNS);
+            if (clipBegin(x - 3, y - 3, columns * pitchX + 3, height + 6)) {
+                int first = Math.max(0, (int) Math.floor(scroll) * columns);
+                int last = Math.min(count, ((int) Math.ceil(scroll) + rows + 2) * columns);
                 for (int index = first; index < last; index++) {
-                    Swatch swatch = shown.get(index);
-                    int row = index / COLUMNS;
-                    float cellX = x + (index % COLUMNS) * pitch;
-                    float cellY = y + height - CELL - (row - scroll) * pitch;
-                    Texture texture = picture(swatch);
-                    if (texture != null) {
-                        paint.image(batch, texture, Color.WHITE, parentAlpha, cellX, cellY, CELL, CELL);
-                    } else {
-                        paint.rect(batch, SetupColors.PLATE, parentAlpha, cellX, cellY, CELL, CELL);
-                    }
-                    boolean chosen = swatch.equals(colours);
-                    if (chosen) {
-                        paint.frame(batch, SetupColors.BASE, parentAlpha, cellX + 2, cellY + 2, CELL - 4, CELL - 4,
-                              2);
-                        paint.frame(batch, UiTheme.MINT, parentAlpha, cellX - 3, cellY - 3, CELL + 6, CELL + 6, 2);
+                    int row = index / columns;
+                    float cellX = x + (index % columns) * pitchX;
+                    float cellY = y + height - cellHeight - (row - scroll) * pitchY;
+                    cell(batch, parentAlpha, index, cellX, cellY);
+                    if (index == chosen) {
+                        paint.frame(batch, SetupColors.BASE, parentAlpha, cellX + 2, cellY + 2, cellWidth - 4,
+                              cellHeight - 4, 2);
+                        paint.frame(batch, UiTheme.MINT, parentAlpha, cellX - 3, cellY - 3, cellWidth + 6,
+                              cellHeight + 6, 2);
                     } else if (index == hovered) {
-                        paint.frame(batch, UiTheme.TEXT, parentAlpha * 0.8f, cellX - 2, cellY - 2, CELL + 4,
-                              CELL + 4, 1);
+                        paint.frame(batch, UiTheme.TEXT, parentAlpha * 0.8f, cellX - 2, cellY - 2, cellWidth + 4,
+                              cellHeight + 4, 1);
                     } else {
-                        paint.frame(batch, SetupColors.SUBTLE, parentAlpha, cellX, cellY, CELL, CELL, 1);
+                        paint.frame(batch, SetupColors.SUBTLE, parentAlpha, cellX, cellY, cellWidth, cellHeight, 1);
                     }
                 }
                 batch.flush();
                 clipEnd();
             }
-            int allRows = (shown.size() + COLUMNS - 1) / COLUMNS;
+            int allRows = (count + columns - 1) / columns;
             if (allRows > fit) {
                 float trackX = x + getWidth() - 3;
                 paint.rect(batch, SetupColors.SUBTLE, parentAlpha, trackX, y, 2, height);
@@ -1263,54 +1602,20 @@ final class CompanyStep extends Group {
                 paint.rect(batch, SetupColors.SECOND, parentAlpha, trackX, thumbY, 2, thumb);
             }
         }
-    }
 
-    /** One of the icons the company can fly. */
-    private final class EmblemTile extends Actor {
-        private final int index;
-        private final ClickListener click;
-        private float hover;
-
-        EmblemTile(int index) {
-            this.index = index;
-            setTouchable(Touchable.enabled);
-            click = new ClickListener() {
-                @Override
-                public void clicked(InputEvent event, float x, float y) {
-                    if (EmblemTile.this.index < emblems.size()) {
-                        choose(emblems.get(EmblemTile.this.index));
-                    }
-                }
-            };
-            addListener(click);
-        }
-
-        @Override
-        public void act(float delta) {
-            super.act(delta);
-            hover = SetupColors.ease(hover, click.isOver() ? 1 : 0, delta);
-        }
-
-        @Override
-        public void draw(Batch batch, float parentAlpha) {
-            if (index >= emblems.size()) {
+        private void cell(Batch batch, float alpha, int index, float cellX, float cellY) {
+            Texture texture = cells.picture(index);
+            if (cover && texture != null) {
+                paint.image(batch, texture, Color.WHITE, alpha, cellX, cellY, cellWidth, cellHeight);
                 return;
             }
-            Emblem shown = emblems.get(index);
-            float x = getX();
-            float y = getY();
-            float size = getWidth();
-            boolean chosen = shown.equals(emblem);
-            paint.rect(batch, SetupColors.HOVER, parentAlpha * Math.max(hover, chosen ? 1 : 0), x, y, size, size);
-            Texture texture = picture(shown);
-            if (texture != null) {
-                paint.image(batch, texture, Color.WHITE, parentAlpha, x + 4, y + 4, size - 8, size - 8);
-            }
-            if (chosen) {
-                paint.frame(batch, UiTheme.MINT, parentAlpha, x - 3, y - 3, size + 6, size + 6, 2);
-            } else {
-                paint.frame(batch, SetupColors.mix(SetupColors.SUBTLE, UiTheme.TEXT, hover * 0.6f), parentAlpha, x,
-                      y, size, size, 1);
+            paint.rect(batch, SetupColors.PLATE, alpha, cellX, cellY, cellWidth, cellHeight);
+            if (cells.none(index)) {
+                none.setPosition(MathUtils.round(cellX + (cellWidth - none.getWidth()) / 2),
+                      MathUtils.round(cellY + (cellHeight - none.getHeight()) / 2));
+                none.draw(batch, alpha);
+            } else if (texture != null) {
+                fitted(batch, texture, alpha, cellX + 4, cellY + 4, cellWidth - 8, cellHeight - 8);
             }
         }
     }
@@ -1348,7 +1653,7 @@ final class CompanyStep extends Group {
                 @Override
                 public void touchUp(InputEvent event, float x, float y, int pointer, int button) {
                     held = false;
-                    float delta = Math.max(1 / 120f, com.badlogic.gdx.Gdx.graphics.getDeltaTime());
+                    float delta = Math.max(1 / 120f, Gdx.graphics.getDeltaTime());
                     spin = MathUtils.clamp(-lastDrag / delta, -720, 720);
                     lastDrag = 0;
                 }

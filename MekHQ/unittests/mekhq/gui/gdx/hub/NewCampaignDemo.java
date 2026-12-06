@@ -77,6 +77,7 @@ public final class NewCampaignDemo {
     private static final int ALLEGIANCE = 1;
     private static final int HOME = 2;
     private static final int COMPANY = 3;
+    private static final int INSIGNIA = 4;
     private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
           new Shot("era-3025", 3025, ERA, null),
           new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
@@ -84,7 +85,8 @@ public final class NewCampaignDemo {
           new Shot("allegiance-3025", 3025, ALLEGIANCE, null), new Shot("allegiance-3052-fc", 3052, ALLEGIANCE, "FC"),
           new Shot("home-3052", 3052, HOME, null), new Shot("home-3052-dc", 3052, HOME, "DC"),
           new Shot("home-3052-far", 3052, HOME, null, "Tharkad"), new Shot("company-3052", 3052, COMPANY, null),
-          new Shot("company-3052-cw", 3052, COMPANY, "CW"), new Shot("company-3025-fs", 3025, COMPANY, "FS"));
+          new Shot("company-3052-cw", 3052, COMPANY, "CW"), new Shot("company-3025-fs", 3025, COMPANY, "FS"),
+          new Shot("company-3052-build", 3052, INSIGNIA, "LA"));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
     private static final int TIMEOUT = 1200;
@@ -184,9 +186,12 @@ public final class NewCampaignDemo {
                     if (taken.world() != null && settled > 0) {
                         screen.pointHome(taken.world());
                     }
-                } else if (taken.page() == COMPANY && frames >= 2) {
+                } else if (taken.page() >= COMPANY && frames >= 2) {
                     screen.showHome(taken.faction());
                     screen.showCompany();
+                    if (taken.page() == INSIGNIA && frames == 2) {
+                        screen.buildInsignia();
+                    }
                 }
                 screen.render();
                 frames++;
