@@ -64,7 +64,14 @@ import mekhq.gui.model.view.StarMap;
 public final class NewCampaignDemo {
     private static final int WIDTH = 1440;
     private static final int HEIGHT = 896;
-    private static final int[] YEARS = { 3025, 2750, 3052, 3151 };
+    /** The shots taken: a year shown on the era step, or with a faction (null for the mercenaries) on the next. */
+    private record Shot(String name, int year, boolean allegiance, String faction) {
+    }
+
+    private static final List<Shot> SHOTS = List.of(new Shot("era-3025", 3025, false, null),
+          new Shot("era-2750", 2750, false, null), new Shot("era-3052", 3052, false, null),
+          new Shot("era-3151", 3151, false, null), new Shot("allegiance-3052", 3052, true, "CW"),
+          new Shot("allegiance-3025", 3025, true, null), new Shot("allegiance-3052-fc", 3052, true, "FC"));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
     private static final int TIMEOUT = 1200;
@@ -135,12 +142,16 @@ public final class NewCampaignDemo {
                     screen.render();
                     return;
                 }
-                if (shot >= YEARS.length) {
+                if (shot >= SHOTS.size()) {
                     Gdx.app.exit();
                     return;
                 }
+                Shot taken = SHOTS.get(shot);
                 if (frames == 0) {
-                    screen.showYear(YEARS[shot]);
+                    screen.showYear(taken.year());
+                }
+                if (taken.allegiance() && frames >= 2) {
+                    screen.showAllegiance(taken.faction());
                 }
                 screen.render();
                 frames++;
@@ -148,8 +159,8 @@ public final class NewCampaignDemo {
                     settled++;
                 }
                 if (settled >= SETTLE || frames >= TIMEOUT) {
-                    capture(new File(out, "era-" + YEARS[shot] + ".png"));
-                    System.out.println("Snapshot " + YEARS[shot] + (settled >= SETTLE ? "" : " (timed out)"));
+                    capture(new File(out, taken.name() + ".png"));
+                    System.out.println("Snapshot " + taken.name() + (settled >= SETTLE ? "" : " (timed out)"));
                     shot++;
                     frames = 0;
                     settled = 0;

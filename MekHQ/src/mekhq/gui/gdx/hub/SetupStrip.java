@@ -72,6 +72,8 @@ final class SetupStrip extends Group {
     private final float[] dots = new float[STEPS.size()];
     private int current;
     private float top;
+    /** Seconds since the strip was made, for the caret's blink. */
+    private float blink;
 
     SetupStrip(UiKit ui, SetupPaint paint, IntConsumer jump) {
         this.paint = paint;
@@ -96,8 +98,9 @@ final class SetupStrip extends Group {
     }
 
     /**
-     * Shows step {@code step} as the current one, the ones before finished with the choices {@code chosen} in them,
-     * one per step, and lays the strip out from ({@code x}, {@code top}).
+     * Shows step {@code step} as the current one, the ones before finished, with the choices {@code chosen} in them,
+     * one per step, and lays the strip out from ({@code x}, {@code top}). A choice for the current step shows as the
+     * one it will make, in the accent.
      */
     void show(int step, List<String> chosen, float x, float top) {
         current = step;
@@ -112,7 +115,8 @@ final class SetupStrip extends Group {
             float left = at + NAME_GAP;
             name.setPosition(MathUtils.round(left), MathUtils.round(top - NAME_Y - name.getHeight()));
             Label value = values[i];
-            value.setText(i < step && i < chosen.size() ? chosen.get(i) : "");
+            value.setText(i <= step && i < chosen.size() ? chosen.get(i) : "");
+            value.setColor(i == step ? UiTheme.MINT : UiTheme.TEXT);
             value.pack();
             value.setPosition(MathUtils.round(left), MathUtils.round(top - VALUE_Y - value.getHeight()));
             at = left + Math.max(name.getPrefWidth(), value.getText().length() == 0 ? 0 : value.getPrefWidth())
@@ -134,7 +138,14 @@ final class SetupStrip extends Group {
             }
         }
         float left = dots[current] + NAME_GAP;
-        paint.rect(batch, UiTheme.MINT, parentAlpha, left, top - LINE_Y - 1, 18, 2);
+        Label pending = values[current];
+        if (pending.getText().length() == 0) {
+            paint.rect(batch, UiTheme.MINT, parentAlpha, left, top - LINE_Y - 1, 18, 2);
+        } else if (blink % 1.1f < 0.7f) {
+            // A caret after the choice being made, as if it were still being written in
+            paint.rect(batch, UiTheme.MINT, parentAlpha, pending.getX() + pending.getPrefWidth() + 2,
+                  pending.getY() + 1, 1, pending.getHeight() - 2);
+        }
         super.draw(batch, parentAlpha);
     }
 
@@ -142,6 +153,7 @@ final class SetupStrip extends Group {
     @Override
     public void act(float delta) {
         super.act(delta);
+        blink += delta;
         for (int i = 0; i < current; i++) {
             names[i].setColor(clicks[i].isOver() ? UiTheme.TEXT : SetupColors.SECOND);
         }

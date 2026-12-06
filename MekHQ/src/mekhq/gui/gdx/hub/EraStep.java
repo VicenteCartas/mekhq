@@ -410,18 +410,19 @@ final class EraStep extends Group {
 
     @Override
     public void draw(Batch batch, float parentAlpha) {
+        float alpha = parentAlpha * getColor().a;
         // Darker pools behind the heading and the told era, so their text reads over the map's borders and names
-        paint.spot(batch, SetupColors.BASE, parentAlpha * 0.85f, (getWidth() - 1100) / 2,
+        paint.spot(batch, SetupColors.BASE, alpha * 0.85f, (getWidth() - 1100) / 2,
               heading.getY() + heading.getHeight() - 200, 1100, 300);
-        paint.spot(batch, SetupColors.BASE, parentAlpha * 0.95f, -460, detailTop - 300, 1560, 380);
+        paint.spot(batch, SetupColors.BASE, alpha * 0.95f, -460, detailTop - 300, 1560, 380);
         Card shown = cards.get(era);
         if (shown.emblem != null) {
             float x = MARGIN;
             float y = detailTop - 10 - EMBLEM;
             float pad = EMBLEM * SetupImages.GLOW_PAD;
-            paint.image(batch, shown.glow, UiTheme.MINT, parentAlpha * 0.55f * told, x - pad, y - pad,
+            paint.image(batch, shown.glow, UiTheme.MINT, alpha * 0.55f * told, x - pad, y - pad,
                   EMBLEM + 2 * pad, EMBLEM + 2 * pad);
-            paint.image(batch, shown.emblem, SetupColors.INVERSE, parentAlpha * told, x, y, EMBLEM, EMBLEM);
+            paint.image(batch, shown.emblem, SetupColors.INVERSE, alpha * told, x, y, EMBLEM, EMBLEM);
         }
         super.draw(batch, parentAlpha);
     }

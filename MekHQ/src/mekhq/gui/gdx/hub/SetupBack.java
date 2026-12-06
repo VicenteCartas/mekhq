@@ -47,8 +47,9 @@ import megamek.client.ui.gdx.UiKit;
 import megamek.client.ui.gdx.UiTheme;
 
 /**
- * The plate in the new-campaign flow's top left corner that leaves it for the main menu, as Escape does: a dark
- * plate with corner ticks holding a chevron and the menu's name, one row as tall as the step strip beside it.
+ * The plate in the new-campaign flow's top left corner that goes back a step, or on the first leaves the flow for the
+ * main menu, as Escape does: a dark plate with corner ticks holding a chevron and where it goes, one row as tall as
+ * the step strip beside it.
  */
 final class SetupBack extends Group {
     static final float HEIGHT = 32;
@@ -61,6 +62,7 @@ final class SetupBack extends Group {
 
     private final SetupPaint paint;
     private final Image chevron;
+    private final Label name;
     private final ClickListener click;
     private float hover;
 
@@ -68,7 +70,7 @@ final class SetupBack extends Group {
         this.paint = paint;
         setTouchable(Touchable.enabled);
         chevron = ui.icon("chevron-left", CHEVRON, UiTheme.TEXT);
-        Label name = ui.label(getText("NewCampaign.back"), "hud-medium", 12, UiTheme.TEXT);
+        name = ui.label(getText("NewCampaign.back"), "hud-medium", 12, UiTheme.TEXT);
         for (Actor actor : new Actor[] { chevron, name }) {
             actor.setTouchable(Touchable.disabled);
             addActor(actor);
@@ -82,6 +84,12 @@ final class SetupBack extends Group {
         addListener(click);
         chevron.setSize(CHEVRON, CHEVRON);
         chevron.setPosition(LEFT, (HEIGHT - CHEVRON) / 2);
+        label(name.getText().toString());
+    }
+
+    /** Names where the plate goes back to, and fits the plate to it. */
+    void label(String text) {
+        name.setText(text);
         name.pack();
         name.setPosition(LEFT + CHEVRON + SPACE, MathUtils.round((HEIGHT - name.getHeight()) / 2));
         setSize(MathUtils.round(name.getX() + name.getWidth() + RIGHT), HEIGHT);

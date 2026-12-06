@@ -245,6 +245,8 @@ final class StarMapView {
     private float adminIn;
     private @Nullable Borders.Holding spotHeld;
     private @Nullable Borders.Holding spotRival;
+    /** The short name of the realm lit in the cursor's stead, or null to light the one under the cursor. */
+    private @Nullable String litRealm;
     /** How strongly ground must be disputed for the hover card to call it contested; the stripes start here too. */
     private static final float DISPUTED_ABOVE = 0.3f;
     /** The tilt the camera is easing to, in degrees; NaN when it isn't. */
@@ -684,6 +686,14 @@ final class StarMapView {
     /** Whether the realms' administrative regions show. */
     boolean admin() {
         return adminShown;
+    }
+
+    /**
+     * Lights the realm of the faction {@code code}, as the cursor would over its territory, whatever the cursor is
+     * over; null hands the spotlight back to the cursor.
+     */
+    void spotlightRealm(@Nullable String code) {
+        litRealm = code;
     }
 
     /** How many settled systems on screen the lens rates at each level, from 1 to its levels; empty without one. */
@@ -1412,7 +1422,18 @@ final class StarMapView {
         StarMap.Star over = star(hovered);
         // Over a system the realm it lies in lights up too, but the card stays the system's
         boolean atStar = over != null;
-        if (showing != null && pointX >= 0 && pressButton < 0 && !flying && lens == null
+        String lit = litRealm;
+        if (lit != null) {
+            atStar = false;
+            List<Borders.Realm> realms = showing == null ? List.of() : showing.realms();
+            for (int i = 0; i < realms.size(); i++) {
+                if (realms.get(i).shortName().equals(lit)) {
+                    held = showing.holding(i);
+                    wanted = held == null ? 0 : i + 1;
+                    break;
+                }
+            }
+        } else if (showing != null && pointX >= 0 && pressButton < 0 && !flying && lens == null
               && (atStar || ground(pointX, pointY, scratch))) {
             InfluenceMap land = showing.land();
             int column = land.column(atStar ? (float) over.x() : scratch.x);
