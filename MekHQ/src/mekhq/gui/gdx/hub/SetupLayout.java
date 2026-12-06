@@ -49,7 +49,7 @@ final class SetupLayout {
     private static final float HEADING_TOP = 92;
     private static final float SUBTITLE_TOP = 144;
     /** The button's bottom above the stage's, its height and the narrowest it gets. */
-    static final float ACTION_BOTTOM = 374;
+    static final float ACTION_BOTTOM = 336;
     private static final float ACTION_HEIGHT = 48;
     private static final float ACTION_WIDTH = 308;
     /** From the button's bottom to the status under it. */

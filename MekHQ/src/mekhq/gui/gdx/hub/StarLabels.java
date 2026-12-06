@@ -33,7 +33,9 @@
 package mekhq.gui.gdx.hub;
 
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -69,8 +71,9 @@ final class StarLabels implements Disposable {
     /** How far apart a realm name's letters sit, and its lines, as shares of its size. */
     private static final float TRACKING = 0.35f;
     private static final float REALM_LEADING = 1.35f;
-    /** The ways a realm's name may move off its middle to keep clear, x and y, as shares of how far it may go. */
-    private static final float[] NUDGES = { 0, 0, 0, 1, 0, -1, 1, 0, -1, 0, 1, 1, -1, 1, 1, -1, -1, -1 };
+    /** How fast, a share a second, a realm's name fades in when it has room and out when it loses it. */
+    private static final float REALM_FADE = 3;
+    private static final String EMBLEM_KEY = "#emblem";
     /** A realm's emblem's size, how strong it shows against the realm's name, and its gap below the name. */
     private static final float EMBLEM_SIZE = 46;
     private static final float EMBLEM_ALPHA = 0.85f;
@@ -92,6 +95,8 @@ final class StarLabels implements Disposable {
     private final FloatArray realms = new FloatArray();
     /** The boxes this frame's names keep out of. */
     private final FloatArray kept = new FloatArray();
+    /** How far each realm's name has faded in, by name, 0 to 1. */
+    private final Map<String, Float> realmShown = new HashMap<>();
 
     StarLabels(UiTheme theme) {
         for (int i = 0; i < SIZES.length; i++) {
@@ -124,22 +129,21 @@ final class StarLabels implements Disposable {
         year = date == null ? 0 : date.getYear();
         batch.setProjectionMatrix(stage.getCamera().combined);
         batch.begin();
-        view.realmNames((name, code, rgb, xs, ys, count, span, alpha) -> realm(stage, name, code, rgb, xs, ys, count,
-              span, alpha));
+        view.realmNames((name, code, rgb, x, y, span, alpha) -> realm(stage, name, code, rgb, x, y, span, alpha));
         view.labels((star, x, y, tier, alpha, wanted) -> write(stage, star, x, y, tier, alpha, wanted));
         batch.end();
     }
 
     /**
-     * Writes a realm's name in wide-tracked capitals centred on (x, y), faint, in its colour; it fades away when it
-     * would run far past its territory, breaking onto two lines first, and moves a little within it to keep clear of
-     * the page and the other realms' names. The faction's emblem, once read, hangs under the name.
+     * Writes a realm's name in wide-tracked capitals, faint, in its colour, with the faction's emblem, once read, under
+     * it, the two centred on (x, y) in the middle of its territory. A name that would run far past its territory
+     * breaks onto two lines, then fades away; one that would cross the page or a larger realm's name fades out where
+     * it stands, so no name ever moves over the map.
      */
-    private void realm(Stage stage, String name, String code, int rgb, float[] xs, float[] ys, int count, float span,
-          float alpha) {
+    private void realm(Stage stage, String name, String code, int rgb, float x, float y, float span, float alpha) {
         String text = name.toUpperCase(Locale.ROOT);
         float scale = stage.getWidth() / Math.max(1, Gdx.graphics.getWidth());
-        float room = span * scale * 2.2f;
+        float room = span * scale;
         String[] lines = { text };
         float width = tracked(text);
         float fits = fits(room, width);
@@ -153,65 +157,59 @@ final class StarLabels implements Disposable {
                 fits = fits(room, brokenWidth);
             }
         }
-        float strength = alpha * fits;
-        if (strength < 0.01f) {
+        Texture emblem = year == 0 ? null : emblems.emblem(code, year);
+        float nameHeight = REALM_SIZE + (lines.length - 1) * REALM_SIZE * REALM_LEADING;
+        float block = nameHeight + (emblem == null ? 0 : EMBLEM_GAP + EMBLEM_SIZE);
+        stage.screenToStageCoordinates(at.set(x, y));
+        float middle = at.x;
+        float top = at.y + block / 2;
+        float left = middle - width / 2;
+        float emblemLeft = middle - EMBLEM_SIZE / 2;
+        boolean free = fits > 0 && clear(kept, left, top - nameHeight, left + width, top)
+              && clear(realms, left - REALM_SIZE, top - block - REALM_SIZE, left + width + REALM_SIZE, top + REALM_SIZE);
+        boolean emblemFree = free && emblem != null
+              && clear(kept, emblemLeft, top - block, emblemLeft + EMBLEM_SIZE, top - nameHeight);
+        float strength = alpha * fits * fade(name, free);
+        float emblemStrength = alpha * fits * fade(name + EMBLEM_KEY, emblemFree);
+        if (free) {
+            realms.addAll(left, top - block, left + width, top);
+        }
+        if (strength < 0.01f && emblemStrength < 0.01f) {
             return;
         }
         tint.set(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1);
         tint.lerp(Color.WHITE, 0.35f);
         tint.a = REALM_ALPHA * strength;
         realmFont.setColor(tint);
-        // Below one of the realm's central systems, clear of its capital's name
-        float middle = 0;
-        float top = 0;
-        float nameHeight = REALM_SIZE + (lines.length - 1) * REALM_SIZE * REALM_LEADING;
-        float block = nameHeight + EMBLEM_GAP + EMBLEM_SIZE;
-        float reach = Math.min(room * 0.3f, 160);
-        boolean found = false;
-        for (int anchor = 0; anchor < count && !found; anchor++) {
-            stage.screenToStageCoordinates(at.set(xs[anchor], ys[anchor]));
-            for (int i = 0; i < NUDGES.length && !found; i += 2) {
-                float tryX = at.x + NUDGES[i] * reach;
-                float tryY = at.y - REALM_SIZE * 1.3f + NUDGES[i + 1] * reach * 0.6f;
-                float x0 = tryX - width / 2;
-                if (clear(kept, x0, tryY - block, x0 + width, tryY)
-                      && clear(realms, x0 - REALM_SIZE, tryY - block - REALM_SIZE, x0 + width + REALM_SIZE,
-                      tryY + REALM_SIZE)) {
-                    middle = tryX;
-                    top = tryY;
-                    found = true;
-                }
-            }
-        }
-        if (!found) {
-            return;
-        }
-        if (strength > 0.3f) {
-            realms.addAll(middle - width / 2, top - nameHeight, middle + width / 2, top);
-        }
         float tracking = REALM_SIZE * TRACKING;
         float baseline = top;
         for (String line : lines) {
-            float left = middle - tracked(line) / 2;
+            float lineLeft = middle - tracked(line) / 2;
             for (int i = 0; i < line.length(); i++) {
                 layout.setText(realmFont, line, i, i + 1, tint, 0, Align.left, false, null);
-                realmFont.draw(batch, layout, left, baseline);
-                left += layout.width + tracking;
+                realmFont.draw(batch, layout, lineLeft, baseline);
+                lineLeft += layout.width + tracking;
             }
             baseline -= REALM_SIZE * REALM_LEADING;
         }
-        Texture emblem = year == 0 ? null : emblems.emblem(code, year);
-        if (emblem != null) {
+        if (emblem != null && emblemStrength >= 0.01f) {
             float emblemTop = top - nameHeight - EMBLEM_GAP;
-            float emblemLeft = middle - EMBLEM_SIZE / 2;
-            if (strength > 0.3f) {
-                realms.addAll(emblemLeft, emblemTop - EMBLEM_SIZE, emblemLeft + EMBLEM_SIZE, emblemTop);
-            }
-            tint.a = REALM_ALPHA * EMBLEM_ALPHA * strength;
+            tint.a = REALM_ALPHA * EMBLEM_ALPHA * emblemStrength;
             batch.setColor(tint);
             batch.draw(emblem, emblemLeft, emblemTop - EMBLEM_SIZE, EMBLEM_SIZE, EMBLEM_SIZE);
             batch.setColor(Color.WHITE);
         }
+    }
+
+    /**
+     * Steps how far the name or emblem under {@code key} has faded in toward shown when {@code free}, else hidden,
+     * and returns it eased.
+     */
+    private float fade(String key, boolean free) {
+        float step = REALM_FADE * Math.min(Gdx.graphics.getDeltaTime(), 0.1f);
+        float shown = MathUtils.clamp(realmShown.getOrDefault(key, 0f) + (free ? step : -step), 0, 1);
+        realmShown.put(key, shown);
+        return shown * shown * (3 - 2 * shown);
     }
 
     /** How wide {@code text} runs in the realms' wide-tracked capitals. */
@@ -225,9 +223,12 @@ final class StarLabels implements Disposable {
         return width;
     }
 
-    /** How fully a name {@code width} wide shows over a territory with {@code room} to hold it, 0 to 1. */
+    /**
+     * How fully a name {@code width} wide shows over a territory {@code room} wide where it sits, 0 to 1: fully while
+     * it runs a little past the edges, not at all once it runs far past them.
+     */
     private static float fits(float room, float width) {
-        return MathUtils.clamp((room - width * 0.6f) / (width * 0.5f), 0, 1);
+        return MathUtils.clamp((room - width * 0.7f) / (width * 0.25f), 0, 1);
     }
 
     /** The space nearest the middle of {@code text}, where it breaks onto two lines, or -1 when it has none. */

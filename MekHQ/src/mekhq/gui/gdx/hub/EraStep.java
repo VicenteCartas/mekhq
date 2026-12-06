@@ -115,7 +115,7 @@ final class EraStep extends Group {
     /** The cards' bottom above the screen's. */
     private static final float CARD_BOTTOM = 44;
     /** The told era's top above the cards' top, and its emblem. */
-    private static final float DETAIL = 214;
+    private static final float DETAIL = 186;
     private static final float EMBLEM = 120;
     private static final float CARD_EMBLEM = 56;
     /** Where the told era's text starts, and the most its flavour runs across. */
@@ -363,7 +363,7 @@ final class EraStep extends Group {
         flavour.setWidth(flavourWidth);
         flavour.setPosition(TEXT_X, MathUtils.round(detailTop - 62 - flavour.getHeight()));
         chips.pack();
-        chips.setPosition(TEXT_X, MathUtils.round(detailTop - 116 - CHIP_HEIGHT));
+        chips.setPosition(TEXT_X, MathUtils.round(detailTop - 126 - CHIP_HEIGHT));
         stepper.setPosition(TEXT_X + chips.getWidth() + (chipButtons.isEmpty() ? 0 : 6), chips.getY());
     }
 

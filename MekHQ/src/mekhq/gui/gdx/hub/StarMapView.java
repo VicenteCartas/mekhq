@@ -115,18 +115,17 @@ final class StarMapView {
     /** Takes the realms' names to write large over their territory; x and y are input coordinates. */
     interface RealmNames {
         /**
-         * Writes {@code name} centred on the first of the {@code count} places (xs, ys) with room for it, at
-         * {@code alpha} of its strength, in its realm's colour {@code rgb}; its territory spans about {@code span}
-         * pixels either side.
+         * Writes {@code name} centred on (x, y) at {@code alpha} of its strength, in its realm's colour {@code rgb};
+         * its territory runs about {@code span} pixels across there.
          */
-        void realm(String name, String code, int rgb, float[] xs, float[] ys, int count, float span, float alpha);
+        void realm(String name, String code, int rgb, float x, float y, float span, float alpha);
     }
 
     /**
-     * A realm's name and where it may go: by the middle of each of its dense clusters, the densest first, as x, y
-     * pairs in {@code anchors}; its territory {@code spread} wide.
+     * A realm's name and where it goes: at (x, y) light years, the middle of its widest ground, which runs about
+     * {@code room} light years across there.
      */
-    record RealmName(String name, String code, int rgb, float[] anchors, float spread) {
+    record RealmName(String name, String code, int rgb, float x, float y, float room) {
     }
 
     /** The holotable's, so its dive ends on the very view the map opens with. */
@@ -171,12 +170,12 @@ final class StarMapView {
     private static final float REACH_SPEED = 90;
     /** The reach's colours by jump, from the first. */
     private static final int[] REACH_COLOURS = { 0x7FF5FF, 0x58C8FF, 0x7A8CFF, 0xA070F0 };
-    /** The widest, in light years, a realm's systems are taken to spread when fitting its name over them. */
-    private static final double REALM_SCATTERED = 260;
-    /** How near, in light years, a realm's systems lie to count toward the densest cluster its name sits over. */
-    private static final double REALM_CORE = 120;
-    /** The most dense clusters a realm's name may sit over, the first with room taking it. */
-    private static final int REALM_ANCHORS = 3;
+    /** How long against its height the band a realm's name sits in is sought, and how finely, in light years. */
+    private static final float REALM_ASPECT = 2.2f;
+    private static final float REALM_SEARCH = 6;
+    /** How quickly a realm's name eases to its new place when the date shown changes. */
+    private static final float REALM_EASE = 5;
+    private static final String INDEPENDENT = "IND";
     /** How far from a system, in pixels, the cursor may be to pick it. */
     static final float PICK_RADIUS = 14;
     /** How far a press may move, in pixels, and still be a click. */
@@ -259,8 +258,8 @@ final class StarMapView {
     /** The short name of the realm lit in the cursor's stead, or null to light the one under the cursor. */
     private @Nullable String litRealm;
     /** Whether only the realms are named, at any distance, and no system. */
-    private final float[] anchorX = new float[REALM_ANCHORS];
-    private final float[] anchorY = new float[REALM_ANCHORS];
+    /** Where each realm's name is now, by name: x, y and room, easing to its place on a new date. */
+    private final Map<String, float[]> realmPlaces = new HashMap<>();
     private boolean realmsOnly;
     /** How strongly ground must be disputed for the hover card to call it contested; the stripes start here too. */
     private static final float DISPUTED_ABOVE = 0.3f;
@@ -989,118 +988,81 @@ final class StarMapView {
             return;
         }
         float pixels = pixelsPerLightYear();
+        float ease = 1 - (float) Math.exp(-REALM_EASE * Math.min(Gdx.graphics.getDeltaTime(), 0.1f));
         for (RealmName realm : realmNames) {
-            float[] anchors = realm.anchors();
-            int count = anchors.length / 2;
-            for (int i = 0; i < count; i++) {
-                Vector3 at = camera.project(world(anchors[i * 2], anchors[i * 2 + 1], scratch));
-                anchorX[i] = at.x;
-                anchorY[i] = camera.viewportHeight - at.y;
-            }
-            names.realm(realm.name(), realm.code(), realm.rgb(), anchorX, anchorY, count, realm.spread() * pixels,
-                  alpha * alpha * (3 - 2 * alpha));
+            float[] place = realmPlaces.computeIfAbsent(realm.name(),
+                  name -> new float[] { realm.x(), realm.y(), realm.room() });
+            place[0] += (realm.x() - place[0]) * ease;
+            place[1] += (realm.y() - place[1]) * ease;
+            place[2] += (realm.room() - place[2]) * ease;
+            Vector3 at = camera.project(world(place[0], place[1], scratch));
+            names.realm(realm.name(), realm.code(), realm.rgb(), at.x, camera.viewportHeight - at.y,
+                  place[2] * pixels, alpha * alpha * (3 - 2 * alpha));
         }
     }
 
     /**
-     * The realms with at least {@link #REALM_SYSTEMS} settled systems of {@code all} lying close together, each to be
-     * named by the settled system nearest the middle of one of its dense clusters, so a realm split in two, or with
-     * worlds strewn far off, is still named over its heart. The largest realms come first.
+     * The realms of {@code borders} holding at least {@link #REALM_SYSTEMS} systems, the largest first, each to be
+     * named in the middle of its widest ground: the place inside its territory from which a band
+     * {@link #REALM_ASPECT} times as long as it is tall stretches furthest east and west and still keeps clear of its
+     * edges. A realm split in two is named over its larger half.
      */
-    static List<RealmName> realmNames(List<StarMap.Star> all) {
-        Map<String, List<StarMap.Star>> realms = new HashMap<>();
-        for (StarMap.Star star : all) {
-            if (star.settled() && !star.faction().isBlank()) {
-                realms.computeIfAbsent(star.faction(), name -> new ArrayList<>()).add(star);
+    static List<RealmName> realmNames(@Nullable Borders borders) {
+        if (borders == null) {
+            return List.of();
+        }
+        InfluenceMap land = borders.land();
+        List<Borders.Realm> realms = borders.realms();
+        int width = land.width();
+        int height = land.height();
+        float texel = land.texel();
+        float[] best = new float[realms.size() + 1];
+        int[] bestColumn = new int[best.length];
+        int[] bestRow = new int[best.length];
+        int stride = Math.max(1, Math.round(REALM_SEARCH / texel));
+        for (int row = 0; row < height; row += stride) {
+            for (int column = 0; column < width; column += stride) {
+                int owner = land.owner(column, row);
+                if (owner <= 0 || owner >= best.length) {
+                    continue;
+                }
+                float clear = land.distance(column, row);
+                for (int step = 1; clear > best[owner] && step * texel <= REALM_ASPECT * clear; step++) {
+                    clear = Math.min(clear, Math.min(inside(land, owner, column - step, row),
+                          inside(land, owner, column + step, row)));
+                }
+                if (clear > best[owner]) {
+                    best[owner] = clear;
+                    bestColumn[owner] = column;
+                    bestRow[owner] = row;
+                }
             }
         }
-        double near = REALM_CORE * REALM_CORE;
-        double reach = 4 * near;
+        List<Integer> named = new ArrayList<>();
+        for (int owner = 1; owner < best.length; owner++) {
+            Borders.Holding holding = borders.holding(owner - 1);
+            if (best[owner] > 0 && holding != null && holding.systems() >= REALM_SYSTEMS
+                  && !INDEPENDENT.equals(realms.get(owner - 1).shortName())) {
+                named.add(owner);
+            }
+        }
+        named.sort(Comparator.comparingInt((Integer owner) -> borders.holding(owner - 1).systems()).reversed());
         List<RealmName> names = new ArrayList<>();
-        // The largest first, so they keep their place when names crowd
-        List<Map.Entry<String, List<StarMap.Star>>> largest = new ArrayList<>(realms.entrySet());
-        largest.sort((a, b) -> Integer.compare(b.getValue().size(), a.getValue().size()));
-        for (Map.Entry<String, List<StarMap.Star>> entry : largest) {
-            List<StarMap.Star> stars = entry.getValue();
-            if (stars.size() < REALM_SYSTEMS) {
-                continue;
-            }
-            int[] neighbours = new int[stars.size()];
-            Integer[] densest = new Integer[stars.size()];
-            for (int i = 0; i < stars.size(); i++) {
-                densest[i] = i;
-                for (StarMap.Star other : stars) {
-                    if (squared(stars.get(i), other.x(), other.y()) <= near) {
-                        neighbours[i]++;
-                    }
-                }
-            }
-            Arrays.sort(densest, (a, b) -> Integer.compare(neighbours[b], neighbours[a]));
-            List<StarMap.Star> cores = new ArrayList<>();
-            for (Integer index : densest) {
-                // Worlds scattered across the map, the independents', hold no one territory to name
-                if (neighbours[index] < REALM_SYSTEMS || cores.size() == REALM_ANCHORS) {
-                    break;
-                }
-                StarMap.Star star = stars.get(index);
-                if (cores.stream().allMatch(core -> squared(core, star.x(), star.y()) > reach)) {
-                    cores.add(star);
-                }
-            }
-            if (cores.isEmpty()) {
-                continue;
-            }
-            float[] anchors = new float[cores.size() * 2];
-            for (int i = 0; i < cores.size(); i++) {
-                StarMap.Star centre = middle(stars, cores.get(i), reach);
-                anchors[i * 2] = (float) centre.x();
-                anchors[i * 2 + 1] = (float) centre.y();
-            }
-            double allX = 0;
-            double allY = 0;
-            double allSquares = 0;
-            for (StarMap.Star star : stars) {
-                allX += star.x();
-                allY += star.y();
-                allSquares += star.x() * star.x() + star.y() * star.y();
-            }
-            allX /= stars.size();
-            allY /= stars.size();
-            // How large the realm is, all its worlds counted, for whether its name fits over it
-            double spread = Math.min(REALM_SCATTERED,
-                  Math.sqrt(Math.max(0, allSquares / stars.size() - allX * allX - allY * allY)));
-            StarMap.Star first = cores.get(0);
-            names.add(new RealmName(entry.getKey(), first.code(), first.rgb(), anchors, (float) spread));
+        for (int owner : named) {
+            Borders.Holding holding = borders.holding(owner - 1);
+            names.add(new RealmName(holding.name(), realms.get(owner - 1).shortName(), holding.rgb(),
+                  land.west() + (bestColumn[owner] + 0.5f) * texel, land.south() + (bestRow[owner] + 0.5f) * texel,
+                  best[owner] * (REALM_ASPECT + 1) * 2));
         }
         return List.copyOf(names);
     }
 
-    /** The system of {@code stars} nearest the middle of those within {@code reach}, squared, of {@code core}. */
-    private static StarMap.Star middle(List<StarMap.Star> stars, StarMap.Star core, double reach) {
-        double sumX = 0;
-        double sumY = 0;
-        int count = 0;
-        for (StarMap.Star star : stars) {
-            if (squared(core, star.x(), star.y()) <= reach) {
-                sumX += star.x();
-                sumY += star.y();
-                count++;
-            }
+    /** How far the sample in {@code column}, {@code row} lies inside {@code owner}'s ground: 0 when outside it. */
+    private static float inside(InfluenceMap land, int owner, int column, int row) {
+        if (column < 0 || column >= land.width() || land.owner(column, row) != owner) {
+            return 0;
         }
-        StarMap.Star centre = core;
-        double best = Double.MAX_VALUE;
-        for (StarMap.Star star : stars) {
-            double d = squared(star, sumX / count, sumY / count);
-            if (d < best && squared(core, star.x(), star.y()) <= reach) {
-                best = d;
-                centre = star;
-            }
-        }
-        return centre;
-    }
-
-    private static double squared(StarMap.Star star, double x, double y) {
-        return (star.x() - x) * (star.x() - x) + (star.y() - y) * (star.y() - y);
+        return land.distance(column, row);
     }
 
     /** How prominent a system's name is: 1 a realm's capital, 2 a region's, 3 a district's, 4 settled, 5 empty. */
@@ -1284,7 +1246,7 @@ final class StarMapView {
             }
             shown = aligned;
         }
-        realmNames = realmNames(shown);
+        realmNames = realmNames(showing);
         restyle();
     }
 
