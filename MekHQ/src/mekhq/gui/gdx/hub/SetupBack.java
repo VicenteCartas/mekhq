@@ -48,29 +48,28 @@ import megamek.client.ui.gdx.UiTheme;
 
 /**
  * The plate in the new-campaign flow's top left corner that leaves it for the main menu, as Escape does: a dark
- * plate with corner ticks, a chevron, and the key that does the same.
+ * plate with corner ticks holding a chevron and the menu's name, one row as tall as the step strip beside it.
  */
 final class SetupBack extends Group {
-    static final float WIDTH = 132;
-    static final float HEIGHT = 56;
+    static final float HEIGHT = 32;
     /** The chevron's box; its glyph fills about half of it. */
     private static final int CHEVRON = 22;
+    /** The room left of the chevron's box, between it and the name, and right of the name. */
+    private static final float LEFT = 4;
+    private static final float SPACE = 2;
+    private static final float RIGHT = 14;
 
     private final SetupPaint paint;
     private final Image chevron;
-    private final Label name;
-    private final Label key;
     private final ClickListener click;
     private float hover;
 
     SetupBack(UiKit ui, SetupPaint paint, Runnable back) {
         this.paint = paint;
-        setSize(WIDTH, HEIGHT);
         setTouchable(Touchable.enabled);
         chevron = ui.icon("chevron-left", CHEVRON, UiTheme.TEXT);
-        name = ui.label(getText("NewCampaign.back"), "hud-medium", 12, UiTheme.TEXT);
-        key = ui.label(getText("NewCampaign.backKey"), "hud-medium", 11, SetupColors.SECOND);
-        for (Actor actor : new Actor[] { chevron, name, key }) {
+        Label name = ui.label(getText("NewCampaign.back"), "hud-medium", 12, UiTheme.TEXT);
+        for (Actor actor : new Actor[] { chevron, name }) {
             actor.setTouchable(Touchable.disabled);
             addActor(actor);
         }
@@ -82,11 +81,10 @@ final class SetupBack extends Group {
         };
         addListener(click);
         chevron.setSize(CHEVRON, CHEVRON);
-        chevron.setPosition((WIDTH - CHEVRON) / 2, HEIGHT - 4 - CHEVRON);
+        chevron.setPosition(LEFT, (HEIGHT - CHEVRON) / 2);
         name.pack();
-        name.setPosition((WIDTH - name.getWidth()) / 2, HEIGHT - 26 - name.getHeight() + 2);
-        key.pack();
-        key.setPosition((WIDTH - key.getWidth()) / 2, HEIGHT - 41 - key.getHeight() + 2);
+        name.setPosition(LEFT + CHEVRON + SPACE, MathUtils.round((HEIGHT - name.getHeight()) / 2));
+        setSize(MathUtils.round(name.getX() + name.getWidth() + RIGHT), HEIGHT);
     }
 
     @Override
@@ -99,16 +97,17 @@ final class SetupBack extends Group {
     public void draw(Batch batch, float parentAlpha) {
         float x = getX();
         float y = getY();
-        paint.rect(batch, SetupColors.PLATE, parentAlpha, x, y, WIDTH, HEIGHT);
-        paint.rect(batch, SetupColors.HOVER, parentAlpha * hover, x, y, WIDTH, HEIGHT);
-        paint.ticks(batch, SetupColors.CONTROL, parentAlpha, x, y, WIDTH, HEIGHT, 8, 2);
-        paint.ticks(batch, UiTheme.MINT, parentAlpha * hover, x, y, WIDTH, HEIGHT, 8, 2);
+        float width = getWidth();
+        paint.rect(batch, SetupColors.PLATE, parentAlpha, x, y, width, HEIGHT);
+        paint.rect(batch, SetupColors.HOVER, parentAlpha * hover, x, y, width, HEIGHT);
+        paint.ticks(batch, SetupColors.CONTROL, parentAlpha, x, y, width, HEIGHT, 6, 2);
+        paint.ticks(batch, UiTheme.MINT, parentAlpha * hover, x, y, width, HEIGHT, 6, 2);
         chevron.setColor(SetupColors.mix(UiTheme.TEXT, UiTheme.MINT, hover));
         super.draw(batch, parentAlpha);
     }
 
-    /** Puts the plate's top left corner at ({@code x}, {@code top}). */
-    void place(float x, float top) {
-        setPosition(MathUtils.round(x), MathUtils.round(top - HEIGHT));
+    /** Puts the plate's left edge at {@code x}, its middle at {@code middle}. */
+    void place(float x, float middle) {
+        setPosition(MathUtils.round(x), MathUtils.round(middle - HEIGHT / 2));
     }
 }

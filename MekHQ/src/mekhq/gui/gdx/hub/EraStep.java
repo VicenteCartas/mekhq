@@ -44,19 +44,20 @@ import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
-import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
+import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import com.badlogic.gdx.utils.FloatArray;
 import megamek.client.ui.gdx.UiButton;
 import megamek.client.ui.gdx.UiKit;
 import megamek.client.ui.gdx.UiTheme;
 
 /**
  * The new-campaign flow's first step: which era, and which year in it, the campaign starts in. A card for each era
- * along the bottom over a timeline that takes any year, the chosen era told above them with its famous start dates,
+ * along the bottom, the chosen era told above them with its famous start dates and a stepper through its every year,
  * and the button that starts the campaign there.
  */
 final class EraStep extends Group {
@@ -111,9 +112,8 @@ final class EraStep extends Group {
     private static final float GAP = 14;
     private static final float CARD_HEIGHT = 262;
     private static final float ART_HEIGHT = 128;
-    /** The cards' bottom above the screen's, and the timeline's line under them. */
-    private static final float CARD_BOTTOM = 86;
-    private static final float TIMELINE = 26;
+    /** The cards' bottom above the screen's. */
+    private static final float CARD_BOTTOM = 44;
     /** The told era's top above the cards' top, and its emblem. */
     private static final float DETAIL = 214;
     private static final float EMBLEM = 120;
@@ -124,6 +124,9 @@ final class EraStep extends Group {
     private static final float BEGIN_WIDTH = 236;
     private static final float BEGIN_HEIGHT = 48;
     private static final float CHIP_HEIGHT = 30;
+    /** How long a held step waits before it repeats, and then between repeats, in seconds. */
+    private static final float HOLD_DELAY = 0.4f;
+    private static final float HOLD_REPEAT = 0.07f;
     /** The art's texels: twice the comp's card, for sharpness on a doubled display. */
     private static final int ART_WIDTH_TEXELS = 364;
     private static final int ART_HEIGHT_TEXELS = 256;
@@ -139,11 +142,10 @@ final class EraStep extends Group {
     private final Label flavour;
     private final Table chips = new Table();
     private final List<UiButton> chipButtons = new ArrayList<>();
-    private final Label anyYear;
+    private final YearStepper stepper;
     private final UiButton begin;
     private final Label status;
     private final List<Card> cards = new ArrayList<>();
-    private final Timeline timeline;
     private int year;
     private int era = -1;
     private boolean busy;
@@ -151,6 +153,9 @@ final class EraStep extends Group {
     /** How far the told era has faded in since it changed, 0 to 1. */
     private float told = 1;
     private float detailTop;
+    /** The way a held step goes, 0 when none is held, and how long until it next repeats. */
+    private int held;
+    private float holdWait;
 
     EraStep(UiKit ui, UiKit chipKit, SetupPaint paint, SetupImages images, Listener listener) {
         this.ui = ui;
@@ -163,7 +168,7 @@ final class EraStep extends Group {
         title = ui.label("", "hud-heading", 28, UiTheme.TEXT);
         flavour = ui.label("", "hud-body", 15, SetupColors.SECOND);
         flavour.setWrap(true);
-        anyYear = ui.label(getText("NewCampaign.era.anyYear"), "hud-body", 13, SetupColors.MUTED);
+        stepper = new YearStepper();
         begin = ui.button("button-primary", null, beginText(DEFAULT_YEAR), null);
         UiKit.size(begin.getLabel(), UiTheme.CAPS_FONT, 16);
         UiKit.onChange(begin, () -> {
@@ -173,7 +178,7 @@ final class EraStep extends Group {
         });
         status = ui.label("", "hud-body", 13, SetupColors.MUTED);
         status.setAlignment(Align.right);
-        for (Label label : new Label[] { heading, subtitle, title, flavour, anyYear, status }) {
+        for (Label label : new Label[] { heading, subtitle, title, flavour, status }) {
             label.setTouchable(Touchable.disabled);
         }
         addActor(heading);
@@ -181,6 +186,7 @@ final class EraStep extends Group {
         addActor(title);
         addActor(flavour);
         addActor(chips);
+        addActor(stepper);
         addActor(begin);
         addActor(status);
         for (int i = 0; i < ERAS.size(); i++) {
@@ -195,8 +201,6 @@ final class EraStep extends Group {
             images.load(SetupImages.emblem(new File("data/images/universe", shown.emblem()), EMBLEM_TEXELS), true,
                   List.of(texture -> card.emblem = texture, texture -> card.glow = texture));
         }
-        timeline = new Timeline();
-        addActor(timeline);
         year(DEFAULT_YEAR);
         told = 1;
     }
@@ -248,13 +252,13 @@ final class EraStep extends Group {
                 chipButtons.add(chip);
                 chips.add(chip).height(CHIP_HEIGHT).padRight(10);
             }
-            chips.add(anyYear).padLeft(6);
         }
         refreshing = true;
         for (UiButton chip : chipButtons) {
             chip.setChecked((Integer) chip.getUserObject() == shown);
         }
         refreshing = false;
+        stepper.show(shown, current);
         String named = chipTitle(shown);
         title.setText(getFormattedText("NewCampaign.era.title", String.valueOf(shown),
               UiTheme.upper(named == null ? current.name() : named)));
@@ -266,6 +270,29 @@ final class EraStep extends Group {
     /** Shows the next era, or the one before when {@code by} is negative. */
     void step(int by) {
         select(era + by);
+    }
+
+    /** Shows the year {@code by} years on from the one shown, kept within its era. */
+    void stepYear(int by) {
+        Era current = ERAS.get(era);
+        int wanted = MathUtils.clamp(year + by, current.first(), current.last());
+        if (wanted != year) {
+            year(wanted);
+        }
+    }
+
+    /** Steps the year {@code by} now, and again and again while it is held, until {@link #release()}. */
+    void hold(int by) {
+        held = by;
+        holdWait = HOLD_DELAY;
+        stepYear(by);
+    }
+
+    /** Stops the held step, if it goes the way {@code by} does. */
+    void release(int by) {
+        if (held == by) {
+            held = 0;
+        }
     }
 
     /** Whether the page is waiting for the campaign to be built: it cannot be begun again until it fails. */
@@ -330,7 +357,6 @@ final class EraStep extends Group {
         for (int i = 0; i < cards.size(); i++) {
             cards.get(i).place(MARGIN + i * (cardWidth + GAP), CARD_BOTTOM, cardWidth, CARD_HEIGHT);
         }
-        timeline.place(cardWidth, CARD_BOTTOM - TIMELINE);
 
         detailTop = CARD_BOTTOM + CARD_HEIGHT + DETAIL;
         title.pack();
@@ -342,16 +368,42 @@ final class EraStep extends Group {
         flavour.setPosition(TEXT_X, MathUtils.round(detailTop - 62 - flavour.getHeight()));
         chips.pack();
         chips.setPosition(TEXT_X, MathUtils.round(detailTop - 116 - CHIP_HEIGHT));
+        stepper.setPosition(TEXT_X + chips.getWidth() + (chipButtons.isEmpty() ? 0 : 6), chips.getY());
         begin.setSize(BEGIN_WIDTH, BEGIN_HEIGHT);
         begin.setPosition(width - MARGIN - BEGIN_WIDTH, MathUtils.round(detailTop - 98 - BEGIN_HEIGHT));
         status.setWidth(width - 2 * MARGIN);
         status.setPosition(MARGIN, MathUtils.round(detailTop - 98 - BEGIN_HEIGHT - 10 - status.getPrefHeight()));
     }
 
+    /**
+     * Fills {@code boxes} with where the page's text and cards sit, x, y, right and top in stage units, for the map's
+     * names to keep out of.
+     */
+    void keepOut(FloatArray boxes) {
+        boxes.clear();
+        float pad = 10;
+        float headingLeft = Math.min(heading.getX(), subtitle.getX());
+        float headingRight = Math.max(heading.getRight(), subtitle.getRight());
+        boxes.addAll(headingLeft - pad, subtitle.getY() - pad, headingRight + pad, heading.getTop() + pad);
+        float detailRight = Math.max(Math.max(title.getRight(), flavour.getRight()),
+              stepper.getRight());
+        boxes.addAll(MARGIN - pad, chips.getY() - pad, detailRight + pad, detailTop + pad);
+        boxes.addAll(begin.getX() - pad, Math.min(begin.getY(), status.getY()) - pad, begin.getRight() + pad,
+              begin.getTop() + pad);
+        boxes.addAll(0, 0, getWidth(), CARD_BOTTOM + CARD_HEIGHT + pad);
+    }
+
     @Override
     public void act(float delta) {
         super.act(delta);
         told = SetupColors.ease(told, 1, delta * 0.6f);
+        if (held != 0) {
+            holdWait -= delta;
+            if (holdWait <= 0) {
+                holdWait += HOLD_REPEAT;
+                stepYear(held);
+            }
+        }
         title.getColor().a = told;
         flavour.getColor().a = told;
     }
@@ -480,98 +532,99 @@ final class EraStep extends Group {
     }
 
     /**
-     * The line under the cards, a stretch for each era under its card: it marks the year shown, and a click or a drag
-     * along it picks any year.
+     * The year shown between a chevron back and a chevron on, each a step through the era's years that repeats while
+     * held; a chevron at the era's end dims.
      */
-    private final class Timeline extends Group {
-        /** How far the timeline reaches above and below its line; its labels sit by its own bottom. */
-        private static final float BAND = 16;
+    private final class YearStepper extends Group {
+        private static final float ARROW = 30;
+        private static final float YEAR_WIDTH = 56;
+        private static final int CHEVRON = 22;
 
-        private final Label[] starts = new Label[ERAS.size()];
-        private final Label marked;
-        private float cardWidth;
-        private float line;
+        private final Label shown;
+        private final Arrow earlier;
+        private final Arrow later;
 
-        Timeline() {
+        YearStepper() {
             setTransform(false);
-            for (int i = 0; i < ERAS.size(); i++) {
-                starts[i] = ui.label(String.valueOf(ERAS.get(i).first()), "hud-body", 11, SetupColors.MUTED);
-                starts[i].setTouchable(Touchable.disabled);
-                addActor(starts[i]);
-            }
-            marked = ui.label("", "hud-medium", 11, UiTheme.MINT);
-            marked.setTouchable(Touchable.disabled);
-            addActor(marked);
-            addListener(new InputListener() {
-                @Override
-                public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
-                    pick(x);
-                    return true;
-                }
-
-                @Override
-                public void touchDragged(InputEvent event, float x, float y, int pointer) {
-                    pick(x);
-                }
-            });
+            setSize(2 * ARROW + YEAR_WIDTH, CHIP_HEIGHT);
+            earlier = new Arrow(-1, "chevron-left");
+            later = new Arrow(1, "chevron-right");
+            earlier.setPosition(0, 0);
+            later.setPosition(ARROW + YEAR_WIDTH, 0);
+            shown = ui.label("", "hud-medium", 15, UiTheme.TEXT);
+            shown.setAlignment(Align.center);
+            shown.setTouchable(Touchable.disabled);
+            addActor(shown);
+            addActor(earlier);
+            addActor(later);
         }
 
-        void place(float width, float y) {
-            cardWidth = width;
-            line = y;
-            setBounds(0, y - BAND, EraStep.this.getWidth(), 2 * BAND);
-            for (int i = 0; i < ERAS.size(); i++) {
-                starts[i].pack();
-                starts[i].setPosition(MathUtils.round(left(i) + 4), MathUtils.round(BAND - 8 - starts[i]
-                      .getHeight()));
-            }
-        }
-
-        private float left(int index) {
-            return MARGIN + index * (cardWidth + GAP);
-        }
-
-        /** Where year {@code shown} sits along the line, in the stage's units. */
-        private float at(int shown) {
-            int index = eraOf(shown);
-            Era of = ERAS.get(index);
-            float share = of.last() == of.first() ? 0 : (shown - of.first()) / (float) (of.last() - of.first());
-            return left(index) + cardWidth * share;
-        }
-
-        /** Shows the year under {@code x}, in the timeline's own units, which are the stage's across. */
-        private void pick(float x) {
-            int index = 0;
-            for (int i = 0; i < ERAS.size(); i++) {
-                if (x >= left(i) - GAP / 2) {
-                    index = i;
-                }
-            }
-            Era of = ERAS.get(index);
-            float share = MathUtils.clamp((x - left(index)) / cardWidth, 0, 1);
-            year(Math.round(of.first() + share * (of.last() - of.first())));
+        void show(int year, Era era) {
+            shown.setText(String.valueOf(year));
+            shown.pack();
+            shown.setBounds(ARROW, MathUtils.round((CHIP_HEIGHT - shown.getHeight()) / 2), YEAR_WIDTH,
+                  shown.getHeight());
+            earlier.open = year > era.first();
+            later.open = year < era.last();
         }
 
         @Override
         public void draw(Batch batch, float parentAlpha) {
-            float width = EraStep.this.getWidth();
-            paint.rect(batch, SetupColors.CONTROL, parentAlpha, MARGIN, line, width - 2 * MARGIN, 1);
-            for (int i = 0; i < ERAS.size(); i++) {
-                paint.rect(batch, SetupColors.CONTROL, parentAlpha, left(i), line - 5, 1, 11);
-            }
-            paint.rect(batch, UiTheme.MINT, parentAlpha, left(era), line - 1, cardWidth, 3);
-            float x = at(year);
-            paint.marker(batch, UiTheme.MINT, parentAlpha, x, line + 3, 12, 9);
-            marked.setText(String.valueOf(year));
-            marked.pack();
-            marked.setPosition(MathUtils.round(x - marked.getWidth() / 2), MathUtils.round(BAND - 8 - marked
-                  .getHeight()));
-            for (Label start : starts) {
-                boolean clear = start.getX() > marked.getX() + marked.getWidth() + 4
-                      || start.getX() + start.getWidth() < marked.getX() - 4;
-                start.setVisible(clear);
-            }
+            float x = getX();
+            float y = getY();
+            paint.rect(batch, SetupColors.PLATE, parentAlpha, x, y, getWidth(), CHIP_HEIGHT);
+            paint.frame(batch, SetupColors.SUBTLE, parentAlpha, x, y, getWidth(), CHIP_HEIGHT, 1);
             super.draw(batch, parentAlpha);
+        }
+
+        /** A chevron that steps the year {@code by}, again and again while held. */
+        private final class Arrow extends Group {
+            private final Image chevron;
+            private final ClickListener press;
+            boolean open = true;
+            private float hover;
+
+            Arrow(int by, String icon) {
+                setTransform(false);
+                setSize(ARROW, CHIP_HEIGHT);
+                setTouchable(Touchable.enabled);
+                chevron = ui.icon(icon, CHEVRON, UiTheme.TEXT);
+                chevron.setTouchable(Touchable.disabled);
+                chevron.setSize(CHEVRON, CHEVRON);
+                chevron.setPosition((ARROW - CHEVRON) / 2, (CHIP_HEIGHT - CHEVRON) / 2);
+                addActor(chevron);
+                press = new ClickListener() {
+                    @Override
+                    public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                        boolean pressed = super.touchDown(event, x, y, pointer, button);
+                        if (pressed && open && !busy) {
+                            hold(by);
+                        }
+                        return pressed;
+                    }
+
+                    @Override
+                    public void touchUp(InputEvent event, float x, float y, int pointer, int button) {
+                        super.touchUp(event, x, y, pointer, button);
+                        release(by);
+                    }
+                };
+                addListener(press);
+            }
+
+            @Override
+            public void act(float delta) {
+                super.act(delta);
+                hover = SetupColors.ease(hover, open && press.isOver() ? 1 : 0, delta);
+            }
+
+            @Override
+            public void draw(Batch batch, float parentAlpha) {
+                paint.rect(batch, SetupColors.HOVER, parentAlpha * hover, getX(), getY(), ARROW, CHIP_HEIGHT);
+                chevron.setColor(open ? SetupColors.mix(SetupColors.SECOND, UiTheme.MINT, hover) : SetupColors.MUTED);
+                chevron.getColor().a = open ? 1 : 0.4f;
+                super.draw(batch, parentAlpha);
+            }
         }
     }
 }

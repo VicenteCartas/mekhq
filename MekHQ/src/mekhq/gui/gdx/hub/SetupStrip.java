@@ -57,7 +57,7 @@ final class SetupStrip extends Group {
           "support", "drop");
     private static final float DOT = 8;
     /** From the strip's top: the dot's middle, the names' top, the choices' top and the underline's middle. */
-    private static final float DOT_Y = 35;
+    static final float DOT_Y = 35;
     private static final float NAME_Y = 28;
     private static final float VALUE_Y = 45;
     private static final float LINE_Y = 51;

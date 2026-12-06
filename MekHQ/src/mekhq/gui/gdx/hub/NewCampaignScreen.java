@@ -45,6 +45,7 @@ import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
+import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import jakarta.annotation.Nullable;
 import megamek.client.ui.design.DesignTokens.Presentation;
@@ -75,12 +76,14 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private static final double MAP_X = 195;
     private static final double MAP_Y = 0;
     /** How much of its brightness the map keeps under the scrim. */
-    private static final float MAP_LIGHT = 0.48f;
+    private static final float MAP_LIGHT = 0.64f;
     private static final float TOP_FADE = 210;
     private static final float BOTTOM_FADE = 420;
 
     private final float scale;
     private final Flow flow;
+    /** Where the page's text sits, for the map's names to keep out of. */
+    private final FloatArray keepOut = new FloatArray();
     private UiTheme theme;
     private SetupPaint paint;
     private SetupImages images;
@@ -143,6 +146,18 @@ final class NewCampaignScreen extends ApplicationAdapter {
             public boolean keyDown(int keycode) {
                 return key(keycode);
             }
+
+            @Override
+            public boolean keyUp(int keycode) {
+                switch (keycode) {
+                    case Input.Keys.LEFT -> era.release(-1);
+                    case Input.Keys.RIGHT -> era.release(1);
+                    default -> {
+                        return false;
+                    }
+                }
+                return true;
+            }
         }));
         resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         if (early != null) {
@@ -197,8 +212,10 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
         switch (keycode) {
             case Input.Keys.ESCAPE -> back();
-            case Input.Keys.LEFT -> era.step(-1);
-            case Input.Keys.RIGHT -> era.step(1);
+            case Input.Keys.LEFT -> era.hold(-1);
+            case Input.Keys.RIGHT -> era.hold(1);
+            case Input.Keys.UP -> era.step(-1);
+            case Input.Keys.DOWN -> era.step(1);
             case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> start(era.year());
             default -> {
                 return false;
@@ -233,8 +250,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
         float stageWidth = stage.getWidth();
         float stageHeight = stage.getHeight();
         era.layout(stageWidth, stageHeight);
-        back.place(40, stageHeight - 24);
-        strip.show(0, List.of(), 40 + SetupBack.WIDTH + 24, stageHeight);
+        back.place(40, stageHeight - SetupStrip.DOT_Y);
+        strip.show(0, List.of(), 40 + back.getWidth() + 24, stageHeight);
     }
 
     @Override
@@ -251,7 +268,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
         stage.getViewport().apply(true);
         if (mapFade > 0) {
-            labels.draw(map, stage);
+            era.keepOut(keepOut);
+            labels.draw(map, stage, keepOut);
         }
         stage.act(delta);
         stage.draw();

@@ -47,6 +47,7 @@ import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.FloatArray;
+import jakarta.annotation.Nullable;
 import megamek.client.ui.gdx.UiTheme;
 import mekhq.gui.model.view.StarMap;
 
@@ -84,6 +85,8 @@ final class StarLabels implements Disposable {
     private final FloatArray placed = new FloatArray();
     /** The realms' names written this frame, which only the most prominent system names may overlap. */
     private final FloatArray realms = new FloatArray();
+    /** The boxes this frame's names keep out of. */
+    private final FloatArray kept = new FloatArray();
 
     StarLabels(UiTheme theme) {
         for (int i = 0; i < SIZES.length; i++) {
@@ -95,8 +98,22 @@ final class StarLabels implements Disposable {
 
     /** Writes {@code view}'s names over the stage {@code stage} draws to. */
     void draw(StarMapView view, Stage stage) {
+        draw(view, stage, null);
+    }
+
+    /**
+     * Writes {@code view}'s names over the stage {@code stage} draws to, clear of the boxes in {@code keepOut} (x, y,
+     * right, top in stage units, as the page's text sits): a system's name there gives way and fades, and a realm's
+     * name there is left out.
+     */
+    void draw(StarMapView view, Stage stage, @Nullable FloatArray keepOut) {
         placed.clear();
         realms.clear();
+        kept.clear();
+        if (keepOut != null) {
+            placed.addAll(keepOut);
+            kept.addAll(keepOut);
+        }
         emblems.upload();
         LocalDate date = view.shownDate();
         year = date == null ? 0 : date.getYear();
@@ -134,6 +151,9 @@ final class StarLabels implements Disposable {
         float left = at.x - width / 2;
         // Below the realm's central system, clear of its capital's name
         float top = at.y - REALM_SIZE * 1.3f;
+        if (!clear(kept, left, top - REALM_SIZE - EMBLEM_GAP - EMBLEM_SIZE, left + width, top)) {
+            return;
+        }
         if (strength > 0.3f) {
             realms.addAll(left, top - REALM_SIZE, left + width, top);
         }
