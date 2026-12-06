@@ -70,9 +70,12 @@ final class TerritoryField implements Disposable {
     private @Nullable Layer from;
     /** How far {@link #from} has turned into {@link #to}, 0 to 1. */
     private float progress = 1;
-    /** The realm in the spotlight, from 1, or 0 for none. */
+    /** The realm in the spotlight, from 1, or 0 for none; the one it is leaving; and how far the rest draws back. */
     private int spot;
     private float spotIn;
+    private int fade;
+    private float fadeIn;
+    private float dim;
     /** How strongly the realms' administrative regions show, 0 to 1. */
     private float admin;
 
@@ -110,10 +113,16 @@ final class TerritoryField implements Disposable {
         to = next;
     }
 
-    /** Lights the realm {@code realm}, from 1 (0 for none), at {@code strength}, 0 to 1. */
-    void spotlight(int realm, float strength) {
+    /**
+     * Lights the realm {@code realm}, from 1 (0 for none), at {@code strength}, and the realm {@code leaving} it left
+     * at {@code leavingStrength}, with the rest of space drawn back from them by {@code dimmed}, all 0 to 1.
+     */
+    void spotlight(int realm, float strength, int leaving, float leavingStrength, float dimmed) {
         spot = realm;
         spotIn = strength;
+        fade = leaving;
+        fadeIn = leavingStrength;
+        dim = dimmed;
     }
 
     /** Shows the realms' administrative regions at {@code strength}, 0 to 1. */
@@ -162,6 +171,9 @@ final class TerritoryField implements Disposable {
         shader.setUniformf("u_time", time);
         shader.setUniformi("u_spot", spot);
         shader.setUniformf("u_spotIn", spotIn);
+        shader.setUniformi("u_fade", fade);
+        shader.setUniformf("u_fadeIn", fadeIn);
+        shader.setUniformf("u_dim", dim);
         // Both dates cover the same systems, so either bounds the territory
         target.plane.render(shader, GL20.GL_TRIANGLES);
     }

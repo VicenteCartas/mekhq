@@ -151,6 +151,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             }
         });
         map.create();
+        map.realmsOnly(true);
         theme = new UiTheme(Configuration.fontsDir());
         UiKit ui = new UiKit(theme.skin);
         UiKit chipKit = new UiKit(theme.skin).presentation(Presentation.APP);
@@ -361,7 +362,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             Choice choice = allegiance.chosen();
             chosen.add(choice == null ? getText("NewCampaign.allegiance.mercenary") : choice.name());
         }
-        back.place(40, stage.getHeight() - SetupStrip.DOT_Y);
+        back.place(40, stage.getHeight() - SetupStrip.MIDDLE_Y);
         strip.show(step, chosen, 40 + back.getWidth() + 24, stage.getHeight());
     }
 

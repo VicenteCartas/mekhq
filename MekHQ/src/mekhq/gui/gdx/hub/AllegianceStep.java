@@ -99,10 +99,6 @@ final class AllegianceStep extends Group {
     private static final float NAME_SIZE_LONG = 13;
     private static final float TAG_HEIGHT = 17;
     private static final float CHIP_HEIGHT = 26;
-    private static final float CONTINUE_WIDTH = 308;
-    private static final float CONTINUE_HEIGHT = 48;
-    /** The button's bottom above the band's top. */
-    private static final float CONTINUE_ABOVE = 50;
     private static final int CARD_EMBLEM_TEXELS = 112;
     private static final int MERCENARY_EMBLEM_TEXELS = 136;
     /** How much of the way to white a faction's colour goes on its emblem, to read on the dark cards. */
@@ -115,7 +111,6 @@ final class AllegianceStep extends Group {
     private final Listener listener;
     private final Label heading;
     private final Label subtitle;
-    private final Label hint;
     private final MercenaryCard mercenary;
     private final List<TabButton> tabs = new ArrayList<>();
     private final Pager pager;
@@ -146,11 +141,10 @@ final class AllegianceStep extends Group {
         heading = ui.label(UiTheme.upper(getText("NewCampaign.allegiance.heading")), "hud-heading", 40,
               UiTheme.TEXT);
         subtitle = ui.label("", "hud-body", 16, SetupColors.SECOND);
-        hint = ui.label(getText("NewCampaign.allegiance.hint"), "hud-body", 13, SetupColors.MUTED);
         none = ui.label("", "hud-body", 14, SetupColors.MUTED);
         note = ui.label("", "hud-body", 13, SetupColors.MUTED);
         note.setAlignment(Align.center);
-        for (Label label : new Label[] { heading, subtitle, hint, none, note }) {
+        for (Label label : new Label[] { heading, subtitle, none, note }) {
             label.setTouchable(Touchable.disabled);
             addActor(label);
         }
@@ -283,11 +277,8 @@ final class AllegianceStep extends Group {
 
     private void tell() {
         note.setColor(SetupColors.MUTED);
-        if (busy) {
-            note.setText(getText("NewCampaign.era.building"));
-        } else {
-            note.setText(chosen == null ? getText("NewCampaign.allegiance.later") : "");
-        }
+        note.setText(busy ? getText("NewCampaign.era.building") : "");
+        place();
     }
 
     /** Shows the tab and page holding {@code choice}. */
@@ -335,12 +326,8 @@ final class AllegianceStep extends Group {
         if (width <= 0) {
             return;
         }
-        heading.pack();
-        heading.setPosition(MARGIN, MathUtils.round(height - 108 - heading.getHeight()));
-        subtitle.pack();
-        subtitle.setPosition(MARGIN, MathUtils.round(height - 162 - subtitle.getHeight()));
-        hint.pack();
-        hint.setPosition(MARGIN, MathUtils.round(height - 186 - hint.getHeight()));
+        SetupLayout.heading(heading, subtitle, height);
+        SetupLayout.action(proceed, note, width);
 
         bandTop = BAND_BOTTOM + BAND_HEIGHT;
         mercenary.place(MARGIN, BAND_BOTTOM, MERCENARY_WIDTH, BAND_HEIGHT);
@@ -362,14 +349,6 @@ final class AllegianceStep extends Group {
         }
         none.pack();
         none.setPosition(gridX, MathUtils.round(bandTop - GRID_TOP - 20 - none.getHeight()));
-
-        proceed.pack();
-        float proceedWidth = Math.max(CONTINUE_WIDTH, proceed.getPrefWidth() + 48);
-        proceed.setSize(proceedWidth, CONTINUE_HEIGHT);
-        proceed.setPosition(width - MARGIN - proceedWidth, bandTop + CONTINUE_ABOVE);
-        note.pack();
-        note.setWidth(proceedWidth);
-        note.setPosition(proceed.getX(), MathUtils.round(proceed.getY() - 14 - note.getHeight()));
     }
 
     /**
@@ -379,9 +358,7 @@ final class AllegianceStep extends Group {
     void keepOut(FloatArray boxes) {
         boxes.clear();
         float pad = 10;
-        float right = Math.max(heading.getRight(), Math.max(subtitle.getRight(), hint.getRight()));
-        boxes.addAll(MARGIN - pad, hint.getY() - pad, right + pad, heading.getTop() + pad);
-        boxes.addAll(proceed.getX() - pad, note.getY() - pad, proceed.getRight() + pad, proceed.getTop() + pad);
+        SetupLayout.keepOut(boxes, heading, subtitle, proceed, note);
         boxes.addAll(0, 0, getWidth(), bandTop + pad);
     }
 
@@ -397,9 +374,7 @@ final class AllegianceStep extends Group {
     public void draw(Batch batch, float parentAlpha) {
         float alpha = parentAlpha * getColor().a;
         // Darker pools behind the heading and the button, so they read over the map's borders and names
-        paint.spot(batch, SetupColors.BASE, alpha * 0.85f, -300, heading.getTop() - 230, 1300, 320);
-        paint.spot(batch, SetupColors.BASE, alpha * 0.8f, proceed.getX() - 140, note.getY() - 70,
-              proceed.getWidth() + 280, proceed.getTop() - note.getY() + 140);
+        SetupLayout.shade(paint, batch, alpha, heading, proceed);
         float gridX = tabs.get(0).getX();
         paint.rect(batch, SetupColors.SUBTLE, alpha, gridX, bandTop - 28, getWidth() - MARGIN - gridX, 1);
         paint.rect(batch, UiTheme.MINT, alpha, underlineX, bandTop - 29, underlineWidth, 2);

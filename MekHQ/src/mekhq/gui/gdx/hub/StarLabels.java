@@ -61,11 +61,16 @@ final class StarLabels implements Disposable {
     private static final float[] SIZES = { 16, 13.5f, 12 };
     private static final float BORDER = 1.5f;
     private static final float REALM_SIZE = 22;
-    private static final float REALM_ALPHA = 0.5f;
+    private static final float REALM_ALPHA = 0.7f;
     /** How far right of its star, and above, a name sits, in stage units. */
     private static final float OFFSET_X = 7;
     private static final float OFFSET_Y = 4;
     private static final float GAP = 3;
+    /** How far apart a realm name's letters sit, and its lines, as shares of its size. */
+    private static final float TRACKING = 0.35f;
+    private static final float REALM_LEADING = 1.35f;
+    /** The ways a realm's name may move off its middle to keep clear, x and y, as shares of how far it may go. */
+    private static final float[] NUDGES = { 0, 0, 0, 1, 0, -1, 1, 0, -1, 0, 1, 1, -1, 1, 1, -1, -1, -1 };
     /** A realm's emblem's size, how strong it shows against the realm's name, and its gap below the name. */
     private static final float EMBLEM_SIZE = 46;
     private static final float EMBLEM_ALPHA = 0.85f;
@@ -119,27 +124,35 @@ final class StarLabels implements Disposable {
         year = date == null ? 0 : date.getYear();
         batch.setProjectionMatrix(stage.getCamera().combined);
         batch.begin();
-        view.realmNames((name, code, rgb, x, y, span, alpha) -> realm(stage, name, code, rgb, x, y, span, alpha));
+        view.realmNames((name, code, rgb, xs, ys, count, span, alpha) -> realm(stage, name, code, rgb, xs, ys, count,
+              span, alpha));
         view.labels((star, x, y, tier, alpha, wanted) -> write(stage, star, x, y, tier, alpha, wanted));
         batch.end();
     }
 
     /**
      * Writes a realm's name in wide-tracked capitals centred on (x, y), faint, in its colour; it fades away when it
-     * would run far past its territory. The faction's emblem, once read, hangs under the name.
+     * would run far past its territory, breaking onto two lines first, and moves a little within it to keep clear of
+     * the page and the other realms' names. The faction's emblem, once read, hangs under the name.
      */
-    private void realm(Stage stage, String name, String code, int rgb, float x, float y, float span, float alpha) {
+    private void realm(Stage stage, String name, String code, int rgb, float[] xs, float[] ys, int count, float span,
+          float alpha) {
         String text = name.toUpperCase(Locale.ROOT);
-        stage.screenToStageCoordinates(at.set(x, y));
         float scale = stage.getWidth() / Math.max(1, Gdx.graphics.getWidth());
-        float tracking = REALM_SIZE * 0.35f;
-        float width = 0;
-        for (int i = 0; i < text.length(); i++) {
-            layout.setText(realmFont, text, i, i + 1, Color.WHITE, 0, Align.left, false, null);
-            width += layout.width + (i + 1 < text.length() ? tracking : 0);
-        }
         float room = span * scale * 2.2f;
-        float fits = MathUtils.clamp((room - width * 0.6f) / (width * 0.5f), 0, 1);
+        String[] lines = { text };
+        float width = tracked(text);
+        float fits = fits(room, width);
+        int split = splitAt(text);
+        if (fits < 1 && split > 0) {
+            String[] broken = { text.substring(0, split), text.substring(split + 1) };
+            float brokenWidth = Math.max(tracked(broken[0]), tracked(broken[1]));
+            if (fits(room, brokenWidth) > fits) {
+                lines = broken;
+                width = brokenWidth;
+                fits = fits(room, brokenWidth);
+            }
+        }
         float strength = alpha * fits;
         if (strength < 0.01f) {
             return;
@@ -148,24 +161,49 @@ final class StarLabels implements Disposable {
         tint.lerp(Color.WHITE, 0.35f);
         tint.a = REALM_ALPHA * strength;
         realmFont.setColor(tint);
-        float left = at.x - width / 2;
-        // Below the realm's central system, clear of its capital's name
-        float top = at.y - REALM_SIZE * 1.3f;
-        if (!clear(kept, left, top - REALM_SIZE - EMBLEM_GAP - EMBLEM_SIZE, left + width, top)) {
+        // Below one of the realm's central systems, clear of its capital's name
+        float middle = 0;
+        float top = 0;
+        float nameHeight = REALM_SIZE + (lines.length - 1) * REALM_SIZE * REALM_LEADING;
+        float block = nameHeight + EMBLEM_GAP + EMBLEM_SIZE;
+        float reach = Math.min(room * 0.3f, 160);
+        boolean found = false;
+        for (int anchor = 0; anchor < count && !found; anchor++) {
+            stage.screenToStageCoordinates(at.set(xs[anchor], ys[anchor]));
+            for (int i = 0; i < NUDGES.length && !found; i += 2) {
+                float tryX = at.x + NUDGES[i] * reach;
+                float tryY = at.y - REALM_SIZE * 1.3f + NUDGES[i + 1] * reach * 0.6f;
+                float x0 = tryX - width / 2;
+                if (clear(kept, x0, tryY - block, x0 + width, tryY)
+                      && clear(realms, x0 - REALM_SIZE, tryY - block - REALM_SIZE, x0 + width + REALM_SIZE,
+                      tryY + REALM_SIZE)) {
+                    middle = tryX;
+                    top = tryY;
+                    found = true;
+                }
+            }
+        }
+        if (!found) {
             return;
         }
         if (strength > 0.3f) {
-            realms.addAll(left, top - REALM_SIZE, left + width, top);
+            realms.addAll(middle - width / 2, top - nameHeight, middle + width / 2, top);
         }
-        for (int i = 0; i < text.length(); i++) {
-            layout.setText(realmFont, text, i, i + 1, tint, 0, Align.left, false, null);
-            realmFont.draw(batch, layout, left, top);
-            left += layout.width + tracking;
+        float tracking = REALM_SIZE * TRACKING;
+        float baseline = top;
+        for (String line : lines) {
+            float left = middle - tracked(line) / 2;
+            for (int i = 0; i < line.length(); i++) {
+                layout.setText(realmFont, line, i, i + 1, tint, 0, Align.left, false, null);
+                realmFont.draw(batch, layout, left, baseline);
+                left += layout.width + tracking;
+            }
+            baseline -= REALM_SIZE * REALM_LEADING;
         }
         Texture emblem = year == 0 ? null : emblems.emblem(code, year);
         if (emblem != null) {
-            float emblemTop = top - REALM_SIZE - EMBLEM_GAP;
-            float emblemLeft = at.x - EMBLEM_SIZE / 2;
+            float emblemTop = top - nameHeight - EMBLEM_GAP;
+            float emblemLeft = middle - EMBLEM_SIZE / 2;
             if (strength > 0.3f) {
                 realms.addAll(emblemLeft, emblemTop - EMBLEM_SIZE, emblemLeft + EMBLEM_SIZE, emblemTop);
             }
@@ -174,6 +212,33 @@ final class StarLabels implements Disposable {
             batch.draw(emblem, emblemLeft, emblemTop - EMBLEM_SIZE, EMBLEM_SIZE, EMBLEM_SIZE);
             batch.setColor(Color.WHITE);
         }
+    }
+
+    /** How wide {@code text} runs in the realms' wide-tracked capitals. */
+    private float tracked(String text) {
+        float tracking = REALM_SIZE * TRACKING;
+        float width = 0;
+        for (int i = 0; i < text.length(); i++) {
+            layout.setText(realmFont, text, i, i + 1, Color.WHITE, 0, Align.left, false, null);
+            width += layout.width + (i + 1 < text.length() ? tracking : 0);
+        }
+        return width;
+    }
+
+    /** How fully a name {@code width} wide shows over a territory with {@code room} to hold it, 0 to 1. */
+    private static float fits(float room, float width) {
+        return MathUtils.clamp((room - width * 0.6f) / (width * 0.5f), 0, 1);
+    }
+
+    /** The space nearest the middle of {@code text}, where it breaks onto two lines, or -1 when it has none. */
+    private static int splitAt(String text) {
+        int best = -1;
+        for (int i = text.indexOf(' '); i >= 0; i = text.indexOf(' ', i + 1)) {
+            if (best < 0 || Math.abs(i * 2 - text.length()) < Math.abs(best * 2 - text.length())) {
+                best = i;
+            }
+        }
+        return best;
     }
 
     private boolean write(Stage stage, StarMap.Star star, float x, float y, int tier, float alpha, boolean wanted) {

@@ -403,6 +403,9 @@ final class StarMapShaders {
           uniform float u_time;
           uniform int u_spot;
           uniform float u_spotIn;
+          uniform int u_fade;
+          uniform float u_fadeIn;
+          uniform float u_dim;
           uniform isampler2D u_divA;
           uniform isampler2D u_divB;
           uniform float u_admin;
@@ -476,6 +479,9 @@ final class StarMapShaders {
           vec3 colour(int realm) {
               int id = realm - 1;
               return pow(texelFetch(u_palette, ivec2(id & 255, id >> 8), 0).rgb, vec3(2.2));
+          }
+          float spotlit(int realm) {
+              return realm == u_spot ? u_spotIn : (realm == u_fade ? u_fadeIn : 0.0);
           }
           float strength(int realm) {
               int id = realm - 1;
@@ -556,9 +562,9 @@ final class StarMapShaders {
                   }
                   float drift = 0.85 + 0.15 * sin(dot(v_map, vec2(0.011, 0.007)) * 6.2832 + u_time * 0.4);
                   float glow = exp(-depth / 3.0) * 0.28 + exp(-depth / 16.0) * 0.14;
-                  float lit = a == u_spot ? u_spotIn : 0.0;
+                  float lit = spotlit(a);
                   // The realm in the spotlight fills with light; the rest of space draws back from it
-                  float shade = u_spot > 0 && a != u_spot ? 1.0 - 0.45 * u_spotIn : 1.0;
+                  float shade = 1.0 - 0.45 * u_dim * clamp(1.0 - 2.0 * lit, 0.0, 1.0);
                   result = vec4(fill * (1.0 + 0.25 * lit),
                         ((0.07 + 0.13 * lit) * drift + glow * (1.0 + lit) + alphaUp) * shade);
                   if (rivalry > 0.1 && rim < 1.4) {
@@ -590,8 +596,8 @@ final class StarMapShaders {
               }
               float line = 1.0 - smoothstep(0.6, 1.5, depth / lightYears);
               result.a *= strength(a > 0 ? a : b);
-              float edgeLit = edge == u_spot ? u_spotIn : 0.0;
-              float edgeShade = u_spot > 0 && edge != u_spot ? 1.0 - 0.4 * u_spotIn : 1.0;
+              float edgeLit = spotlit(edge);
+              float edgeShade = 1.0 - 0.4 * u_dim * clamp(1.0 - 2.0 * edgeLit, 0.0, 1.0);
               line = 1.0 - smoothstep(0.6 + 0.9 * edgeLit, 1.5 + 1.2 * edgeLit, depth / lightYears);
               result = mix(result, vec4(colour(edge) * (1.4 + 0.8 * edgeLit) + 0.05,
                     0.9 * max(strength(edge), edgeLit) * edgeShade), line);

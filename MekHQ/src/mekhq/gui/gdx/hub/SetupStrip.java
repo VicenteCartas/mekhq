@@ -58,6 +58,8 @@ final class SetupStrip extends Group {
     private static final float DOT = 8;
     /** From the strip's top: the dot's middle, the names' top, the choices' top and the underline's middle. */
     static final float DOT_Y = 35;
+    /** From the strip's top, the middle between the names' top and the choices' foot, for the back plate. */
+    static final float MIDDLE_Y = 46;
     private static final float NAME_Y = 28;
     private static final float VALUE_Y = 45;
     private static final float LINE_Y = 51;
@@ -72,8 +74,6 @@ final class SetupStrip extends Group {
     private final float[] dots = new float[STEPS.size()];
     private int current;
     private float top;
-    /** Seconds since the strip was made, for the caret's blink. */
-    private float blink;
 
     SetupStrip(UiKit ui, SetupPaint paint, IntConsumer jump) {
         this.paint = paint;
@@ -137,14 +137,8 @@ final class SetupStrip extends Group {
                 paint.dot(batch, SetupColors.MUTED, parentAlpha, x, y, DOT, false);
             }
         }
-        float left = dots[current] + NAME_GAP;
-        Label pending = values[current];
-        if (pending.getText().length() == 0) {
-            paint.rect(batch, UiTheme.MINT, parentAlpha, left, top - LINE_Y - 1, 18, 2);
-        } else if (blink % 1.1f < 0.7f) {
-            // A caret after the choice being made, as if it were still being written in
-            paint.rect(batch, UiTheme.MINT, parentAlpha, pending.getX() + pending.getPrefWidth() + 2,
-                  pending.getY() + 1, 1, pending.getHeight() - 2);
+        if (values[current].getText().length() == 0) {
+            paint.rect(batch, UiTheme.MINT, parentAlpha, dots[current] + NAME_GAP, top - LINE_Y - 1, 18, 2);
         }
         super.draw(batch, parentAlpha);
     }
@@ -153,7 +147,6 @@ final class SetupStrip extends Group {
     @Override
     public void act(float delta) {
         super.act(delta);
-        blink += delta;
         for (int i = 0; i < current; i++) {
             names[i].setColor(clicks[i].isOver() ? UiTheme.TEXT : SetupColors.SECOND);
         }

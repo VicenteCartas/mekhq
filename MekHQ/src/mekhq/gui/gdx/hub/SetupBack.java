@@ -48,11 +48,11 @@ import megamek.client.ui.gdx.UiTheme;
 
 /**
  * The plate in the new-campaign flow's top left corner that goes back a step, or on the first leaves the flow for the
- * main menu, as Escape does: a dark plate with corner ticks holding a chevron and where it goes, one row as tall as
- * the step strip beside it.
+ * main menu, as Escape does: a dark plate with corner ticks holding a chevron and where it goes, as tall as the step
+ * strip's names and choices beside it.
  */
 final class SetupBack extends Group {
-    static final float HEIGHT = 32;
+    static final float HEIGHT = 44;
     /** The chevron's box; its glyph fills about half of it. */
     private static final int CHEVRON = 22;
     /** The room left of the chevron's box, between it and the name, and right of the name. */

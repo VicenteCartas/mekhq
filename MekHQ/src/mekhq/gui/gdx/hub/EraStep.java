@@ -121,8 +121,6 @@ final class EraStep extends Group {
     /** Where the told era's text starts, and the most its flavour runs across. */
     private static final float TEXT_X = 176;
     private static final float FLAVOUR_WIDTH = 560;
-    private static final float BEGIN_WIDTH = 236;
-    private static final float BEGIN_HEIGHT = 48;
     private static final float CHIP_HEIGHT = 30;
     /** How long a held step waits before it repeats, and then between repeats, in seconds. */
     private static final float HOLD_DELAY = 0.4f;
@@ -177,7 +175,7 @@ final class EraStep extends Group {
             }
         });
         status = ui.label("", "hud-body", 13, SetupColors.MUTED);
-        status.setAlignment(Align.right);
+        status.setAlignment(Align.center);
         for (Label label : new Label[] { heading, subtitle, title, flavour, status }) {
             label.setTouchable(Touchable.disabled);
         }
@@ -301,6 +299,7 @@ final class EraStep extends Group {
         begin.setDisabled(waiting);
         status.setColor(SetupColors.MUTED);
         status.setText(waiting ? getText("NewCampaign.era.building") : "");
+        place();
     }
 
     /** The campaign could not be built, for {@code reason}; the page can be begun again. */
@@ -308,6 +307,7 @@ final class EraStep extends Group {
         busy(false);
         status.setColor(SetupColors.DANGER);
         status.setText(getFormattedText("NewCampaign.era.failed", reason));
+        place();
     }
 
     private static int eraOf(int year) {
@@ -346,12 +346,8 @@ final class EraStep extends Group {
         if (width <= 0) {
             return;
         }
-        heading.pack();
-        heading.setPosition(MathUtils.round((width - heading.getWidth()) / 2),
-              MathUtils.round(height - 92 - heading.getHeight()));
-        subtitle.pack();
-        subtitle.setPosition(MathUtils.round((width - subtitle.getWidth()) / 2),
-              MathUtils.round(height - 144 - subtitle.getHeight()));
+        SetupLayout.heading(heading, subtitle, height);
+        SetupLayout.action(begin, status, width);
 
         float cardWidth = MathUtils.floor((width - 2 * MARGIN - GAP * (ERAS.size() - 1)) / ERAS.size());
         for (int i = 0; i < cards.size(); i++) {
@@ -361,7 +357,7 @@ final class EraStep extends Group {
         detailTop = CARD_BOTTOM + CARD_HEIGHT + DETAIL;
         title.pack();
         title.setPosition(TEXT_X, MathUtils.round(detailTop - 22 - title.getHeight()));
-        float flavourWidth = Math.min(FLAVOUR_WIDTH, width - (MARGIN + TEXT_X) - BEGIN_WIDTH - 2 * MARGIN);
+        float flavourWidth = Math.min(FLAVOUR_WIDTH, begin.getX() - MARGIN - TEXT_X - MARGIN);
         flavour.setWidth(flavourWidth);
         flavour.pack();
         flavour.setWidth(flavourWidth);
@@ -369,10 +365,6 @@ final class EraStep extends Group {
         chips.pack();
         chips.setPosition(TEXT_X, MathUtils.round(detailTop - 116 - CHIP_HEIGHT));
         stepper.setPosition(TEXT_X + chips.getWidth() + (chipButtons.isEmpty() ? 0 : 6), chips.getY());
-        begin.setSize(BEGIN_WIDTH, BEGIN_HEIGHT);
-        begin.setPosition(width - MARGIN - BEGIN_WIDTH, MathUtils.round(detailTop - 98 - BEGIN_HEIGHT));
-        status.setWidth(width - 2 * MARGIN);
-        status.setPosition(MARGIN, MathUtils.round(detailTop - 98 - BEGIN_HEIGHT - 10 - status.getPrefHeight()));
     }
 
     /**
@@ -382,14 +374,10 @@ final class EraStep extends Group {
     void keepOut(FloatArray boxes) {
         boxes.clear();
         float pad = 10;
-        float headingLeft = Math.min(heading.getX(), subtitle.getX());
-        float headingRight = Math.max(heading.getRight(), subtitle.getRight());
-        boxes.addAll(headingLeft - pad, subtitle.getY() - pad, headingRight + pad, heading.getTop() + pad);
+        SetupLayout.keepOut(boxes, heading, subtitle, begin, status);
         float detailRight = Math.max(Math.max(title.getRight(), flavour.getRight()),
               stepper.getRight());
         boxes.addAll(MARGIN - pad, chips.getY() - pad, detailRight + pad, detailTop + pad);
-        boxes.addAll(begin.getX() - pad, Math.min(begin.getY(), status.getY()) - pad, begin.getRight() + pad,
-              begin.getTop() + pad);
         boxes.addAll(0, 0, getWidth(), CARD_BOTTOM + CARD_HEIGHT + pad);
     }
 
@@ -412,8 +400,7 @@ final class EraStep extends Group {
     public void draw(Batch batch, float parentAlpha) {
         float alpha = parentAlpha * getColor().a;
         // Darker pools behind the heading and the told era, so their text reads over the map's borders and names
-        paint.spot(batch, SetupColors.BASE, alpha * 0.85f, (getWidth() - 1100) / 2,
-              heading.getY() + heading.getHeight() - 200, 1100, 300);
+        SetupLayout.shade(paint, batch, alpha, heading, begin);
         paint.spot(batch, SetupColors.BASE, alpha * 0.95f, -460, detailTop - 300, 1560, 380);
         Card shown = cards.get(era);
         if (shown.emblem != null) {
