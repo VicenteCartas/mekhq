@@ -64,11 +64,14 @@ import mekhq.gui.model.view.StarMap;
 public final class NewCampaignDemo {
     private static final int WIDTH = 1440;
     private static final int HEIGHT = 896;
+    /** The first shot, taken before the universe is handed over, of the curtain over the page. */
+    private static final String LOADING = "loading";
     /** The shots taken: a year shown on the era step, or with a faction (null for the mercenaries) on the next. */
     private record Shot(String name, int year, boolean allegiance, String faction) {
     }
 
-    private static final List<Shot> SHOTS = List.of(new Shot("era-3025", 3025, false, null),
+    private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, false, null),
+          new Shot("era-3025", 3025, false, null),
           new Shot("era-2750", 2750, false, null), new Shot("era-3052", 3052, false, null),
           new Shot("era-3151", 3151, false, null), new Shot("allegiance-3052", 3052, true, "CW"),
           new Shot("allegiance-3025", 3025, true, null), new Shot("allegiance-3052-fc", 3052, true, "FC"));
@@ -128,7 +131,9 @@ public final class NewCampaignDemo {
                     }
                 });
                 screen.create();
-                screen.universe(history, starMap);
+                if (!capture) {
+                    screen.universe(history, starMap);
+                }
             }
 
             @Override
@@ -147,6 +152,17 @@ public final class NewCampaignDemo {
                     return;
                 }
                 Shot taken = SHOTS.get(shot);
+                if (taken.name().equals(LOADING)) {
+                    screen.render();
+                    if (++frames >= SETTLE) {
+                        capture(new File(out, taken.name() + ".png"));
+                        System.out.println("Snapshot " + taken.name());
+                        screen.universe(history, starMap);
+                        shot++;
+                        frames = 0;
+                    }
+                    return;
+                }
                 if (frames == 0) {
                     screen.showYear(taken.year());
                 }

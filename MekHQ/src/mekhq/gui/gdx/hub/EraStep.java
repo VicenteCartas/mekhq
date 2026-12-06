@@ -113,7 +113,7 @@ final class EraStep extends Group {
     private static final float CARD_HEIGHT = 262;
     private static final float ART_HEIGHT = 128;
     /** The cards' bottom above the screen's. */
-    private static final float CARD_BOTTOM = 44;
+    private static final float CARD_BOTTOM = 24;
     /** The told era's top above the cards' top, and its emblem. */
     private static final float DETAIL = 186;
     private static final float EMBLEM = 120;

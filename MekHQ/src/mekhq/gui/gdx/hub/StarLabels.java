@@ -62,20 +62,26 @@ final class StarLabels implements Disposable {
     /** The names' sizes: a realm's capital, a region's, and every other. */
     private static final float[] SIZES = { 16, 13.5f, 12 };
     private static final float BORDER = 1.5f;
-    private static final float REALM_SIZE = 22;
+    private static final float REALM_SIZE = 19;
     private static final float REALM_ALPHA = 0.7f;
     /** How far right of its star, and above, a name sits, in stage units. */
     private static final float OFFSET_X = 7;
     private static final float OFFSET_Y = 4;
     private static final float GAP = 3;
     /** How far apart a realm name's letters sit, and its lines, as shares of its size. */
-    private static final float TRACKING = 0.35f;
+    private static final float TRACKING = 0.3f;
     private static final float REALM_LEADING = 1.35f;
     /** How fast, a share a second, a realm's name fades in when it has room and out when it loses it. */
     private static final float REALM_FADE = 3;
+    /** How much of its territory's width a name may take on one line before it breaks onto two. */
+    private static final float REALM_BREAK = 0.8f;
+    /** The least room between two realms' names. */
+    private static final float REALM_GAP = 10;
+    /** The least room between a realm's name and the page's edges. */
+    private static final float PAGE_MARGIN = 16;
     private static final String EMBLEM_KEY = "#emblem";
     /** A realm's emblem's size, how strong it shows against the realm's name, and its gap below the name. */
-    private static final float EMBLEM_SIZE = 46;
+    private static final float EMBLEM_SIZE = 40;
     private static final float EMBLEM_ALPHA = 0.85f;
     private static final float EMBLEM_GAP = 6;
     private static final Color OUTLINE = new Color(0.01f, 0.015f, 0.03f, 0.85f);
@@ -136,8 +142,9 @@ final class StarLabels implements Disposable {
 
     /**
      * Writes a realm's name in wide-tracked capitals, faint, in its colour, with the faction's emblem, once read, under
-     * it, the two centred on (x, y) in the middle of its territory. A name that would run far past its territory
-     * breaks onto two lines, then fades away; one that would cross the page or a larger realm's name fades out where
+     * it, the two centred on (x, y) in the middle of its territory. A name that would fill most of its territory's
+     * width breaks onto two lines, and one that still runs well past it fades away; one that would cross the page or
+     * a larger realm's name fades out where
      * it stands, so no name ever moves over the map.
      */
     private void realm(Stage stage, String name, String code, int rgb, float x, float y, float span, float alpha) {
@@ -148,14 +155,10 @@ final class StarLabels implements Disposable {
         float width = tracked(text);
         float fits = fits(room, width);
         int split = splitAt(text);
-        if (fits < 1 && split > 0) {
-            String[] broken = { text.substring(0, split), text.substring(split + 1) };
-            float brokenWidth = Math.max(tracked(broken[0]), tracked(broken[1]));
-            if (fits(room, brokenWidth) > fits) {
-                lines = broken;
-                width = brokenWidth;
-                fits = fits(room, brokenWidth);
-            }
+        if (width > room * REALM_BREAK && split > 0) {
+            lines = new String[] { text.substring(0, split), text.substring(split + 1) };
+            width = Math.max(tracked(lines[0]), tracked(lines[1]));
+            fits = fits(room, width);
         }
         Texture emblem = year == 0 ? null : emblems.emblem(code, year);
         float nameHeight = REALM_SIZE + (lines.length - 1) * REALM_SIZE * REALM_LEADING;
@@ -165,8 +168,9 @@ final class StarLabels implements Disposable {
         float top = at.y + block / 2;
         float left = middle - width / 2;
         float emblemLeft = middle - EMBLEM_SIZE / 2;
-        boolean free = fits > 0 && clear(kept, left, top - nameHeight, left + width, top)
-              && clear(realms, left - REALM_SIZE, top - block - REALM_SIZE, left + width + REALM_SIZE, top + REALM_SIZE);
+        boolean onPage = left >= PAGE_MARGIN && left + width <= stage.getWidth() - PAGE_MARGIN;
+        boolean free = fits > 0 && onPage && clear(kept, left, top - nameHeight, left + width, top)
+              && clear(realms, left - REALM_GAP, top - block - REALM_GAP, left + width + REALM_GAP, top + REALM_GAP);
         boolean emblemFree = free && emblem != null
               && clear(kept, emblemLeft, top - block, emblemLeft + EMBLEM_SIZE, top - nameHeight);
         float strength = alpha * fits * fade(name, free);
@@ -225,10 +229,10 @@ final class StarLabels implements Disposable {
 
     /**
      * How fully a name {@code width} wide shows over a territory {@code room} wide where it sits, 0 to 1: fully while
-     * it runs a little past the edges, not at all once it runs far past them.
+     * it runs a little past the edges, not at all once it runs well past them.
      */
     private static float fits(float room, float width) {
-        return MathUtils.clamp((room - width * 0.7f) / (width * 0.25f), 0, 1);
+        return MathUtils.clamp((room - width * 0.5f) / (width * 0.25f), 0, 1);
     }
 
     /** The space nearest the middle of {@code text}, where it breaks onto two lines, or -1 when it has none. */

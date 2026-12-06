@@ -78,7 +78,7 @@ final class AllegianceStep extends Group {
 
     private static final float MARGIN = 40;
     /** The cards' band: its bottom above the screen's and its height. */
-    private static final float BAND_BOTTOM = 40;
+    private static final float BAND_BOTTOM = 20;
     private static final float BAND_HEIGHT = 258;
     private static final float MERCENARY_WIDTH = 384;
     private static final float MERCENARY_EMBLEM = 68;

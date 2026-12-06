@@ -46,12 +46,14 @@ import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.InputMultiplexer;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import jakarta.annotation.Nullable;
@@ -89,10 +91,10 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private static final float TOP_FADE = 210;
     /** The band along the top the back plate and the step strip hold, clear of the map's names. */
     private static final float STRIP_HEIGHT = 64;
-    private static final float BOTTOM_FADE = 420;
+    private static final float BOTTOM_FADE = 400;
     /** The open band a realm is framed in, between the page's heading and its cards, in stage units from the edges. */
     private static final float FRAME_SIDE = 40;
-    private static final float FRAME_BOTTOM = 310;
+    private static final float FRAME_BOTTOM = 290;
     private static final float FRAME_TOP = 215;
     /** The closest the camera comes when it frames a realm, and the room it leaves around it, in light years. */
     private static final float FRAME_CLOSEST = 250;
@@ -129,6 +131,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private float pointedFor;
     /** The map fades in once it has something to show. */
     private float mapFade;
+    /** Covers the page until the map and the cards are ready to show. */
+    private Curtain curtain;
     private boolean building;
     private boolean disposed;
     /** A failure told before the page was made, told once it is. */
@@ -191,6 +195,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
         stage.addActor(back);
         strip = new SetupStrip(ui, paint, this::go);
         stage.addActor(strip);
+        curtain = new Curtain(ui);
+        stage.addActor(curtain);
         Gdx.input.setInputProcessor(new InputMultiplexer(stage, new InputAdapter() {
             @Override
             public boolean keyDown(int keycode) {
@@ -221,6 +227,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         if (early != null) {
             era.failed(early);
+            curtain.lift();
         }
     }
 
@@ -250,6 +257,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             } else {
                 era.failed(reason);
             }
+            curtain.lift();
         }
     }
 
@@ -276,7 +284,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
     boolean settled() {
         LocalDate shown = map.shownDate();
         boolean offered = step != ALLEGIANCE || allegiance.year() == era.year();
-        return images.idle() && mapFade >= 1 && shown != null && shown.getYear() == era.year() && offered
+        return curtain.lifted() && images.idle() && mapFade >= 1 && shown != null && shown.getYear() == era.year() && offered
               && !era.hasActions() && !allegiance.hasActions() && Objects.equals(framed, pointed)
               && Math.abs(cameraHeight - target(framed)[2]) < 1;
     }
@@ -284,6 +292,12 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private boolean key(int keycode) {
         if (building) {
             return false;
+        }
+        if (!curtain.lifted()) {
+            if (keycode == Input.Keys.ESCAPE) {
+                back();
+            }
+            return true;
         }
         if (step == ALLEGIANCE) {
             switch (keycode) {
@@ -442,6 +456,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         stage.getViewport().update(width, height, true);
         float stageWidth = stage.getWidth();
         float stageHeight = stage.getHeight();
+        curtain.setBounds(0, 0, stageWidth, stageHeight);
         era.layout(stageWidth, stageHeight);
         allegiance.layout(stageWidth, stageHeight);
         strip();
@@ -457,6 +472,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
             map.look(cameraX, cameraY, cameraHeight, 90, 0);
             map.render(mapFade, true);
             mapFade = map.shownDate() == null ? 0 : Math.min(1, mapFade + delta * 1.5f);
+            if (mapFade >= 1 && images.idle()) {
+                curtain.lift();
+            }
         } else {
             Gdx.gl.glClearColor(SetupColors.BASE.r, SetupColors.BASE.g, SetupColors.BASE.b, 1);
             Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
@@ -484,6 +502,75 @@ final class NewCampaignScreen extends ApplicationAdapter {
         images.dispose();
         paint.dispose();
         theme.dispose();
+    }
+
+    /**
+     * The page shown while the universe is read: the void, a word and a bar running along a thin track, lifting once
+     * the map and the cards are drawn beneath it.
+     */
+    private final class Curtain extends Group {
+        /** How wide the track is, how wide the bar running along it is, and how long a run takes. */
+        private static final float TRACK = 220;
+        private static final float BAR = 64;
+        private static final float RUN = 1.4f;
+        /** A short hold once all is ready, so the names over the map have faded in, and how long it takes to lift. */
+        private static final float HOLD = 0.3f;
+        private static final float LIFT = 0.45f;
+
+        private final Label word;
+        private float time;
+        private boolean lifting;
+
+        Curtain(UiKit ui) {
+            setTouchable(Touchable.enabled);
+            word = ui.label(UiTheme.upper(getText("NewCampaign.loading")), "hud-caption", 12, SetupColors.SECOND);
+            word.pack();
+            addActor(word);
+        }
+
+        /** Lifts the curtain, after a short hold; once only. */
+        void lift() {
+            if (lifting) {
+                return;
+            }
+            lifting = true;
+            addAction(Actions.sequence(Actions.delay(HOLD), Actions.fadeOut(LIFT), Actions.visible(false),
+                  Actions.touchable(Touchable.disabled)));
+        }
+
+        /** Whether the curtain has lifted off the page. */
+        boolean lifted() {
+            return lifting && !hasActions();
+        }
+
+        @Override
+        public void act(float delta) {
+            super.act(delta);
+            time += delta;
+        }
+
+        @Override
+        protected void sizeChanged() {
+            word.setPosition(MathUtils.round((getWidth() - word.getWidth()) / 2), MathUtils.round(getHeight() / 2 + 10));
+        }
+
+        @Override
+        public void draw(Batch batch, float parentAlpha) {
+            float alpha = parentAlpha * getColor().a;
+            float width = getWidth();
+            float left = MathUtils.round((width - TRACK) / 2);
+            float y = MathUtils.round(getHeight() / 2 - 8);
+            paint.rect(batch, SetupColors.BASE, alpha, 0, 0, width, getHeight());
+            paint.rect(batch, SetupColors.SUBTLE, alpha, left, y, TRACK, 1);
+            float run = Interpolation.sine.apply((time % RUN) / RUN);
+            float from = left - BAR + (TRACK + BAR) * run;
+            float start = Math.max(left, from);
+            float end = Math.min(left + TRACK, from + BAR);
+            if (end > start) {
+                paint.rect(batch, UiTheme.MINT, alpha, start, y, end - start, 1);
+            }
+            super.draw(batch, parentAlpha);
+        }
     }
 
     /**
