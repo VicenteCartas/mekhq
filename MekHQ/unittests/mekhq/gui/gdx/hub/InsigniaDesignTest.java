@@ -39,8 +39,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +60,25 @@ class InsigniaDesignTest {
             assertEquals(SIZE, image.getWidth());
             assertTrue(alpha(image, SIZE / 2, SIZE / 2) > 0, shape + " paints its middle");
             assertEquals(0, alpha(image, 0, 0), shape + " leaves its corner clear");
+        }
+    }
+
+    @Test
+    void everyDivisionAndBorderPaintsItsOwnInsignia() {
+        InsigniaDesign base = new InsigniaDesign(InsigniaDesign.Shape.SHIELD, InsigniaDesign.Division.PLAIN, 0, 1,
+              null, 2, "", InsigniaDesign.Border.NONE, 3);
+        assertAllDiffer(base, InsigniaDesign.Division.values(), base::withDivision);
+        assertAllDiffer(base, InsigniaDesign.Border.values(), base::withBorder);
+    }
+
+    private static <T> void assertAllDiffer(InsigniaDesign base, T[] choices,
+          Function<T, InsigniaDesign> with) {
+        Set<String> seen = new HashSet<>();
+        for (T choice : choices) {
+            BufferedImage image = InsigniaPainter.paint(with.apply(choice), SIZE);
+            assertEquals(0, alpha(image, 0, 0), choice + " leaves the corner clear");
+            assertTrue(seen.add(Arrays.toString(image.getRGB(0, 0, SIZE, SIZE, null, 0, SIZE))),
+                  choice + " looks like another");
         }
     }
 

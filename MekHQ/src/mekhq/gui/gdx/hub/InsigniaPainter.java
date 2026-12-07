@@ -67,9 +67,9 @@ final class InsigniaPainter {
     private static final File MONOGRAM_FONT = new File("data/fonts/Roboto/Roboto-CondensedMedium.ttf");
     /** How large the emblem is, as a share of the insignia. */
     private static final float EMBLEM = 0.56f;
-    /** The double border's inner line: how far in from the edge it starts, and how wide it is. */
-    private static final float DOUBLE_INSET = 0.065f;
-    private static final float DOUBLE_LINE = 0.022f;
+    /** How many stripes a paly or barry field has, and how many squares a side a checky one. */
+    private static final int STRIPES = 6;
+    private static final int CHECKS = 4;
 
     private static final Map<String, Optional<BufferedImage>> MASKS = new ConcurrentHashMap<>();
     private static volatile @Nullable Font monogramFont;
@@ -107,12 +107,7 @@ final class InsigniaPainter {
                 g.setColor(colour(design.second()));
                 g.fill(second);
             }
-            if (design.border() == Border.DOUBLE) {
-                Area line = band(outline, DOUBLE_INSET + DOUBLE_LINE);
-                line.subtract(band(outline, DOUBLE_INSET));
-                g.setColor(colour(design.borderColour()));
-                g.fill(line);
-            }
+            trim(g, design, outline);
             charge(g, design, size);
         } finally {
             g.dispose();
@@ -209,18 +204,100 @@ final class InsigniaPainter {
                 path.append(new Rectangle2D.Float(0, 0.5f, 0.5f, 0.5f), false);
                 yield path;
             }
+            case BEND_SINISTER -> polygon(0, 0, 1, 0, 0, 1);
+            case SALTIRE -> {
+                Path2D.Float path = polygon(0, 0, 1, 0, 0.5, 0.5);
+                path.append(polygon(0, 1, 1, 1, 0.5, 0.5), false);
+                yield path;
+            }
             case CHEVRON -> polygon(0, 0.78, 0.5, 0.40, 1, 0.78, 1, 1, 0, 1);
             case CHIEF -> new Rectangle2D.Float(0, 0, 1, 0.30f);
+            case PALY, BARRY -> {
+                Path2D.Float path = new Path2D.Float();
+                for (int i = 1; i < STRIPES; i += 2) {
+                    float at = (float) i / STRIPES;
+                    path.append(division == InsigniaDesign.Division.PALY
+                          ? new Rectangle2D.Float(at, 0, 1f / STRIPES, 1)
+                          : new Rectangle2D.Float(0, at, 1, 1f / STRIPES), false);
+                }
+                yield path;
+            }
+            case CHECKY -> {
+                Path2D.Float path = new Path2D.Float();
+                for (int row = 0; row < CHECKS; row++) {
+                    for (int column = (row + 1) % 2; column < CHECKS; column += 2) {
+                        path.append(new Rectangle2D.Float((float) column / CHECKS, (float) row / CHECKS,
+                              1f / CHECKS, 1f / CHECKS), false);
+                    }
+                }
+                yield path;
+            }
         };
     }
 
+    /** How wide the border's outer band is, from the edge in; 0 for none. */
     private static float borderWidth(Border border) {
         return switch (border) {
-            case NONE -> 0;
+            case NONE, INLAY -> 0;
+            case HAIRLINE, TRIPLE, RIMMED -> 0.018f;
             case THIN -> 0.035f;
-            case THICK -> 0.07f;
-            case DOUBLE -> 0.03f;
+            case DOUBLE, STITCHED -> 0.03f;
+            case THICK, TWO_TONE -> 0.07f;
+            case STUDDED -> 0.08f;
+            case HEAVY -> 0.11f;
         };
+    }
+
+    /** Paints what the border has inside its outer band: its inner lines, stitches or studs. */
+    private static void trim(Graphics2D g, InsigniaDesign design, java.awt.Shape outline) {
+        Color border = colour(design.borderColour());
+        switch (design.border()) {
+            case DOUBLE -> fill(g, border, ring(outline, 0.065f, 0.087f));
+            case TRIPLE -> {
+                fill(g, border, ring(outline, 0.038f, 0.054f));
+                fill(g, border, ring(outline, 0.074f, 0.09f));
+            }
+            case INLAY -> fill(g, border, ring(outline, 0.04f, 0.064f));
+            case RIMMED -> fill(g, border, ring(outline, 0.042f, 0.088f));
+            case TWO_TONE -> fill(g, colour(accent(design)), ring(outline, 0.035f, 0.07f));
+            case STITCHED -> fill(g, border, along(outline, 0.062f,
+                  new BasicStroke(0.018f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10, new float[] { 0.04f,
+                        0.024f }, 0)));
+            case STUDDED -> fill(g, colour(accent(design)), along(outline, 0.04f,
+                  new BasicStroke(0.03f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, new float[] { 0.0005f,
+                        0.075f }, 0)));
+            default -> {
+            }
+        }
+    }
+
+    /** A colour set off from the border: the emblem's, else the second, else the field's. */
+    private static int accent(InsigniaDesign design) {
+        if (design.emblemColour() != design.borderColour()) {
+            return design.emblemColour();
+        }
+        return design.second() != design.borderColour() ? design.second() : design.field();
+    }
+
+    private static void fill(Graphics2D g, Color colour, Area area) {
+        g.setColor(colour);
+        g.fill(area);
+    }
+
+    /** The part of {@code outline} between {@code from} and {@code to} in from its edge. */
+    private static Area ring(java.awt.Shape outline, float from, float to) {
+        Area ring = band(outline, to);
+        ring.subtract(band(outline, from));
+        return ring;
+    }
+
+    /** {@code stroke} drawn along a line {@code depth} in from {@code outline}'s edge. */
+    private static Area along(java.awt.Shape outline, float depth, BasicStroke stroke) {
+        Area inner = new Area(outline);
+        inner.subtract(band(outline, depth));
+        Area drawn = new Area(stroke.createStrokedShape(inner));
+        drawn.intersect(new Area(outline));
+        return drawn;
     }
 
     /** The part of {@code outline} within {@code depth} of its edge. */

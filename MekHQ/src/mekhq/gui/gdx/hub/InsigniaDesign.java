@@ -62,12 +62,12 @@ record InsigniaDesign(Shape shape, Division division, int field, int second, @Nu
 
     /** How the field is split between its two colours. */
     enum Division {
-        PLAIN, PALE, FESS, BEND, QUARTERLY, CHEVRON, CHIEF
+        PLAIN, PALE, FESS, BEND, BEND_SINISTER, QUARTERLY, SALTIRE, CHEVRON, CHIEF, PALY, BARRY, CHECKY
     }
 
     /** The line round the edge. */
     enum Border {
-        NONE, THIN, THICK, DOUBLE
+        NONE, HAIRLINE, THIN, THICK, HEAVY, DOUBLE, TRIPLE, INLAY, RIMMED, TWO_TONE, STITCHED, STUDDED
     }
 
     /** A colour an insignia can be painted in, as 0xRRGGBB. */

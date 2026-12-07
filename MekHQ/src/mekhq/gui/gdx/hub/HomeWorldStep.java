@@ -103,7 +103,6 @@ final class HomeWorldStep extends Group {
     private static final float CARD_PAD = 20;
     private static final float CARD_ICON = 64;
     /** The most lines of a world's description the card shows. */
-    private static final int DESCRIPTION_LINES = 6;
     private static final float CHIP_HEIGHT = 20;
     /** How far left of the card the leader line turns toward the star. */
     private static final float LEADER = 28;
@@ -573,30 +572,6 @@ final class HomeWorldStep extends Group {
         return NumberFormat.getIntegerInstance().format(people);
     }
 
-    /** Cuts {@code text} at a word so the wrapped {@code label} stays within {@code room}, ending it in an ellipsis. */
-    private static void clamp(Label label, String text, float room) {
-        label.setText(text);
-        label.invalidate();
-        if (label.getPrefHeight() <= room) {
-            return;
-        }
-        String[] words = text.split(" ");
-        int low = 0;
-        int high = words.length;
-        while (low < high) {
-            int middle = (low + high + 1) / 2;
-            label.setText(String.join(" ", Arrays.copyOf(words, middle)) + "\u2026");
-            label.invalidate();
-            if (label.getPrefHeight() <= room) {
-                low = middle;
-            } else {
-                high = middle - 1;
-            }
-        }
-        label.setText(String.join(" ", Arrays.copyOf(words, low)).replaceAll("[,;:.]$", "") + "\u2026");
-        label.invalidate();
-    }
-
     /** A suggested world in the rail: its picture, name, owner and standing. */
     private final class Row extends Group {
         private final Label name;
@@ -709,6 +684,9 @@ final class HomeWorldStep extends Group {
         /** Where the dividers run, above the card's bottom; 0 for none. */
         private float divider;
         private float secondDivider;
+        /** How tall the description's window is, 0 when it shows none, and how far it is scrolled down. */
+        private float window;
+        private float scrolled;
 
         Card() {
             setTransform(false);
@@ -726,15 +704,51 @@ final class HomeWorldStep extends Group {
                       SetupColors.MUTED);
                 values[i] = ui.label("", "hud-body", 15, UiTheme.TEXT);
             }
-            List<Label> all = new ArrayList<>(List.of(name, owner, chip, description));
+            description.setTouchable(Touchable.disabled);
+            // The description is drawn by the card, through its window, not as a child
+            List<Label> all = new ArrayList<>(List.of(name, owner, chip));
             all.addAll(Arrays.asList(captions));
             all.addAll(Arrays.asList(values));
             for (Label label : all) {
                 label.setTouchable(Touchable.disabled);
                 addActor(label);
             }
-            // Clicks on the card are the card's, not the map's under it
-            addListener(new ClickListener());
+            // Clicks and the wheel on the card are the card's, not the map's under it
+            addListener(new ClickListener() {
+                @Override
+                public void enter(InputEvent event, float x, float y, int pointer, @Nullable Actor fromActor) {
+                    super.enter(event, x, y, pointer, fromActor);
+                    Stage stage = getStage();
+                    if (pointer == -1 && stage != null) {
+                        stage.setScrollFocus(Card.this);
+                    }
+                }
+
+                @Override
+                public void exit(InputEvent event, float x, float y, int pointer, @Nullable Actor toActor) {
+                    super.exit(event, x, y, pointer, toActor);
+                    Stage stage = getStage();
+                    if (pointer == -1 && stage != null && stage.getScrollFocus() == Card.this
+                          && (toActor == null || !toActor.isDescendantOf(Card.this))) {
+                        stage.setScrollFocus(null);
+                    }
+                }
+
+                @Override
+                public boolean scrolled(InputEvent event, float x, float y, float amountX, float amountY) {
+                    scrollBy(amountY * 3 * description.getStyle().font.getLineHeight());
+                    return true;
+                }
+            });
+        }
+
+        /** The most the description scrolls down: what of it its window leaves out. */
+        private float overflow() {
+            return window > 0 ? Math.max(0, description.getHeight() - window) : 0;
+        }
+
+        private void scrollBy(float amount) {
+            scrolled = MathUtils.round(MathUtils.clamp(scrolled + amount, 0, overflow()));
         }
 
         void show(@Nullable World world) {
@@ -753,6 +767,9 @@ final class HomeWorldStep extends Group {
             values[2].setText(world.water() == null ? unknown
                   : getFormattedText("NewCampaign.home.waterValue", String.valueOf(world.water())));
             values[3].setText(world.star().isBlank() ? unknown : world.star());
+            if (!told.equals(world.description())) {
+                scrolled = 0;
+            }
             told = world.description();
         }
 
@@ -761,7 +778,10 @@ final class HomeWorldStep extends Group {
             return getY() + getHeight() - CARD_PAD - CARD_ICON / 2;
         }
 
-        /** Lays the card out with its bottom at {@code y}, as tall as it needs up to {@code room}. */
+        /**
+         * Lays the card out with its bottom at {@code y}, as tall as it needs up to {@code room}; past that the
+         * description scrolls.
+         */
         void place(float x, float y, float width, float room) {
             float inner = width - 2 * CARD_PAD;
             float textX = CARD_PAD + CARD_ICON + 16;
@@ -795,8 +815,7 @@ final class HomeWorldStep extends Group {
             description.setText(told);
             description.invalidate();
             float natural = told.isEmpty() ? secondAt - 18 + CARD_PAD
-                  : textAt + Math.min(description.getPrefHeight(), DESCRIPTION_LINES * description.getStyle().font
-                  .getLineHeight() + 1) + CARD_PAD;
+                  : textAt + description.getPrefHeight() + CARD_PAD;
             float height = MathUtils.round(Math.min(room, natural));
             setBounds(MathUtils.round(x), MathUtils.round(y), width, height);
             name.setPosition(textX, MathUtils.round(height - CARD_PAD - name.getHeight() + 4));
@@ -812,16 +831,12 @@ final class HomeWorldStep extends Group {
                 values[i].setVisible(captions[i].isVisible());
             }
             divider = height - dividerAt > CARD_PAD ? height - dividerAt : 0;
-            float room2 = Math.min(height - textAt - CARD_PAD, DESCRIPTION_LINES * description.getStyle().font
-                  .getLineHeight() + 1);
+            float room2 = height - textAt - CARD_PAD;
             boolean describes = !told.isEmpty() && room2 >= description.getStyle().font.getLineHeight();
-            description.setVisible(describes);
             secondDivider = describes ? height - secondAt : 0;
-            if (describes) {
-                clamp(description, told, room2);
-                description.setHeight(description.getPrefHeight());
-                description.setPosition(CARD_PAD, MathUtils.round(height - textAt - description.getHeight()));
-            }
+            window = describes ? room2 : 0;
+            description.setHeight(description.getPrefHeight());
+            scrollBy(0);
         }
 
         @Override
@@ -854,6 +869,26 @@ final class HomeWorldStep extends Group {
                       width - 2 * CARD_PAD, 1);
             }
             super.draw(batch, parentAlpha);
+            if (window <= 0) {
+                return;
+            }
+            float windowY = y + CARD_PAD;
+            description.setPosition(x + CARD_PAD,
+                  MathUtils.round(windowY + window - description.getHeight() + scrolled));
+            batch.flush();
+            if (clipBegin(x + CARD_PAD, windowY, width - 2 * CARD_PAD, window)) {
+                description.draw(batch, parentAlpha);
+                batch.flush();
+                clipEnd();
+            }
+            float overflow = overflow();
+            if (overflow > 0) {
+                float trackX = x + width - CARD_PAD / 2 - 1;
+                paint.rect(batch, SetupColors.SUBTLE, parentAlpha, trackX, windowY, 2, window);
+                float thumb = Math.max(18, window * window / description.getHeight());
+                float thumbY = windowY + window - thumb - (window - thumb) * scrolled / overflow;
+                paint.rect(batch, SetupColors.SECOND, parentAlpha, trackX, thumbY, 2, thumb);
+            }
         }
     }
 
