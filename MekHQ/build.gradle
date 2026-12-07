@@ -648,6 +648,9 @@ tasks.register('newCampaignDemo', JavaExec) {
     workingDir = layout.projectDirectory.asFile
     maxHeapSize = '4g'
     args = (project.hasProperty('capture') ? ['capture'] : []) + (project.hasProperty('buildCampaign') ? ['build'] : [])
+    if (project.hasProperty('shots')) {
+        systemProperty 'mekhq.shots', project.property('shots')
+    }
 }
 tasks.register('officialUnitList', JavaExec) {
     dependsOn jar

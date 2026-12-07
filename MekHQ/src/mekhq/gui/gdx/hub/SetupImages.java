@@ -301,6 +301,45 @@ final class SetupImages implements Disposable {
         };
     }
 
+    /**
+     * The pictures in {@code layers} drawn over each other in white, their bottoms and left edges lined up, as
+     * MekHQ's formation icons stack a formation's mark over its kind of unit; scaled to {@code width} texels across,
+     * their shape kept.
+     */
+    static Supplier<List<Pixmap>> stacked(List<File> layers, int width) {
+        return () -> {
+            List<Pixmap> read = new ArrayList<>();
+            try {
+                int canvasWidth = 1;
+                int canvasHeight = 1;
+                for (File layer : layers) {
+                    Pixmap pixmap = new Pixmap(new FileHandle(layer));
+                    read.add(pixmap);
+                    canvasWidth = Math.max(canvasWidth, pixmap.getWidth());
+                    canvasHeight = Math.max(canvasHeight, pixmap.getHeight());
+                }
+                Pixmap canvas = new Pixmap(canvasWidth, canvasHeight, Pixmap.Format.RGBA8888);
+                try {
+                    canvas.setBlending(Pixmap.Blending.None);
+                    canvas.setColor(0, 0, 0, 0);
+                    canvas.fill();
+                    canvas.setBlending(Pixmap.Blending.SourceOver);
+                    for (Pixmap pixmap : read) {
+                        canvas.drawPixmap(pixmap, 0, canvasHeight - pixmap.getHeight());
+                    }
+                    int height = Math.max(1, Math.round(width * canvasHeight / (float) canvasWidth));
+                    Pixmap mark = shrink(canvas, 0, 0, canvasWidth, canvasHeight, width, height);
+                    whiten(mark);
+                    return List.of(mark);
+                } finally {
+                    canvas.dispose();
+                }
+            } finally {
+                read.forEach(Pixmap::dispose);
+            }
+        };
+    }
+
     /** A moving average {@code radius} texels either way across each row, or down each column. */
     private static float[] blur(float[] values, int size, int radius, boolean across) {
         float[] blurred = new float[values.length];

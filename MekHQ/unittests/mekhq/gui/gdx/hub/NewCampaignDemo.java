@@ -85,6 +85,8 @@ public final class NewCampaignDemo {
     private static final int RULES = 10;
     /** The rules step with the rule set chosen tuned, as if the player changed it in the campaign options. */
     private static final int TUNED = 11;
+    /** The force step, its table zoomed in by the page past this. */
+    private static final int FORCE = 12;
     private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
           new Shot("era-3025", 3025, ERA, null),
           new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
@@ -98,7 +100,9 @@ public final class NewCampaignDemo {
           new Shot("company-3052-border", 3052, INSIGNIA + 3, "LA"),
           new Shot("rules-3052", 3052, RULES, null),
           new Shot("rules-3052-myndo", 3052, RULES, "LA", "3 - Myndo Madness"),
-          new Shot("rules-3052-tuned", 3052, TUNED, null, "2 - Veteran Experience"));
+          new Shot("rules-3052-tuned", 3052, TUNED, null, "2 - Veteran Experience"),
+          new Shot("force-3052", 3052, FORCE, null), new Shot("force-3052-fc", 3052, FORCE, "FC"),
+          new Shot("force-3052-zoom", 3052, FORCE + 1, null), new Shot("force-3025-cc", 3025, FORCE, "CC"));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
     private static final int TIMEOUT = 1200;
@@ -140,6 +144,7 @@ public final class NewCampaignDemo {
             private int shot;
             private int frames;
             private int settled;
+            private boolean zoomed;
 
             @Override
             public void create() {
@@ -182,6 +187,10 @@ public final class NewCampaignDemo {
                     return;
                 }
                 Shot taken = SHOTS.get(shot);
+                if (!wanted(taken.name())) {
+                    shot++;
+                    return;
+                }
                 if (taken.name().equals(LOADING)) {
                     screen.render();
                     if (++frames >= SETTLE) {
@@ -202,6 +211,16 @@ public final class NewCampaignDemo {
                     screen.showHome(taken.faction());
                     if (taken.world() != null && settled > 0) {
                         screen.pointHome(taken.world());
+                    }
+                } else if (taken.page() >= FORCE && frames >= 2) {
+                    screen.showHome(taken.faction());
+                    screen.showCompany();
+                    screen.showRules(null);
+                    screen.showForce();
+                    if (taken.page() > FORCE && settled > 0 && !zoomed) {
+                        zoomed = true;
+                        settled = 0;
+                        screen.zoomForce(taken.page() - FORCE);
                     }
                 } else if (taken.page() >= RULES && frames >= 2) {
                     screen.showHome(taken.faction());
@@ -228,6 +247,7 @@ public final class NewCampaignDemo {
                     shot++;
                     frames = 0;
                     settled = 0;
+                    zoomed = false;
                 }
             }
 
@@ -238,6 +258,15 @@ public final class NewCampaignDemo {
             }
         }, configuration);
         System.exit(0);
+    }
+
+    /** Whether the shot {@code name} is taken: the loading one always, the rest when -Dmekhq.shots names them. */
+    private static boolean wanted(String name) {
+        String shots = System.getProperty("mekhq.shots", "");
+        if (shots.isBlank() || name.equals(LOADING)) {
+            return true;
+        }
+        return List.of(shots.split(",")).stream().anyMatch(name::startsWith);
     }
 
     /** Builds the campaign BEGIN would in the default year, without a window, and prints what it came to. */

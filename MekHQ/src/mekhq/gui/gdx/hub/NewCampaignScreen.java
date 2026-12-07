@@ -65,6 +65,7 @@ import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import jakarta.annotation.Nullable;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuMeeplePreview;
+import megamek.client.ui.clientGUI.boardview.gpu.GpuMeepleTable;
 import megamek.client.ui.design.DesignTokens.Presentation;
 import megamek.client.ui.gdx.UiKit;
 import megamek.client.ui.gdx.UiTheme;
@@ -152,11 +153,18 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private static final int HOME = 2;
     private static final int COMPANY = 3;
     private static final int RULES = 4;
+    private static final int FORCE = 5;
     /** How much of its brightness the map keeps behind the company step's charter and 'Mek. */
     private static final float COMPANY_LIGHT = 0.6f;
+    /** How much the map keeps from the force step on, so the borders it draws stay back behind the table. */
+    private static final float FORCE_LIGHT = 0.38f;
     /** The hex the company's 'Mek stands on: its top, its walls and the line around its top. */
     private static final Color HEX_GROUND = new Color(0.06f, 0.072f, 0.076f, 1);
     private static final Color HEX_SIDE = new Color(0.035f, 0.042f, 0.045f, 1);
+    /** The force table's hexes, unlit: their tops, their walls and the line around a top that is not chosen. */
+    private static final Color TABLE_GROUND = new Color(0.016f, 0.021f, 0.024f, 1);
+    private static final Color TABLE_SIDE = new Color(0.006f, 0.008f, 0.009f, 1);
+    private static final Color TABLE_RIM = new Color(0.045f, 0.15f, 0.13f, 1);
     /** On the company step: how far the camera looks down on the map, and where the world chosen sits on the page. */
     private static final float COMPANY_HEIGHT = 420;
     /** Where the world chosen shows on the screen, from -1 to 1 across and up. */
@@ -182,8 +190,12 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private HomeWorldStep home;
     private CompanyStep company;
     private RulesStep rules;
+    private ForceStep force;
     private GpuMeeplePreview meeple;
-    /** The step being taken: {@link #ERA}, {@link #ALLEGIANCE}, {@link #HOME}, {@link #COMPANY} or {@link #RULES}. */
+    /**
+     * The step being taken: {@link #ERA}, {@link #ALLEGIANCE}, {@link #HOME}, {@link #COMPANY}, {@link #RULES} or
+     * {@link #FORCE}.
+     */
     private int step = ERA;
     /** The year and allegiance the home worlds were offered for. */
     private @Nullable String homeOffered;
@@ -191,6 +203,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private float homeLight;
     /** How far the backdrop has eased toward the company step's darker one. */
     private float companyShade;
+    private float forceShade;
     /** Where the camera is, how it is tilted and turned, and the realm it frames once pointed at long enough. */
     private double cameraX = MAP_X;
     private double cameraY = MAP_Y;
@@ -315,7 +328,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
             @Override
             public void proceed() {
-                start();
+                go(FORCE);
             }
 
             @Override
@@ -331,6 +344,11 @@ final class NewCampaignScreen extends ApplicationAdapter {
         rules.setVisible(false);
         rules.setTouchable(Touchable.disabled);
         stage.addActor(rules);
+        force = new ForceStep(ui, paint, images, new GpuMeepleTable(TABLE_GROUND, TABLE_SIDE, TABLE_RIM, UiTheme.MINT),
+              this::strip);
+        force.setVisible(false);
+        force.setTouchable(Touchable.disabled);
+        stage.addActor(force);
         back = new SetupBack(ui, paint, this::back);
         stage.addActor(back);
         forward = new SetupForward(ui, paint, this::forward);
@@ -458,6 +476,20 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
     }
 
+    /** Shows the force step from the rules step, for the snapshots. */
+    void showForce() {
+        if (step == RULES) {
+            go(FORCE);
+        }
+    }
+
+    /** Zooms the force step's table in a step, or out when {@code by} is negative, for the snapshots. */
+    void zoomForce(int by) {
+        if (step == FORCE) {
+            force.zoom(by);
+        }
+    }
+
     /** Opens the rules chosen for the player to change, as the Fine-tune button does, for the snapshots. */
     void tuneRules() {
         if (step == RULES) {
@@ -486,6 +518,10 @@ final class NewCampaignScreen extends ApplicationAdapter {
     /** Whether the backdrop, the page's pictures and the camera are all settled. */
     boolean settled() {
         LocalDate shown = map.shownDate();
+        if (step == FORCE) {
+            return curtain.lifted() && images.idle() && map.still() && force.still() && !force.hasActions()
+                  && !rules.hasActions();
+        }
         if (step == RULES) {
             return curtain.lifted() && images.idle() && map.still() && !rules.hasActions() && !company.hasActions();
         }
@@ -597,12 +633,23 @@ final class NewCampaignScreen extends ApplicationAdapter {
             }
             return true;
         }
+        if (step == FORCE) {
+            switch (keycode) {
+                case Input.Keys.ESCAPE -> go(RULES);
+                case Input.Keys.R -> force.roll();
+                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> start();
+                default -> {
+                    return false;
+                }
+            }
+            return true;
+        }
         if (step == RULES) {
             switch (keycode) {
                 case Input.Keys.ESCAPE -> go(COMPANY);
                 case Input.Keys.LEFT -> rules.move(-1);
                 case Input.Keys.RIGHT -> rules.move(1);
-                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> start();
+                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> go(FORCE);
                 default -> {
                     return false;
                 }
@@ -661,6 +708,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             case ALLEGIANCE -> go(HOME);
             case HOME -> go(COMPANY);
             case COMPANY -> go(RULES);
+            case RULES -> go(FORCE);
             default -> start();
         }
     }
@@ -675,6 +723,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
             case ALLEGIANCE -> allegiance.year() == era.year() && map.shownDate() != null;
             case HOME -> home.chosen() != null;
             case COMPANY -> !company.name().isEmpty();
+            // The force is the worker's while it rolls, and the campaign takes it as it lies
+            case FORCE -> force.idle();
             default -> true;
         };
     }
@@ -697,7 +747,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
     /** Takes step {@code next}, the one taken fading out as it fades in. */
     private void go(int next) {
-        if (building || next == step || next < ERA || next > RULES) {
+        if (building || next == step || next < ERA || next > FORCE) {
             return;
         }
         // The home worlds suggested depend on the allegiance, which needs the factions of the year offered
@@ -710,6 +760,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
         // The rules are the company's, and come once it has a name
         if (next == RULES && (step < COMPANY || company.name().isEmpty())) {
+            return;
+        }
+        if (next == FORCE && (step < RULES || company.name().isEmpty())) {
             return;
         }
         if (step >= HOME && next < HOME) {
@@ -733,6 +786,10 @@ final class NewCampaignScreen extends ApplicationAdapter {
             enterHome();
         } else if (next == COMPANY) {
             enterCompany();
+        }
+        if (next >= COMPANY) {
+            // The force is rolled while the company and its rules are chosen, so the table is set when it shows
+            offerForce();
         }
         back.label(getText(step == ERA ? "NewCampaign.back" : "NewCampaign.step." + SetupStrip.STEPS.get(step - 1)));
         forward.label(getText("NewCampaign.step." + SetupStrip.STEPS.get(step + 1)));
@@ -784,6 +841,12 @@ final class NewCampaignScreen extends ApplicationAdapter {
         map.glide(x, y, COMPANY_HEIGHT, 90);
     }
 
+    /** Offers the force step the company's faction, year, name and colours. */
+    private void offerForce() {
+        Choice choice = allegiance.chosen();
+        force.offer(choice == null ? null : choice.code(), era.year(), company.name(), company.camouflage());
+    }
+
     /** Takes the camera back from the map where the player left it, for the other steps to ease it home. */
     private void leaveHome() {
         cameraX = map.focusX();
@@ -801,6 +864,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             case HOME -> home;
             case COMPANY -> company;
             case RULES -> rules;
+            case FORCE -> force;
             default -> era;
         };
     }
@@ -825,6 +889,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (step >= RULES) {
             chosen.add(rules.chosenName());
         }
+        if (step >= FORCE) {
+            chosen.add(force.name());
+        }
         back.place(40, stage.getHeight() - SetupStrip.MIDDLE_Y);
         forward.place(stage.getWidth() - 40, stage.getHeight() - SetupStrip.MIDDLE_Y);
         strip.show(step, chosen, 40 + back.getWidth() + 24, stage.getHeight());
@@ -832,7 +899,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
     private void start() {
         World world = home.chosen();
-        if (building || step != RULES || world == null || company.name().isEmpty()) {
+        if (building || step != FORCE || world == null || company.name().isEmpty() || !force.idle()) {
             return;
         }
         building = true;
@@ -840,13 +907,13 @@ final class NewCampaignScreen extends ApplicationAdapter {
         flow.begin(plan());
     }
 
-    /** What the player chose so far, the rules chosen with any changes made to them. */
+    /** What the player chose so far, the rules chosen with any changes made to them, and the force on the table. */
     private NewCampaignPlan plan() {
         Choice choice = allegiance.chosen();
         World world = home.chosen();
         return new NewCampaignPlan(date(era.year()), choice == null ? null : choice.code(),
               world == null ? null : world.id(), company.name(), rules.chosenTitle(), company.camouflage(),
-              company.icon(), rules.chosenRules());
+              company.icon(), rules.chosenRules(), step == FORCE ? force.chosenForce() : null);
     }
 
     /** Offers the factions of the year shown, once the map shows it: their holdings are the map's. */
@@ -924,6 +991,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         home.layout(stageWidth, stageHeight);
         company.layout(stageWidth, stageHeight);
         rules.layout(stageWidth, stageHeight);
+        force.layout(stageWidth, stageHeight);
         strip();
     }
 
@@ -933,6 +1001,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         images.upload();
         homeLight = SetupColors.ease(homeLight, step >= HOME ? 1 : 0, delta);
         companyShade = SetupColors.ease(companyShade, step >= COMPANY ? 1 : 0, delta);
+        forceShade = SetupColors.ease(forceShade, step >= FORCE ? 1 : 0, delta);
         if (map.loaded()) {
             offer();
             // On the home world step the player moves the camera
@@ -955,6 +1024,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             company.prepare(Factions.getInstance().getFaction("MERC"), era.year());
         }
         company.renderPreview(scale);
+        force.renderTable(scale);
         stage.getViewport().apply(true);
         if (mapFade > 0) {
             if (step == COMPANY) {
@@ -966,6 +1036,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
                     company.mark(Float.NaN, Float.NaN);
                 }
                 labels.skip(chosen == null ? Set.of() : Set.of(chosen.id()));
+            } else if (step == FORCE) {
+                force.keepOut(keepOut);
+                labels.skip(Set.of());
             } else if (step == RULES) {
                 rules.keepOut(keepOut);
                 labels.skip(Set.of());
@@ -994,6 +1067,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         map.dispose();
         labels.dispose();
         company.dispose();
+        force.dispose();
         flow.disposed();
         meeple.dispose();
         stage.dispose();
@@ -1084,8 +1158,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
         public void draw(Batch batch, float parentAlpha) {
             float width = stage.getWidth();
             float height = stage.getHeight();
-            float light = MathUtils.lerp(MathUtils.lerp(MAP_LIGHT, HOME_LIGHT, homeLight), COMPANY_LIGHT,
-                  companyShade);
+            float light = MathUtils.lerp(MathUtils.lerp(MathUtils.lerp(MAP_LIGHT, HOME_LIGHT, homeLight),
+                  COMPANY_LIGHT, companyShade), FORCE_LIGHT, forceShade);
             float bottom = MathUtils.lerp(BOTTOM_FADE, HOME_BOTTOM_FADE, homeLight);
             paint.rect(batch, SetupColors.BASE, 1 - light, 0, 0, width, height);
             paint.fade(batch, SetupColors.BASE, 0.94f, 0, height - TOP_FADE, width, TOP_FADE, false);

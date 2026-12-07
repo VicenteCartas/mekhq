@@ -43,6 +43,7 @@ import java.util.Map;
 import jakarta.annotation.Nullable;
 import megamek.client.generator.RandomCallsignGenerator;
 import megamek.client.generator.RandomNameGenerator;
+import megamek.client.ratgenerator.ForceDescriptor;
 import megamek.common.loaders.MekSummaryCache;
 import megamek.common.options.OptionsConstants;
 import megamek.logging.MMLogger;
@@ -71,6 +72,9 @@ import mekhq.campaign.universe.Factions;
 import mekhq.campaign.universe.PlanetarySystem;
 import mekhq.campaign.universe.StartingLocationChoice;
 import mekhq.campaign.universe.Systems;
+import mekhq.campaign.universe.commandGeneration.CommandGenerationOptions;
+import mekhq.campaign.universe.commandGeneration.ratgen.CommandGenerator;
+import mekhq.campaign.universe.commandGeneration.ratgen.RulesetEngineBootstrap;
 import mekhq.campaign.universe.enums.StartingLocationMode;
 import mekhq.campaign.universe.eras.Eras;
 import mekhq.campaign.universe.factionHints.WarAndPeaceProcessor;
@@ -147,6 +151,9 @@ public final class NewCampaignBuilder {
                 campaign.setStartingSystem(preset.getPlanet());
             }
         }
+        if (plan.force() != null) {
+            commit(campaign, plan.force());
+        }
 
         ForceReputationController reputation = new ForceReputationController();
         reputation.initializeReputation(campaign);
@@ -186,6 +193,21 @@ public final class NewCampaignBuilder {
         campaign.setUnitsAlmanac(buildAlmanacUnitsData());
         new WarAndPeaceProcessor(campaign, true);
         return campaign;
+    }
+
+    /**
+     * Puts the force rolled in the flow into {@code campaign} as the command generator builds one: its units and their
+     * crews in formations, and the support staff, spares and lift they need. What the player left behind stays out.
+     */
+    private static void commit(Campaign campaign, ForceDescriptor force) {
+        RulesetEngineBootstrap.ensureLoaded(campaign.getGameYear());
+        CommandGenerationOptions options = new CommandGenerationOptions();
+        Faction faction = campaign.getPlayerForce().getFaction();
+        if (faction != null) {
+            options.setSpecifiedFaction(faction);
+        }
+        options.getForceDescriptorSnapshot().populateFromForceDescriptor(force);
+        CommandGenerator.applyToCampaign(campaign, options, force, null, true);
     }
 
     /** Sets {@code campaign} up with the start, the faction, the name and the colours {@code plan} chose. */
