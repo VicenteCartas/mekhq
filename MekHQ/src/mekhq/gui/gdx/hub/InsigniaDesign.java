@@ -57,7 +57,7 @@ record InsigniaDesign(Shape shape, Division division, int field, int second, @Nu
 
     /** The outline an insignia is cut to. */
     enum Shape {
-        SHIELD, ROUNDEL, HEX, LOZENGE, PATCH, PENNANT
+        SHIELD, KITE, ROUNDEL, OVAL, HEX, LOZENGE, PATCH, SQUARE, BANNER, TRIANGLE, PENNANT, SWALLOWTAIL
     }
 
     /** How the field is split between its two colours. */

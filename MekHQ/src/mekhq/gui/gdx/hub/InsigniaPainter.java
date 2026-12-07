@@ -41,6 +41,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.font.GlyphVector;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
@@ -66,8 +67,9 @@ final class InsigniaPainter {
     private static final File MONOGRAM_FONT = new File("data/fonts/Roboto/Roboto-CondensedMedium.ttf");
     /** How large the emblem is, as a share of the insignia. */
     private static final float EMBLEM = 0.56f;
-    /** How far the double border's inner line is drawn in towards the middle. */
-    private static final float DOUBLE_INSET = 0.82f;
+    /** The double border's inner line: how far in from the edge it starts, and how wide it is. */
+    private static final float DOUBLE_INSET = 0.065f;
+    private static final float DOUBLE_LINE = 0.022f;
 
     private static final Map<String, Optional<BufferedImage>> MASKS = new ConcurrentHashMap<>();
     private static volatile @Nullable Font monogramFont;
@@ -86,17 +88,31 @@ final class InsigniaPainter {
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.scale(size, size);
+            // Each part is filled as a shape of its own, not clipped, so its edges are smoothed as the outline's are
+            // and nothing of the field shows past the border
             java.awt.Shape outline = outline(design.shape());
+            float width = borderWidth(design.border());
+            Area field = new Area(outline);
+            if (width > 0) {
+                g.setColor(colour(design.borderColour()));
+                g.fill(outline);
+                field.subtract(band(outline, width));
+            }
             g.setColor(colour(design.field()));
-            g.fill(outline);
+            g.fill(field);
             java.awt.Shape split = division(design.division());
             if (split != null) {
-                g.setClip(outline);
+                Area second = new Area(field);
+                second.intersect(new Area(split));
                 g.setColor(colour(design.second()));
-                g.fill(split);
-                g.setClip(null);
+                g.fill(second);
             }
-            border(g, design, outline);
+            if (design.border() == Border.DOUBLE) {
+                Area line = band(outline, DOUBLE_INSET + DOUBLE_LINE);
+                line.subtract(band(outline, DOUBLE_INSET));
+                g.setColor(colour(design.borderColour()));
+                g.fill(line);
+            }
             charge(g, design, size);
         } finally {
             g.dispose();
@@ -108,6 +124,21 @@ final class InsigniaPainter {
     static java.awt.Shape outline(Shape shape) {
         return switch (shape) {
             case ROUNDEL -> new Ellipse2D.Float(0.04f, 0.04f, 0.92f, 0.92f);
+            case OVAL -> new Ellipse2D.Float(0.15f, 0.03f, 0.70f, 0.94f);
+            case SQUARE -> new Rectangle2D.Float(0.09f, 0.09f, 0.82f, 0.82f);
+            case BANNER -> new Rectangle2D.Float(0.03f, 0.19f, 0.94f, 0.62f);
+            case TRIANGLE -> polygon(0.04, 0.08, 0.96, 0.08, 0.5, 0.95);
+            case SWALLOWTAIL -> polygon(0.03, 0.19, 0.97, 0.19, 0.80, 0.5, 0.97, 0.81, 0.03, 0.81);
+            case KITE -> {
+                Path2D.Float path = new Path2D.Float();
+                path.moveTo(0.5, 0.03);
+                path.quadTo(0.86, 0.05, 0.85, 0.33);
+                path.quadTo(0.80, 0.66, 0.5, 0.97);
+                path.quadTo(0.20, 0.66, 0.15, 0.33);
+                path.quadTo(0.14, 0.05, 0.5, 0.03);
+                path.closePath();
+                yield path;
+            }
             case SHIELD -> {
                 Path2D.Float path = new Path2D.Float();
                 path.moveTo(0.14, 0.05);
@@ -149,6 +180,8 @@ final class InsigniaPainter {
         return switch (shape) {
             case SHIELD -> 0.43f;
             case PENNANT -> 0.40f;
+            case KITE -> 0.38f;
+            case TRIANGLE -> 0.37f;
             default -> 0.5f;
         };
     }
@@ -156,8 +189,9 @@ final class InsigniaPainter {
     /** The emblem's size in the shape, the narrow ones a little smaller. */
     private static float emblemSize(Shape shape) {
         return switch (shape) {
-            case LOZENGE -> 0.46f;
-            case HEX, ROUNDEL -> 0.52f;
+            case LOZENGE, KITE -> 0.46f;
+            case HEX, ROUNDEL, OVAL -> 0.52f;
+            case BANNER, SWALLOWTAIL, TRIANGLE -> 0.42f;
             default -> EMBLEM;
         };
     }
@@ -180,30 +214,21 @@ final class InsigniaPainter {
         };
     }
 
-    private static void border(Graphics2D g, InsigniaDesign design, java.awt.Shape outline) {
-        float width = switch (design.border()) {
+    private static float borderWidth(Border border) {
+        return switch (border) {
             case NONE -> 0;
             case THIN -> 0.035f;
             case THICK -> 0.07f;
             case DOUBLE -> 0.03f;
         };
-        if (width <= 0) {
-            return;
-        }
-        g.setColor(colour(design.borderColour()));
-        g.setClip(outline);
-        g.setStroke(new BasicStroke(2 * width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.draw(outline);
-        g.setClip(null);
-        if (design.border() == Border.DOUBLE) {
-            float middle = middle(design.shape());
-            AffineTransform inward = new AffineTransform();
-            inward.translate(0.5, middle);
-            inward.scale(DOUBLE_INSET, DOUBLE_INSET);
-            inward.translate(-0.5, -middle);
-            g.setStroke(new BasicStroke(0.022f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.draw(inward.createTransformedShape(outline));
-        }
+    }
+
+    /** The part of {@code outline} within {@code depth} of its edge. */
+    private static Area band(java.awt.Shape outline, float depth) {
+        Area band = new Area(new BasicStroke(2 * depth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+              .createStrokedShape(outline));
+        band.intersect(new Area(outline));
+        return band;
     }
 
     /** Draws the monogram, else the emblem, about the shape's middle. */
@@ -213,7 +238,8 @@ final class InsigniaPainter {
         if (design.lettered()) {
             Font font = monogramFont();
             String text = design.monogram();
-            float height = text.length() < InsigniaDesign.MONOGRAM_LENGTH ? 0.42f : 0.30f;
+            float height = (text.length() < InsigniaDesign.MONOGRAM_LENGTH ? 0.42f : 0.30f)
+                  * Math.min(1, emblemSize(design.shape()) / 0.52f);
             GlyphVector glyphs = font.deriveFont(height * size).createGlyphVector(g.getFontRenderContext(), text);
             Rectangle2D bounds = glyphs.getVisualBounds();
             AffineTransform before = g.getTransform();
