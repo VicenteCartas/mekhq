@@ -86,10 +86,11 @@ final class ForceChoices {
     /**
      * What a faction fields in a year, and what is chosen of it: the kinds of unit, the sizes of force and the
      * equipment ratings, each in order from the least to the most. {@code ratings} is empty where the faction's
-     * rulesets rate nothing.
+     * rulesets rate nothing. {@code mostSizes} is the most sizes any kind on offer comes in, and {@code attaches}
+     * whether a force of the kind and size chosen takes detachments along when asked.
      */
     record Menu(String faction, int year, List<Option> unitTypes, String unitType, List<Option> sizes, String size,
-          List<Option> ratings, @Nullable String rating) {}
+          List<Option> ratings, @Nullable String rating, int mostSizes, boolean attaches) {}
 
     /**
      * A formation to roll: its kind, size and rating tokens from a {@link Menu}, the weight class it leans to (null
@@ -131,7 +132,13 @@ final class ForceChoices {
         Ruleset ruleset = Ruleset.findRuleset(probe);
         TOCNode toc = Ruleset.findTOCNode(ruleset);
 
-        List<Option> types = unitTypes(toc, probe);
+        List<Option> types = unitTypes(toc, ruleset, probe);
+        int mostSizes = 0;
+        for (Option option : types) {
+            probe.setUnitType(unitType(option.token()));
+            mostSizes = Math.max(mostSizes, sizes(toc, ruleset, probe).size());
+        }
+        probe.setUnitType(null);
         String type = pick(types, unitType, ruleset == null ? null : token(ruleset.getDefaultUnitType(probe)));
         probe.setUnitType(unitType(type));
 
@@ -143,7 +150,11 @@ final class ForceChoices {
         List<Option> ratings = ratings(toc, probe);
         String chosenRating = ratings.isEmpty() ? null : pick(ratings, rating,
               ruleset == null ? null : ruleset.getDefaultRating(probe));
-        return new Menu(faction, year, types, type, sizes, chosenSize, ratings, chosenRating);
+        if (chosenRating != null) {
+            probe.setRating(chosenRating);
+        }
+        boolean attaches = attaches(ruleset, probe, chosenSize);
+        return new Menu(faction, year, types, type, sizes, chosenSize, ratings, chosenRating, mostSizes, attaches);
     }
 
     /** Rolls a force for {@code faction} in {@code year} to {@code order}: the root of its descriptor tree. */
@@ -270,7 +281,24 @@ final class ForceChoices {
         return probe;
     }
 
-    private static List<Option> unitTypes(@Nullable TOCNode toc, ForceDescriptor probe) {
+    /**
+     * The kinds of unit on offer that come in a size up to {@link #LARGEST}: an Inner Sphere house fields combined
+     * arms only as a division.
+     */
+    private static List<Option> unitTypes(@Nullable TOCNode toc, @Nullable Ruleset ruleset, ForceDescriptor probe) {
+        List<Option> all = allUnitTypes(toc, probe);
+        List<Option> sized = new ArrayList<>();
+        for (Option option : all) {
+            probe.setUnitType(unitType(option.token()));
+            if (!sizes(toc, ruleset, probe).isEmpty()) {
+                sized.add(option);
+            }
+        }
+        probe.setUnitType(null);
+        return sized.isEmpty() ? all : sized;
+    }
+
+    private static List<Option> allUnitTypes(@Nullable TOCNode toc, ForceDescriptor probe) {
         ValueNode node = toc == null ? null : toc.findUnitTypes(probe);
         if (node == null || node.getContent() == null) {
             return List.of(new Option(token(null), Messages.getString("ForceGeneratorDialog.combined"), null));
@@ -334,6 +362,36 @@ final class ForceChoices {
             return Messages.getString("ForceGeneratorDialog.reinforced", name);
         }
         return token.endsWith("-") ? Messages.getString("ForceGeneratorDialog.understrength", name) : name;
+    }
+
+    /**
+     * Whether a force {@code probe} describes, of size {@code size}, would take detachments along: whether the
+     * rulesets attach any at its size or at a size within it.
+     */
+    private static boolean attaches(@Nullable Ruleset ruleset, ForceDescriptor probe, String size) {
+        if (ruleset == null || size.isEmpty()) {
+            return false;
+        }
+        int top = echelon(size);
+        boolean augmented = size.contains("^");
+        try {
+            for (int echelon = top; echelon > 0; echelon--) {
+                probe.setEchelon(echelon);
+                for (Ruleset at = ruleset; at != null; at = at.getParent() == null ? null
+                      : Ruleset.findRuleset(at.getParent())) {
+                    ForceNode node = at.findForceNode(probe, echelon, echelon == top && augmented);
+                    if (node != null) {
+                        if (node.attaches(probe)) {
+                            return true;
+                        }
+                        break;
+                    }
+                }
+            }
+            return false;
+        } finally {
+            size(probe, size);
+        }
     }
 
     /** The equipment ratings on offer, from the worst. */

@@ -115,6 +115,22 @@ class ForceChoicesTest {
     }
 
     @Test
+    void onlyARegimentTakesDavionDetachments() {
+        ForceChoices.Menu menu = ForceChoices.menu("FS", YEAR, ForceChoices.token(UnitType.MEK), null, null);
+        for (ForceChoices.Option size : menu.sizes()) {
+            boolean attaches = ForceChoices.menu("FS", YEAR, menu.unitType(), size.token(), null).attaches();
+            assertEquals(size.name().equals("Regiment"), attaches, size.name());
+        }
+    }
+
+    @Test
+    void houseMenuLeavesOutCombinedArmsItOnlyFieldsAsADivision() {
+        ForceChoices.Menu menu = ForceChoices.menu("FS", YEAR, null, null, null);
+        assertTrue(menu.unitTypes().stream().noneMatch(option -> option.token().equals(ForceChoices.token(null))), menu.unitTypes()::toString);
+        assertTrue(menu.mostSizes() >= menu.sizes().size());
+    }
+
+    @Test
     void sizesStopAtARegiment() {
         for (Integer unitType : new Integer[] { UnitType.MEK, UnitType.AEROSPACE_FIGHTER, UnitType.TANK }) {
             for (String faction : new String[] { "FS", "CW" }) {

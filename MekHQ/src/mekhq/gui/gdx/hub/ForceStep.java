@@ -111,11 +111,14 @@ final class ForceStep extends Group {
     private static final float CRUMBS = 44;
     private static final float CRUMB_HEIGHT = 26;
     private static final float TILE_GAP = 6;
-    private static final float TILE_LEAST = 52;
+    private static final float TILE_LEAST = 48;
     private static final float TILE_MOST = 74;
-    private static final int TYPE_COLUMNS = 5;
     private static final float CAPTION = 22;
     private static final float SECTION = 16;
+    /** The tile height below which the rail closes its captions and sections up to keep its tiles legible. */
+    private static final float TILE_SNUG = 60;
+    private static final float CAPTION_SNUG = 18;
+    private static final float SECTION_SNUG = 10;
     private static final float SWITCH_HEIGHT = 40;
     private static final float LETTER_HEIGHT = 40;
     private static final float ROLL_HEIGHT = 56;
@@ -175,6 +178,9 @@ final class ForceStep extends Group {
     private final Label typeCaption;
     private final Label sizeCaption;
     private final Label weightCaption;
+    /** The room a caption and the space after a section take, closer when the rail is short. */
+    private float captionStep = CAPTION;
+    private float sectionStep = SECTION;
     private final Label equipmentCaption;
     private final Label crewsCaption;
     private final List<Tile> typeTiles = new ArrayList<>();
@@ -191,7 +197,6 @@ final class ForceStep extends Group {
     private final Group tags = new Group();
     private final List<Tag> tagList = new ArrayList<>();
     private final Group crumbs = new Group();
-    private final Group segments = new Group();
     private final Label empty;
 
     // The order of battle
@@ -244,8 +249,6 @@ final class ForceStep extends Group {
         addActor(empty);
         crumbs.setTransform(false);
         addActor(crumbs);
-        segments.setTransform(false);
-        addActor(segments);
 
         rail.setTransform(false);
         addActor(rail);
@@ -824,7 +827,6 @@ final class ForceStep extends Group {
     /** The way in to the choice over the table, each step a click back out; and the zoom's steps at its right. */
     private void refreshCrumbs() {
         crumbs.clearChildren();
-        segments.clearChildren();
         if (selected == null) {
             return;
         }
@@ -848,6 +850,8 @@ final class ForceStep extends Group {
                 crumb.addListener(new ClickListener() {
                     @Override
                     public void clicked(InputEvent event, float x, float y) {
+                        // A step back out chooses what it names and frames it whole
+                        zoom = Math.max(0, ForceLayout.chain(node).indexOf(node));
                         select(node);
                     }
 
@@ -866,26 +870,13 @@ final class ForceStep extends Group {
             }
             crumbs.addActor(crumb);
         }
-        List<ForceRoster.Node> chain = ForceLayout.chain(selected);
-        if (chain.size() > 1) {
-            for (int i = 0; i < chain.size(); i++) {
-                segments.addActor(new Segment(chain.get(i), i));
-            }
-        }
         placeCrumbs();
     }
 
     private void placeCrumbs() {
         float right = viewer.getX() + viewer.getWidth();
         float y = viewer.getY() + viewer.getHeight() + CRUMBS - CRUMB_HEIGHT - 6;
-        float x = right;
-        for (int i = segments.getChildren().size - 1; i >= 0; i--) {
-            Segment segment = (Segment) segments.getChildren().get(i);
-            float width = segment.measure();
-            x -= width;
-            segment.setBounds(MathUtils.round(x), MathUtils.round(y), width, CRUMB_HEIGHT);
-        }
-        float room = (segments.hasChildren() ? x - 24 : right) - viewer.getX();
+        float room = right - viewer.getX();
         // The way in drops its outermost steps when there is no room for them all
         Actor[] parts = crumbs.getChildren().toArray(Actor.class);
         float total = 0;
@@ -915,64 +906,6 @@ final class ForceStep extends Group {
                 part.setPosition(MathUtils.round(at), MathUtils.round(y + (CRUMB_HEIGHT - part.getHeight()) / 2));
                 at += part.getWidth() + 6;
             }
-        }
-    }
-
-    /** One step of the zoom over the table: the size of formation it frames, lit when it is framed. */
-    private final class Segment extends Group {
-        private final int index;
-        private final Label label;
-        private final ClickListener click;
-        private float hover;
-
-        Segment(ForceRoster.Node node, int index) {
-            this.index = index;
-            setTransform(false);
-            String text = node.echelonName != null ? node.echelonName : node.name;
-            if (roster != null && roster.gathered && node == roster.root) {
-                text = getText("NewCampaign.force.whole");
-            }
-            label = ui.label(UiTheme.upper(text), "hud-caption", 12, SetupColors.MUTED);
-            label.setTouchable(Touchable.disabled);
-            addActor(label);
-            click = new ClickListener() {
-                @Override
-                public void clicked(InputEvent event, float x, float y) {
-                    zoom(index - zoom);
-                }
-            };
-            addListener(click);
-        }
-
-        float measure() {
-            label.pack();
-            return MathUtils.round(label.getWidth() + 28);
-        }
-
-        @Override
-        public void setBounds(float x, float y, float width, float height) {
-            super.setBounds(x, y, width, height);
-            label.setPosition(MathUtils.round((width - label.getWidth()) / 2),
-                  MathUtils.round((height - label.getHeight()) / 2));
-        }
-
-        @Override
-        public void act(float delta) {
-            super.act(delta);
-            hover = SetupColors.ease(hover, click.isOver() ? 1 : 0, delta);
-            boolean lit = index == zoom;
-            label.setColor(lit ? UiTheme.TEXT : SetupColors.mix(SetupColors.MUTED, SetupColors.SECOND, hover));
-        }
-
-        @Override
-        public void draw(Batch batch, float parentAlpha) {
-            boolean lit = index == zoom;
-            float x = getX();
-            float y = getY();
-            paint.rect(batch, lit ? ROLL_FILL : SetupColors.PANEL, parentAlpha, x, y, getWidth(), getHeight());
-            paint.frame(batch, lit ? UiTheme.MINT : SetupColors.SUBTLE, parentAlpha, x, y, getWidth(), getHeight(),
-                  1);
-            super.draw(batch, parentAlpha);
         }
     }
 
@@ -1183,54 +1116,62 @@ final class ForceStep extends Group {
         place();
     }
 
-    /** Lays out the rail from its top, the tiles as tall as the room allows. */
+    /**
+     * Lays out the rail from its top. The tiles take one size for the faction, room kept for every section any kind
+     * of unit shows: a kind without one leaves a gap above the roll, and nothing above moves.
+     */
     private void placeRail(float top) {
-        int typeColumns = balanced(typeTiles.size(), TYPE_COLUMNS);
+        int typeColumns = columns(typeTiles.size());
         int typeRows = rows(typeTiles.size(), typeColumns);
-        int sizeColumns = sizeColumns();
-        int sizeRows = rows(sizeTiles.size(), sizeColumns);
+        int mostSizes = menu == null ? sizeTiles.size() : Math.max(menu.mostSizes(), sizeTiles.size());
+        int sizeColumns = columns(mostSizes);
+        int sizeRows = Math.max(1, rows(mostSizes, sizeColumns));
         boolean rated = !ratingTiles.isEmpty();
         boolean weighed = !weightTiles.isEmpty();
-        int letterRows = (rated ? 1 : 0) + (weighed ? 1 : 0);
-        float fixed = CAPTION * (3 + letterRows) + SECTION * (4 + letterRows) + SWITCH_HEIGHT
-              + letterRows * LETTER_HEIGHT + ROLL_HEIGHT + 10 + CLEAR_HEIGHT
-              + TILE_GAP * (Math.max(typeRows - 1, 0) + Math.max(sizeRows - 1, 0));
         int tileRows = typeRows + sizeRows + 1;
-        float tile = MathUtils.floor(MathUtils.clamp((top - MARGIN - fixed) / tileRows, TILE_LEAST, TILE_MOST));
+        float gaps = TILE_GAP * (Math.max(typeRows - 1, 0) + sizeRows - 1);
+        float below = ROLL_HEIGHT + 10 + CLEAR_HEIGHT;
+        captionStep = CAPTION;
+        sectionStep = SECTION;
+        float above = captionStep * 5 + sectionStep * 6 + SWITCH_HEIGHT + 2 * LETTER_HEIGHT + gaps;
+        if ((top - MARGIN - above - below) / tileRows < TILE_SNUG) {
+            captionStep = CAPTION_SNUG;
+            sectionStep = SECTION_SNUG;
+            above = captionStep * 5 + sectionStep * 6 + SWITCH_HEIGHT + 2 * LETTER_HEIGHT + gaps;
+        }
+        float tile = MathUtils.floor(MathUtils.clamp((top - MARGIN - above - below) / tileRows, TILE_LEAST,
+              TILE_MOST));
 
         float y = top;
         y = placeCaption(typeCaption, y);
-        y = placeTiles(typeTiles, typeColumns, y, tile) - SECTION;
+        y = placeTiles(typeTiles, typeColumns, y, tile) - sectionStep;
         y = placeCaption(sizeCaption, y);
-        y = placeTiles(sizeTiles, sizeColumns, y, tile) - SECTION;
+        y = placeTiles(sizeTiles, sizeColumns, y, tile) - sectionStep;
         weightCaption.setVisible(weighed);
         if (weighed) {
             y = placeCaption(weightCaption, y);
-            y = placeTiles(weightTiles, weightTiles.size(), y, LETTER_HEIGHT) - SECTION;
+            y = placeTiles(weightTiles, weightTiles.size(), y, LETTER_HEIGHT) - sectionStep;
         }
-        detachments.setBounds(MARGIN, MathUtils.round(y - SWITCH_HEIGHT), RAIL_WIDTH, SWITCH_HEIGHT);
-        y -= SWITCH_HEIGHT + SECTION;
         equipmentCaption.setVisible(rated);
         if (rated) {
             y = placeCaption(equipmentCaption, y);
-            y = placeTiles(ratingTiles, ratingTiles.size(), y, LETTER_HEIGHT) - SECTION;
+            y = placeTiles(ratingTiles, ratingTiles.size(), y, LETTER_HEIGHT) - sectionStep;
         }
         y = placeCaption(crewsCaption, y);
-        y = placeTiles(crewTiles, crewTiles.size(), y, tile) - SECTION;
-        rollButton.setBounds(MARGIN, MathUtils.round(y - ROLL_HEIGHT), RAIL_WIDTH, ROLL_HEIGHT);
-        y -= ROLL_HEIGHT + 10;
+        y = placeTiles(crewTiles, crewTiles.size(), y, tile) - sectionStep;
+        detachments.setVisible(menu != null && menu.attaches());
+        detachments.setBounds(MARGIN, MathUtils.round(y - SWITCH_HEIGHT), RAIL_WIDTH, SWITCH_HEIGHT);
+
+        float rollTop = top - above - tile * tileRows;
+        rollButton.setBounds(MARGIN, MathUtils.round(rollTop - ROLL_HEIGHT), RAIL_WIDTH, ROLL_HEIGHT);
         float clearWidth = MathUtils.round(clear.getPrefWidth());
-        clear.setBounds(MARGIN - 8, MathUtils.round(y - CLEAR_HEIGHT), clearWidth, CLEAR_HEIGHT);
+        clear.setBounds(MARGIN - 8, MathUtils.round(rollTop - ROLL_HEIGHT - 10 - CLEAR_HEIGHT), clearWidth,
+              CLEAR_HEIGHT);
     }
 
-    private int sizeColumns() {
-        return sizeTiles.size() > 8 ? 5 : 4;
-    }
-
-    /** The fewest columns, up to {@code most}, that lay {@code count} tiles in rows as even as they can be. */
-    private static int balanced(int count, int most) {
-        int rows = rows(count, most);
-        return rows == 0 ? most : (count + rows - 1) / rows;
+    /** Four tiles to a row, five where four would take more than three rows. */
+    private static int columns(int count) {
+        return count > 12 ? 5 : 4;
     }
 
     private static int rows(int count, int columns) {
@@ -1240,13 +1181,13 @@ final class ForceStep extends Group {
     private float placeCaption(Label caption, float top) {
         caption.pack();
         caption.setPosition(MARGIN, MathUtils.round(top - caption.getHeight()));
-        return top - CAPTION;
+        return top - captionStep;
     }
 
     /** Lays {@code tiles} out {@code columns} to a row from {@code top} down; the bottom of the last row. */
     private float placeTiles(List<Tile> tiles, int columns, float top, float height) {
         if (tiles.isEmpty()) {
-            return top + SECTION;
+            return top + sectionStep;
         }
         float width = (RAIL_WIDTH - TILE_GAP * (columns - 1)) / columns;
         float bottom = top;
