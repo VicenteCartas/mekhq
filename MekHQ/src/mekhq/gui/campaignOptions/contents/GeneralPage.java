@@ -292,6 +292,14 @@ public class GeneralPage {
 
         updateStartingLocationVisibility();
 
+        // A preset edited ahead of a new campaign leaves the company's name, faction and colours where they were chosen
+        if (mode == CampaignOptionsDialogMode.PRESET) {
+            for (JComponent fixed : new JComponent[] { lblName, txtName, btnNameGenerator, lblFaction, comboFaction,
+                                                       btnRandomFaction, lblCamo, btnCamo, lblIcon, btnIcon }) {
+                fixed.setEnabled(false);
+            }
+        }
+
         // This landing page always starts expanded, regardless of the client preference.
         return CampaignOptionsPagePanel.builder("GeneralPage", "General", "data/images/misc/MekHQ.png")
               .headerImageSize(GENERAL_HEADER_IMAGE_SIZE)

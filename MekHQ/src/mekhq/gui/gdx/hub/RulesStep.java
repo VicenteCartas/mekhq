@@ -38,6 +38,7 @@ import static mekhq.utilities.MHQInternationalization.getText;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -192,16 +193,16 @@ final class RulesStep extends Group {
                   ART_BOX[3], new float[] { 0.2f, 0.5f }, new float[] { 1, 1 }), true, List.of(texture -> card.muted = texture,
                   texture -> card.vivid = texture));
         }
-        for (String title : otherTitles()) {
-            Chip chip = new Chip(title);
+        for (Map.Entry<String, String> other : otherTitles().entrySet()) {
+            Chip chip = new Chip(other.getKey(), other.getValue());
             chips.add(chip);
             addActor(chip);
         }
-        fromFile = button(getText("NewCampaign.rules.fromFile"));
+        fromFile = button("button-quiet", "folder", getText("NewCampaign.rules.fromFile"));
         UiKit.onChange(fromFile, this::fromFile);
-        fineTune = button(getText("NewCampaign.rules.fineTune"));
+        fineTune = button("button-secondary", "tune", getText("NewCampaign.rules.fineTune"));
         UiKit.onChange(fineTune, this::fineTune);
-        reset = button(getText("NewCampaign.rules.reset"));
+        reset = button("button-quiet", "restart", getText("NewCampaign.rules.reset"));
         UiKit.onChange(reset, this::reset);
         refresh();
         images.load(SetupImages.emblem(new File(SKULL), 48), true, List.of(texture -> skull = texture, texture -> {
@@ -211,9 +212,12 @@ final class RulesStep extends Group {
               }));
     }
 
-    /** The titles of the rule sets without a card, the user's own among them, in the order MekHQ lists them. */
-    private static List<String> otherTitles() {
-        List<String> titles = new ArrayList<>();
+    /**
+     * The rule sets without a card, the user's own among them, in the order MekHQ lists them: each title with the
+     * description its preset gives.
+     */
+    private static Map<String, String> otherTitles() {
+        Map<String, String> titles = new LinkedHashMap<>();
         try {
             for (CampaignPreset preset : CampaignPreset.getCampaignPresetsMetadata()) {
                 String title = preset.getTitle();
@@ -221,8 +225,8 @@ final class RulesStep extends Group {
                 for (Featured each : Featured.values()) {
                     featured |= each.title.equals(title);
                 }
-                if (!featured && !titles.contains(title)) {
-                    titles.add(title);
+                if (!featured && !titles.containsKey(title)) {
+                    titles.put(title, preset.getDescription());
                 }
             }
         } catch (RuntimeException e) {
@@ -231,8 +235,8 @@ final class RulesStep extends Group {
         return titles;
     }
 
-    private UiButton button(String text) {
-        UiButton button = ui.button("button-quiet" + UiTheme.COMPACT, null, ui.cased("button", text), null);
+    private UiButton button(String style, String icon, String text) {
+        UiButton button = ui.button(style + UiTheme.COMPACT, icon, ui.cased("button", text), null);
         UiKit.size(button.getLabel(), UiTheme.CAPS_FONT, 12);
         addActor(button);
         return button;
@@ -279,7 +283,7 @@ final class RulesStep extends Group {
                     unique = title + " (" + i + ')';
                 }
                 loaded.put(unique, rules);
-                Chip chip = new Chip(unique);
+                Chip chip = new Chip(unique, rules.getDescription());
                 chips.add(chip);
                 addActor(chip);
                 choose(unique);
@@ -303,6 +307,20 @@ final class RulesStep extends Group {
         mark.setTouchable(Touchable.disabled);
         mark.setVisible(false);
         return mark;
+    }
+
+    /**
+     * The first paragraph of a preset's description, which MekHQ writes in HTML, as plain text; empty when it has
+     * none.
+     */
+    static String blurb(@Nullable String description) {
+        if (description == null) {
+            return "";
+        }
+        String text = description.trim().replaceFirst("(?is)^(<(p|div|html|body)[^>]*>\\s*)+", "");
+        String first = text.split("(?i)<br|</?p[ >]|<h\\d|<ul|<ol|\\n\\s*\\n", 2)[0];
+        return first.replaceAll("<[^>]*>", "").replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">")
+              .replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&").replaceAll("\\s+", " ").trim();
     }
 
     /** {@code title} without the number MekHQ sorts its own presets by. */
@@ -399,7 +417,9 @@ final class RulesStep extends Group {
         float right = width - MARGIN;
         for (UiButton button : new UiButton[] { fineTune, reset }) {
             if (button.isVisible()) {
-                float buttonWidth = MathUtils.round(Math.max(button.getPrefWidth(), 72));
+                // The framed button breathes a little more inside its frame than the quiet ones do
+                float breath = button == fineTune ? 8 : 0;
+                float buttonWidth = MathUtils.round(Math.max(button.getPrefWidth() + breath, 72));
                 button.setBounds(right - buttonWidth, MathUtils.round(chipY), buttonWidth, CHIP_HEIGHT);
                 right -= buttonWidth + CHIP_GAP;
             }
@@ -622,7 +642,7 @@ final class RulesStep extends Group {
         }
     }
 
-    /** Another rule set: its name in a frame, lit when it is chosen. */
+    /** Another rule set: its name in a frame, lit when it is chosen, and what its preset says of it on hover. */
     private final class Chip extends Group {
         final String title;
         private final Label label;
@@ -631,7 +651,7 @@ final class RulesStep extends Group {
         private float lit;
         private float hover;
 
-        Chip(String title) {
+        Chip(String title, @Nullable String description) {
             this.title = title;
             setTransform(false);
             label = ui.label(shown(title), "hud-body", 14, SetupColors.SECOND);
@@ -650,6 +670,10 @@ final class RulesStep extends Group {
                 }
             };
             addListener(click);
+            String about = blurb(description);
+            if (!about.isEmpty()) {
+                ui.tip(this).getActor().setText(about);
+            }
         }
 
         float measure() {
