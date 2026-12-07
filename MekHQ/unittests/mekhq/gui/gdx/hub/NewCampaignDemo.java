@@ -79,6 +79,8 @@ public final class NewCampaignDemo {
     private static final int COMPANY = 3;
     /** Building an insignia, and the parts after its first shown, a page each. */
     private static final int INSIGNIA = 4;
+    /** The rules step, with the rule set named by the shot's world chosen. */
+    private static final int RULES = 10;
     private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
           new Shot("era-3025", 3025, ERA, null),
           new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
@@ -89,7 +91,9 @@ public final class NewCampaignDemo {
           new Shot("company-3052-cw", 3052, COMPANY, "CW"), new Shot("company-3025-fs", 3025, COMPANY, "FS"),
           new Shot("company-3052-build", 3052, INSIGNIA, "LA"), new Shot("company-3052-field", 3052, INSIGNIA + 1, "LA"),
           new Shot("company-3052-emblem", 3052, INSIGNIA + 2, "LA"),
-          new Shot("company-3052-border", 3052, INSIGNIA + 3, "LA"));
+          new Shot("company-3052-border", 3052, INSIGNIA + 3, "LA"),
+          new Shot("rules-3052", 3052, RULES, null),
+          new Shot("rules-3052-myndo", 3052, RULES, "LA", "3 - Myndo Madness"));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
     private static final int TIMEOUT = 1200;
@@ -189,6 +193,10 @@ public final class NewCampaignDemo {
                     if (taken.world() != null && settled > 0) {
                         screen.pointHome(taken.world());
                     }
+                } else if (taken.page() == RULES && frames >= 2) {
+                    screen.showHome(taken.faction());
+                    screen.showCompany();
+                    screen.showRules(taken.world());
                 } else if (taken.page() >= COMPANY && frames >= 2) {
                     screen.showHome(taken.faction());
                     screen.showCompany();

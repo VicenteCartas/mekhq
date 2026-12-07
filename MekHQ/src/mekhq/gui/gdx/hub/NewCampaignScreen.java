@@ -134,6 +134,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private static final int ALLEGIANCE = 1;
     private static final int HOME = 2;
     private static final int COMPANY = 3;
+    private static final int RULES = 4;
     /** How much of its brightness the map keeps behind the company step's charter and 'Mek. */
     private static final float COMPANY_LIGHT = 0.6f;
     /** The hex the company's 'Mek stands on: its top, its walls and the line around its top. */
@@ -163,8 +164,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private AllegianceStep allegiance;
     private HomeWorldStep home;
     private CompanyStep company;
+    private RulesStep rules;
     private GpuMeeplePreview meeple;
-    /** The step being taken: {@link #ERA}, {@link #ALLEGIANCE}, {@link #HOME} or {@link #COMPANY}. */
+    /** The step being taken: {@link #ERA}, {@link #ALLEGIANCE}, {@link #HOME}, {@link #COMPANY} or {@link #RULES}. */
     private int step = ERA;
     /** The year and allegiance the home worlds were offered for. */
     private @Nullable String homeOffered;
@@ -288,6 +290,20 @@ final class NewCampaignScreen extends ApplicationAdapter {
         company.setVisible(false);
         company.setTouchable(Touchable.disabled);
         stage.addActor(company);
+        rules = new RulesStep(ui, paint, images, new RulesStep.Listener() {
+            @Override
+            public void chose() {
+                strip();
+            }
+
+            @Override
+            public void proceed() {
+                start();
+            }
+        });
+        rules.setVisible(false);
+        rules.setTouchable(Touchable.disabled);
+        stage.addActor(rules);
         back = new SetupBack(ui, paint, this::back);
         stage.addActor(back);
         forward = new SetupForward(ui, paint, this::forward);
@@ -405,6 +421,16 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
     }
 
+    /** Shows the rules step from the company step, with the rule set {@code title} chosen, for the snapshots. */
+    void showRules(@Nullable String title) {
+        if (step == COMPANY) {
+            go(RULES);
+        }
+        if (step == RULES && title != null) {
+            rules.select(title);
+        }
+    }
+
     /**
      * Starts building an insignia from the first offered, as its Build button does, and shows the part {@code part}
      * tabs on, for the snapshots.
@@ -426,6 +452,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
     /** Whether the backdrop, the page's pictures and the camera are all settled. */
     boolean settled() {
         LocalDate shown = map.shownDate();
+        if (step == RULES) {
+            return curtain.lifted() && images.idle() && map.still() && !rules.hasActions() && !company.hasActions();
+        }
         if (step == COMPANY) {
             return curtain.lifted() && company.ready() && map.still() && !company.hasActions()
                   && !home.hasActions();
@@ -525,9 +554,21 @@ final class NewCampaignScreen extends ApplicationAdapter {
                     if (company.building()) {
                         company.build(true);
                     } else {
-                        start();
+                        go(RULES);
                     }
                 }
+                default -> {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (step == RULES) {
+            switch (keycode) {
+                case Input.Keys.ESCAPE -> go(COMPANY);
+                case Input.Keys.LEFT -> rules.move(-1);
+                case Input.Keys.RIGHT -> rules.move(1);
+                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> start();
                 default -> {
                     return false;
                 }
@@ -585,6 +626,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             case ERA -> go(ALLEGIANCE);
             case ALLEGIANCE -> go(HOME);
             case HOME -> go(COMPANY);
+            case COMPANY -> go(RULES);
             default -> start();
         }
     }
@@ -598,7 +640,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
             case ERA -> true;
             case ALLEGIANCE -> allegiance.year() == era.year() && map.shownDate() != null;
             case HOME -> home.chosen() != null;
-            default -> !company.name().isEmpty();
+            case COMPANY -> !company.name().isEmpty();
+            default -> true;
         };
     }
 
@@ -620,7 +663,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
     /** Takes step {@code next}, the one taken fading out as it fades in. */
     private void go(int next) {
-        if (building || next == step || next < ERA || next > COMPANY) {
+        if (building || next == step || next < ERA || next > RULES) {
             return;
         }
         // The home worlds suggested depend on the allegiance, which needs the factions of the year offered
@@ -628,7 +671,11 @@ final class NewCampaignScreen extends ApplicationAdapter {
             return;
         }
         // The company is founded on the world chosen, and its page offered from there
-        if (next == COMPANY && (step != HOME || home.chosen() == null)) {
+        if (next == COMPANY && (step < HOME || home.chosen() == null)) {
+            return;
+        }
+        // The rules are the company's, and come once it has a name
+        if (next == RULES && (step < COMPANY || company.name().isEmpty())) {
             return;
         }
         if (step >= HOME && next < HOME) {
@@ -719,6 +766,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             case ALLEGIANCE -> allegiance;
             case HOME -> home;
             case COMPANY -> company;
+            case RULES -> rules;
             default -> era;
         };
     }
@@ -740,6 +788,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (step >= COMPANY) {
             chosen.add(company.name());
         }
+        if (step >= RULES) {
+            chosen.add(rules.chosenName());
+        }
         back.place(40, stage.getHeight() - SetupStrip.MIDDLE_Y);
         forward.place(stage.getWidth() - 40, stage.getHeight() - SetupStrip.MIDDLE_Y);
         strip.show(step, chosen, 40 + back.getWidth() + 24, stage.getHeight());
@@ -747,14 +798,14 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
     private void start() {
         World world = home.chosen();
-        if (building || step != COMPANY || world == null || company.name().isEmpty()) {
+        if (building || step != RULES || world == null || company.name().isEmpty()) {
             return;
         }
         building = true;
         forward.status(getText("NewCampaign.era.building"), SetupColors.MUTED);
         Choice choice = allegiance.chosen();
         flow.begin(new NewCampaignPlan(date(era.year()), choice == null ? null : choice.code(), world.id(),
-              company.name(), null, company.camouflage(), company.icon()));
+              company.name(), rules.chosenTitle(), company.camouflage(), company.icon()));
     }
 
     /** Offers the factions of the year shown, once the map shows it: their holdings are the map's. */
@@ -831,6 +882,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         allegiance.layout(stageWidth, stageHeight);
         home.layout(stageWidth, stageHeight);
         company.layout(stageWidth, stageHeight);
+        rules.layout(stageWidth, stageHeight);
         strip();
     }
 
@@ -839,7 +891,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         float delta = Math.min(Gdx.graphics.getDeltaTime(), 0.1f);
         images.upload();
         homeLight = SetupColors.ease(homeLight, step >= HOME ? 1 : 0, delta);
-        companyShade = SetupColors.ease(companyShade, step == COMPANY ? 1 : 0, delta);
+        companyShade = SetupColors.ease(companyShade, step >= COMPANY ? 1 : 0, delta);
         if (map.loaded()) {
             offer();
             // On the home world step the player moves the camera
@@ -873,6 +925,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
                     company.mark(Float.NaN, Float.NaN);
                 }
                 labels.skip(chosen == null ? Set.of() : Set.of(chosen.id()));
+            } else if (step == RULES) {
+                rules.keepOut(keepOut);
+                labels.skip(Set.of());
             } else if (step == HOME) {
                 home.keepOut(keepOut);
                 labels.skip(home.marked());
