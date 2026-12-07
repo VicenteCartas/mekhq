@@ -64,7 +64,6 @@ import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
-import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.FloatArray;
 import jakarta.annotation.Nullable;
 import megamek.client.ui.gdx.UiButton;
@@ -106,8 +105,6 @@ final class HomeWorldStep extends Group {
     /** The most lines of a world's description the card shows. */
     private static final int DESCRIPTION_LINES = 6;
     private static final float CHIP_HEIGHT = 20;
-    /** The room between the button's top and the card's bottom. */
-    private static final float CARD_GAP = 24;
     /** How far left of the card the leader line turns toward the star. */
     private static final float LEADER = 28;
     /** A marker's ring across, and its dot. */
@@ -124,14 +121,12 @@ final class HomeWorldStep extends Group {
     private final Label heading;
     private final Label subtitle;
     private final Label caption;
-    private final Label note;
     private final Actor rail = new Actor();
     private final UiKit.SearchField search;
     private final Table results;
     private final UiMenuList found;
     private final List<Row> rows = new ArrayList<>();
     private final Card card;
-    private final UiButton proceed;
     private final List<Marker> markers = new ArrayList<>();
     private final Label arrowName;
     /** Each planet picture read so far, by its key. */
@@ -142,8 +137,6 @@ final class HomeWorldStep extends Group {
     private List<World> suggested = List.of();
     private boolean mercenary = true;
     private @Nullable World chosen;
-    private boolean busy;
-    private boolean failed;
     private float railTop;
     private float railBottom;
     /** Where the chosen world's star shows on the stage this frame, and whether it does. */
@@ -167,10 +160,8 @@ final class HomeWorldStep extends Group {
         subtitle = ui.label("", "hud-body", 16, SetupColors.SECOND);
         caption = ui.label(UiTheme.upper(getText("NewCampaign.home.suggested")), "hud-caption", 11,
               SetupColors.MUTED);
-        note = ui.label("", "hud-body", 13, SetupColors.MUTED);
-        note.setAlignment(Align.center);
         arrowName = ui.label("", "hud-name", 12, UiTheme.TEXT);
-        for (Label label : new Label[] { heading, subtitle, caption, note }) {
+        for (Label label : new Label[] { heading, subtitle, caption }) {
             label.setTouchable(Touchable.disabled);
             addActor(label);
         }
@@ -184,14 +175,6 @@ final class HomeWorldStep extends Group {
         }
         card = new Card();
         addActor(card);
-        proceed = ui.button("button-primary", null, "", null);
-        UiKit.size(proceed.getLabel(), UiTheme.CAPS_FONT, 16);
-        UiKit.onChange(proceed, () -> {
-            if (!busy && chosen != null) {
-                listener.proceed(chosen);
-            }
-        });
-        addActor(proceed);
         search = ui.search(getText("NewCampaign.home.search"), true);
         // The key that puts the keyboard here is not typed into it
         search.field.setTextFieldFilter((field, typed) -> typed != '/');
@@ -228,7 +211,6 @@ final class HomeWorldStep extends Group {
                 return true;
             }
         });
-        tell();
     }
 
     /**
@@ -262,13 +244,7 @@ final class HomeWorldStep extends Group {
             wanted.add(world.icon());
             read(wanted);
         }
-        String name = world == null ? "" : world.name();
-        proceed.setText(ui.cased("button", getFormattedText("NewCampaign.home.proceed", name)));
-        proceed.setDisabled(busy || world == null);
         card.show(world);
-        if (!failed) {
-            tell();
-        }
         place();
     }
 
@@ -305,29 +281,6 @@ final class HomeWorldStep extends Group {
             ids.add(chosen.id());
         }
         return ids;
-    }
-
-    /** Whether the page is waiting for the campaign to be built: it cannot go on again until it fails. */
-    void busy(boolean waiting) {
-        busy = waiting;
-        failed = false;
-        proceed.setDisabled(waiting || chosen == null);
-        tell();
-    }
-
-    /** The campaign could not be built, for {@code reason}; the page can go on again. */
-    void failed(String reason) {
-        busy(false);
-        failed = true;
-        note.setColor(SetupColors.DANGER);
-        note.setText(getFormattedText("NewCampaign.era.failed", reason));
-        place();
-    }
-
-    private void tell() {
-        note.setColor(SetupColors.MUTED);
-        note.setText(busy ? getText("NewCampaign.era.building") : "");
-        place();
     }
 
     private int indexOf(String id) {
@@ -408,7 +361,6 @@ final class HomeWorldStep extends Group {
             return;
         }
         SetupLayout.heading(heading, subtitle, height);
-        SetupLayout.action(proceed, note, width);
 
         railTop = MathUtils.round(height - RAIL_TOP);
         float inner = RAIL_WIDTH - 2 * RAIL_PAD;
@@ -433,15 +385,9 @@ final class HomeWorldStep extends Group {
         float resultsHeight = Math.min(results.getPrefHeight(), search.getY() - floor);
         results.setBounds(search.getX(), search.getY() - 4 - resultsHeight, inner, resultsHeight);
 
-        // The button keeps its right edge and bottom, and grows to be as wide as the card over it
-        float cardWidth = Math.max(CARD_WIDTH, proceed.getWidth());
-        proceed.setWidth(cardWidth);
-        proceed.setX(width - MARGIN - cardWidth);
-        note.setWidth(cardWidth);
-        note.setX(proceed.getX());
-        float cardBottom = proceed.getTop() + CARD_GAP;
-        // The card stands as high as the heading, beside it
-        card.place(width - MARGIN - cardWidth, cardBottom, cardWidth, Math.max(0, heading.getTop() - cardBottom));
+        // The card hangs from the rail's top on the other side of the map, as tall as it needs
+        card.place(width - MARGIN - CARD_WIDTH, 0, CARD_WIDTH, Math.max(0, railTop - MARGIN));
+        card.setY(railTop - card.getHeight());
     }
 
     /**
@@ -451,7 +397,7 @@ final class HomeWorldStep extends Group {
     void keepOut(FloatArray boxes) {
         boxes.clear();
         float pad = 10;
-        SetupLayout.keepOut(boxes, heading, subtitle, proceed, note);
+        SetupLayout.keepOut(boxes, heading, subtitle);
         boxes.addAll(MARGIN - pad, railBottom - pad, MARGIN + RAIL_WIDTH + pad, railTop + pad);
         if (card.isVisible()) {
             boxes.addAll(card.getX() - pad, card.getY() - pad, card.getRight() + pad, card.getTop() + pad);
@@ -562,7 +508,7 @@ final class HomeWorldStep extends Group {
     @Override
     public void draw(Batch batch, float parentAlpha) {
         float alpha = parentAlpha * getColor().a;
-        SetupLayout.shade(paint, batch, alpha, heading, proceed);
+        SetupLayout.shade(paint, batch, alpha, heading);
         for (Marker marker : markers) {
             marker.draw(batch, alpha);
         }
@@ -677,7 +623,7 @@ final class HomeWorldStep extends Group {
                     if (world == null) {
                         return;
                     }
-                    if (getTapCount() > 1 && chosen != null && chosen.id().equals(world.id()) && !busy) {
+                    if (getTapCount() > 1 && chosen != null && chosen.id().equals(world.id())) {
                         listener.proceed(world);
                     } else {
                         listener.find(world.id());

@@ -32,6 +32,7 @@
  */
 package mekhq.gui.gdx.hub;
 
+import static mekhq.utilities.MHQInternationalization.getFormattedText;
 import static mekhq.utilities.MHQInternationalization.getText;
 
 import java.io.File;
@@ -142,8 +143,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private static final float COMPANY_HEIGHT = 420;
     /** Where the world chosen shows on the screen, from -1 to 1 across and up. */
     private final Vector2 worldAt = new Vector2();
-    private static final float COMPANY_WORLD_RIGHT = 540;
-    private static final float COMPANY_WORLD_TOP = 250;
+    private static final float COMPANY_WORLD_RIGHT = 250;
+    private static final float COMPANY_WORLD_TOP = 150;
 
     private final float scale;
     private final Flow flow;
@@ -156,6 +157,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private StarLabels labels;
     private Stage stage;
     private SetupBack back;
+    private SetupForward forward;
     private SetupStrip strip;
     private EraStep era;
     private AllegianceStep allegiance;
@@ -233,10 +235,6 @@ final class NewCampaignScreen extends ApplicationAdapter {
                 strip();
             }
 
-            @Override
-            public void begin(int year) {
-                go(ALLEGIANCE);
-            }
         });
         stage.addActor(era);
         allegiance = new AllegianceStep(ui, paint, images, new AllegianceStep.Listener() {
@@ -283,11 +281,6 @@ final class NewCampaignScreen extends ApplicationAdapter {
             }
 
             @Override
-            public void proceed() {
-                start();
-            }
-
-            @Override
             public void choosePicture(Consumer<File> chosen) {
                 flow.choosePicture(chosen);
             }
@@ -297,6 +290,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
         stage.addActor(company);
         back = new SetupBack(ui, paint, this::back);
         stage.addActor(back);
+        forward = new SetupForward(ui, paint, this::forward);
+        forward.label(getText("NewCampaign.step." + SetupStrip.STEPS.get(ALLEGIANCE)));
+        stage.addActor(forward);
         strip = new SetupStrip(ui, paint, this::go);
         stage.addActor(strip);
         curtain = new Curtain(ui);
@@ -330,7 +326,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }, new MapInput()));
         resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         if (early != null) {
-            era.failed(early);
+            tellFailure(early);
             curtain.lift();
         }
     }
@@ -356,15 +352,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (era == null) {
             early = reason;
         } else if (!disposed) {
-            if (step == COMPANY) {
-                company.failed(reason);
-            } else if (step == HOME) {
-                home.failed(reason);
-            } else if (step == ALLEGIANCE) {
-                allegiance.failed(reason);
-            } else {
-                era.failed(reason);
-            }
+            tellFailure(reason);
             curtain.lift();
         }
     }
@@ -417,10 +405,17 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
     }
 
-    /** Starts building an insignia from the first offered, as its Build button does, for the snapshots. */
-    void buildInsignia() {
+    /**
+     * Starts building an insignia from the first offered, as its Build button does, and shows the part {@code part}
+     * tabs on, for the snapshots.
+     */
+    void buildInsignia(int part) {
+        company.build(false);
         company.flyOffered(0);
         company.startBuild();
+        for (int i = 0; i < part; i++) {
+            company.cycleTab(1);
+        }
     }
 
     /** Rolls a name for the company, as its die does, for the snapshots. */
@@ -523,8 +518,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
                 case Input.Keys.R -> company.roll();
                 case Input.Keys.LEFT -> company.move(-1);
                 case Input.Keys.RIGHT -> company.move(1);
-                case Input.Keys.UP -> company.move(-5);
-                case Input.Keys.DOWN -> company.move(5);
+                case Input.Keys.UP -> company.move(-CompanyStep.COLOUR_COLUMNS);
+                case Input.Keys.DOWN -> company.move(CompanyStep.COLOUR_COLUMNS);
                 case Input.Keys.TAB -> company.cycleTab(shift ? -1 : 1);
                 case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> {
                     if (company.building()) {
@@ -584,6 +579,34 @@ final class NewCampaignScreen extends ApplicationAdapter {
         return true;
     }
 
+    /** Goes on from the step taken, as the plate in the top right does. */
+    private void forward() {
+        switch (step) {
+            case ERA -> go(ALLEGIANCE);
+            case ALLEGIANCE -> go(HOME);
+            case HOME -> go(COMPANY);
+            default -> start();
+        }
+    }
+
+    /** Whether the step taken can go on: the next step has what it is offered from. */
+    private boolean canGoOn() {
+        if (building) {
+            return false;
+        }
+        return switch (step) {
+            case ERA -> true;
+            case ALLEGIANCE -> allegiance.year() == era.year() && map.shownDate() != null;
+            case HOME -> home.chosen() != null;
+            default -> !company.name().isEmpty();
+        };
+    }
+
+    /** Says under the plate in the top right that the campaign could not be built, for {@code reason}. */
+    private void tellFailure(String reason) {
+        forward.status(getFormattedText("NewCampaign.era.failed", reason), SetupColors.DANGER);
+    }
+
     private void back() {
         if (building) {
             return;
@@ -611,6 +634,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (step >= HOME && next < HOME) {
             leaveHome();
         }
+        forward.status("", SetupColors.MUTED);
         Group leaving = page(step);
         Group coming = page(next);
         step = next;
@@ -630,6 +654,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             enterCompany();
         }
         back.label(getText(step == ERA ? "NewCampaign.back" : "NewCampaign.step." + SetupStrip.STEPS.get(step - 1)));
+        forward.label(getText("NewCampaign.step." + SetupStrip.STEPS.get(step + 1)));
         strip();
     }
 
@@ -716,6 +741,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             chosen.add(company.name());
         }
         back.place(40, stage.getHeight() - SetupStrip.MIDDLE_Y);
+        forward.place(stage.getWidth() - 40, stage.getHeight() - SetupStrip.MIDDLE_Y);
         strip.show(step, chosen, 40 + back.getWidth() + 24, stage.getHeight());
     }
 
@@ -725,7 +751,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             return;
         }
         building = true;
-        company.busy(true);
+        forward.status(getText("NewCampaign.era.building"), SetupColors.MUTED);
         Choice choice = allegiance.chosen();
         flow.begin(new NewCampaignPlan(date(era.year()), choice == null ? null : choice.code(), world.id(),
               company.name(), null, company.camouflage(), company.icon()));
@@ -858,8 +884,10 @@ final class NewCampaignScreen extends ApplicationAdapter {
                 labels.skip(Set.of());
             }
             keepOut.addAll(0, stage.getHeight() - STRIP_HEIGHT, stage.getWidth(), stage.getHeight());
+            keepOut.addAll(forward.getX() - 10, forward.bottom() - 10, stage.getWidth(), stage.getHeight());
             labels.draw(map, stage, keepOut);
         }
+        forward.disabled(!canGoOn());
         stage.act(delta);
         stage.draw();
     }

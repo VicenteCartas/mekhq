@@ -55,7 +55,6 @@ import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.FloatArray;
 import jakarta.annotation.Nullable;
 import megamek.client.ratgenerator.RATGenerator;
-import megamek.client.ui.gdx.UiButton;
 import megamek.client.ui.gdx.UiKit;
 import megamek.client.ui.gdx.UiTheme;
 import mekhq.gui.gdx.hub.AllegianceChoices.Choice;
@@ -116,8 +115,6 @@ final class AllegianceStep extends Group {
     private final Pager pager;
     private final List<FactionCard> cards = new ArrayList<>();
     private final Label none;
-    private final UiButton proceed;
-    private final Label note;
     /** Each emblem read so far, by its file: the emblem and its glow; empty while they are read. */
     private final Map<String, Texture[]> emblems = new HashMap<>();
     private Map<Tab, List<Choice>> choices = Map.of();
@@ -125,8 +122,6 @@ final class AllegianceStep extends Group {
     private int page;
     private @Nullable Choice chosen;
     private int year;
-    private boolean busy;
-    private boolean failed;
     private float bandTop;
     /** Where the active tab's underline is, easing to it when the tab changes. */
     private float underlineX;
@@ -142,9 +137,7 @@ final class AllegianceStep extends Group {
               UiTheme.TEXT);
         subtitle = ui.label("", "hud-body", 16, SetupColors.SECOND);
         none = ui.label("", "hud-body", 14, SetupColors.MUTED);
-        note = ui.label("", "hud-body", 13, SetupColors.MUTED);
-        note.setAlignment(Align.center);
-        for (Label label : new Label[] { heading, subtitle, none, note }) {
+        for (Label label : new Label[] { heading, subtitle, none }) {
             label.setTouchable(Touchable.disabled);
             addActor(label);
         }
@@ -162,14 +155,6 @@ final class AllegianceStep extends Group {
             cards.add(card);
             addActor(card);
         }
-        proceed = ui.button("button-primary", null, "", null);
-        UiKit.size(proceed.getLabel(), UiTheme.CAPS_FONT, 16);
-        UiKit.onChange(proceed, () -> {
-            if (!busy) {
-                listener.proceed(chosen);
-            }
-        });
-        addActor(proceed);
         images.load(SetupImages.emblem(RATGenerator.getGenericFactionLogoFile("MERC"), MERCENARY_EMBLEM_TEXELS), true,
               List.of(texture -> mercenary.emblem = texture, texture -> mercenary.glow = texture));
         show(tab, 0);
@@ -247,38 +232,10 @@ final class AllegianceStep extends Group {
         show(Tab.values()[(tab.ordinal() + by + count) % count], 0);
     }
 
-    /** Whether the page is waiting for the campaign to be built: it cannot go on again until it fails. */
-    void busy(boolean waiting) {
-        busy = waiting;
-        failed = false;
-        proceed.setDisabled(waiting);
-        tell();
-    }
-
-    /** The campaign could not be built, for {@code reason}; the page can go on again. */
-    void failed(String reason) {
-        busy(false);
-        failed = true;
-        note.setColor(SetupColors.DANGER);
-        note.setText(getFormattedText("NewCampaign.era.failed", reason));
-        place();
-    }
-
     private void choose(@Nullable Choice choice) {
         chosen = choice;
-        String name = choice == null ? getText("NewCampaign.allegiance.mercenary") : choice.name();
-        proceed.setText(ui.cased("button", getFormattedText("NewCampaign.allegiance.continue", name)));
-        if (!failed) {
-            tell();
-        }
         place();
         listener.chose(choice);
-    }
-
-    private void tell() {
-        note.setColor(SetupColors.MUTED);
-        note.setText(busy ? getText("NewCampaign.era.building") : "");
-        place();
     }
 
     /** Shows the tab and page holding {@code choice}. */
@@ -327,7 +284,6 @@ final class AllegianceStep extends Group {
             return;
         }
         SetupLayout.heading(heading, subtitle, height);
-        SetupLayout.action(proceed, note, width);
 
         bandTop = BAND_BOTTOM + BAND_HEIGHT;
         mercenary.place(MARGIN, BAND_BOTTOM, MERCENARY_WIDTH, BAND_HEIGHT);
@@ -358,7 +314,7 @@ final class AllegianceStep extends Group {
     void keepOut(FloatArray boxes) {
         boxes.clear();
         float pad = 10;
-        SetupLayout.keepOut(boxes, heading, subtitle, proceed, note);
+        SetupLayout.keepOut(boxes, heading, subtitle);
         boxes.addAll(0, 0, getWidth(), bandTop + pad);
     }
 
@@ -373,8 +329,8 @@ final class AllegianceStep extends Group {
     @Override
     public void draw(Batch batch, float parentAlpha) {
         float alpha = parentAlpha * getColor().a;
-        // Darker pools behind the heading and the button, so they read over the map's borders and names
-        SetupLayout.shade(paint, batch, alpha, heading, proceed);
+        // A darker pool behind the heading, so it reads over the map's borders and names
+        SetupLayout.shade(paint, batch, alpha, heading);
         float gridX = tabs.get(0).getX();
         paint.rect(batch, SetupColors.SUBTLE, alpha, gridX, bandTop - 28, getWidth() - MARGIN - gridX, 1);
         paint.rect(batch, UiTheme.MINT, alpha, underlineX, bandTop - 29, underlineWidth, 2);
@@ -430,7 +386,7 @@ final class AllegianceStep extends Group {
             click = new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
-                    if (getTapCount() > 1 && chosen == null && !busy) {
+                    if (getTapCount() > 1 && chosen == null) {
                         listener.proceed(null);
                     } else {
                         choose(null);
@@ -658,7 +614,7 @@ final class AllegianceStep extends Group {
                     if (choice == null) {
                         return;
                     }
-                    if (getTapCount() > 1 && chosen == choice && !busy) {
+                    if (getTapCount() > 1 && chosen == choice) {
                         listener.proceed(choice);
                     } else {
                         choose(choice);

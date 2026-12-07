@@ -32,6 +32,7 @@
  */
 package mekhq.gui.gdx.hub;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -41,6 +42,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import javax.imageio.ImageIO;
 
 import jakarta.annotation.Nullable;
 import megamek.client.ui.tileset.MMStaticDirectoryManager;
@@ -54,7 +56,6 @@ import megamek.common.util.fileUtils.AbstractDirectory;
 import megamek.logging.MMLogger;
 import mekhq.MHQConstants;
 import mekhq.MHQStaticDirectoryManager;
-import mekhq.campaign.icons.FormationPieceIcon;
 import mekhq.campaign.icons.LayeredFormationIcon;
 import mekhq.campaign.icons.StandardFormationIcon;
 import mekhq.campaign.icons.enums.LayeredFormationIconLayer;
@@ -63,9 +64,9 @@ import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.commandGeneration.ratgen.FormationIconBuilder;
 
 /**
- * What the company step offers: the colours a company can paint its units in, the insignia it can fly and the pieces
- * one is built from, a name rolled at random, and the 'Mek its colours are shown on. These read the image folders and
- * the units.
+ * What the company step offers: the colours a company can paint its units in, the insignia it can fly, a name rolled
+ * at random, and the 'Mek its colours are shown on. These read the image folders and the units, and save the insignia
+ * the player builds.
  */
 final class CompanyChoices {
     private static final MMLogger LOGGER = MMLogger.create(CompanyChoices.class);
@@ -160,67 +161,18 @@ final class CompanyChoices {
         return insignia;
     }
 
-    /** The pieces of {@code layer} an insignia can be built from: those at the layer's top, then each folder's. */
-    static List<FormationPieceIcon> pieces(LayeredFormationIconLayer layer) {
-        AbstractDirectory root = MHQStaticDirectoryManager.getFormationIcons();
-        AbstractDirectory folder = root == null ? null : root.getCategory(layer.getLayerPath());
-        List<FormationPieceIcon> pieces = new ArrayList<>();
-        if (folder != null) {
-            gather(folder, layer.getLayerPath().length(), layer, pieces);
-        }
-        return pieces;
-    }
-
-    private static void gather(AbstractDirectory directory, int layerPath, LayeredFormationIconLayer layer,
-          List<FormationPieceIcon> pieces) {
-        String category = directory.getRootPath().length() > layerPath ? directory.getRootPath().substring(layerPath)
-              : "";
-        List<String> files = new ArrayList<>(directory.getItems().keySet());
-        files.sort(NATURAL);
-        for (String file : files) {
-            pieces.add(new FormationPieceIcon(layer, category, file));
-        }
-        Map<String, AbstractDirectory> folders = new TreeMap<>(NATURAL);
-        folders.putAll(directory.getCategories());
-        for (AbstractDirectory child : folders.values()) {
-            gather(child, layerPath, layer, pieces);
-        }
-    }
-
-    /** An insignia built of {@code pieces}, one at most to a layer; null when there are none. */
-    static @Nullable LayeredFormationIcon built(List<FormationPieceIcon> pieces) {
-        if (pieces.isEmpty()) {
-            return null;
-        }
-        Map<LayeredFormationIconLayer, List<FormationPieceIcon>> layers = new TreeMap<>();
-        for (FormationPieceIcon piece : pieces) {
-            layers.computeIfAbsent(piece.getLayer(), layer -> new ArrayList<>()).add(piece);
-        }
-        return new LayeredFormationIcon(LayeredFormationIcon.LAYERED_CATEGORY,
-              StandardFormationIcon.DEFAULT_ICON_FILENAME, layers);
-    }
-
     /**
      * Off the GPU thread: copies the picture {@code file} in among the units' insignia, in the player's own folder
      * when they keep one, and returns it as an insignia; one already there is taken as it is. Null when it could not be
      * copied.
      */
     static @Nullable StandardFormationIcon adopt(File file) {
-        String userDir = PreferenceManager.getClientPreferences().getUserDir();
-        File icons = userDir.isBlank() ? new File(MHQConstants.FORCE_ICON_PATH)
-              : new File(userDir, MHQConstants.FORCE_ICON_PATH);
-        File folder = new File(icons, INSIGNIA);
+        File folder = unitsFolder();
         try {
             File target = new File(folder, file.getName());
             if (!target.getCanonicalFile().equals(file.getCanonicalFile())) {
                 Files.createDirectories(folder.toPath());
-                String name = file.getName();
-                int dot = name.lastIndexOf('.');
-                String stem = dot > 0 ? name.substring(0, dot) : name;
-                String extension = dot > 0 ? name.substring(dot) : "";
-                for (int copy = 2; target.exists(); copy++) {
-                    target = new File(folder, stem + " (" + copy + ")" + extension);
-                }
+                target = free(folder, file.getName());
                 Files.copy(file.toPath(), target.toPath());
             }
             MHQStaticDirectoryManager.refreshFormationIcons();
@@ -229,6 +181,47 @@ final class CompanyChoices {
             LOGGER.error(ex, "Could not take {} as an insignia", file);
             return null;
         }
+    }
+
+    /**
+     * Off the GPU thread: saves the insignia {@code image} among the units' insignia as {@code name}, in the player's
+     * own folder when they keep one, and returns it as an insignia. Null when it could not be saved.
+     */
+    static @Nullable StandardFormationIcon save(BufferedImage image, String name) {
+        File folder = unitsFolder();
+        String stem = name.replaceAll("[\\\\/:*?\"<>|]", "").strip();
+        try {
+            Files.createDirectories(folder.toPath());
+            File target = free(folder, (stem.isEmpty() ? "Insignia" : stem) + ".png");
+            if (!ImageIO.write(image, "png", target)) {
+                return null;
+            }
+            MHQStaticDirectoryManager.refreshFormationIcons();
+            return new StandardFormationIcon(INSIGNIA, target.getName());
+        } catch (IOException | RuntimeException ex) {
+            LOGGER.error(ex, "Could not save the insignia {}", name);
+            return null;
+        }
+    }
+
+    /** The units' insignia folder, the player's own when they keep one. */
+    private static File unitsFolder() {
+        String userDir = PreferenceManager.getClientPreferences().getUserDir();
+        File icons = userDir.isBlank() ? new File(MHQConstants.FORCE_ICON_PATH)
+              : new File(userDir, MHQConstants.FORCE_ICON_PATH);
+        return new File(icons, INSIGNIA);
+    }
+
+    /** A file named {@code name} in {@code folder} that is not there yet, numbered when it is. */
+    private static File free(File folder, String name) {
+        int dot = name.lastIndexOf('.');
+        String stem = dot > 0 ? name.substring(0, dot) : name;
+        String extension = dot > 0 ? name.substring(dot) : "";
+        File target = new File(folder, name);
+        for (int copy = 2; target.exists(); copy++) {
+            target = new File(folder, stem + " (" + copy + ")" + extension);
+        }
+        return target;
     }
 
     /** A company name rolled at random, a pirate band's for pirates. */

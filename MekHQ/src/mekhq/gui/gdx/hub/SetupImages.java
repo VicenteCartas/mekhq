@@ -117,6 +117,13 @@ final class SetupImages implements Disposable {
         }
     }
 
+    /** GPU thread: lets go of {@code texture}, one this made that is no longer drawn. */
+    void release(Texture texture) {
+        if (textures.remove(texture)) {
+            texture.dispose();
+        }
+    }
+
     @Override
     public void dispose() {
         disposed = true;

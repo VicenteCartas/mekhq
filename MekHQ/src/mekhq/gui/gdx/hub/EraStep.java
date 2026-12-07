@@ -57,17 +57,14 @@ import megamek.client.ui.gdx.UiTheme;
 
 /**
  * The new-campaign flow's first step: which era, and which year in it, the campaign starts in. A card for each era
- * along the bottom, the chosen era told above them with its famous start dates and a stepper through its every year,
- * and the button that starts the campaign there.
+ * along the bottom, and the chosen era told above them with its famous start dates and a stepper through its every
+ * year.
  */
 final class EraStep extends Group {
     /** What the page asks of the flow. */
     interface Listener {
         /** The player looked at year {@code year}. */
         void year(int year);
-
-        /** The player chose to start in year {@code year}. */
-        void begin(int year);
     }
 
     /**
@@ -141,12 +138,9 @@ final class EraStep extends Group {
     private final Table chips = new Table();
     private final List<UiButton> chipButtons = new ArrayList<>();
     private final YearStepper stepper;
-    private final UiButton begin;
-    private final Label status;
     private final List<Card> cards = new ArrayList<>();
     private int year;
     private int era = -1;
-    private boolean busy;
     private boolean refreshing;
     /** How far the told era has faded in since it changed, 0 to 1. */
     private float told = 1;
@@ -167,16 +161,7 @@ final class EraStep extends Group {
         flavour = ui.label("", "hud-body", 15, SetupColors.SECOND);
         flavour.setWrap(true);
         stepper = new YearStepper();
-        begin = ui.button("button-primary", null, beginText(DEFAULT_YEAR), null);
-        UiKit.size(begin.getLabel(), UiTheme.CAPS_FONT, 16);
-        UiKit.onChange(begin, () -> {
-            if (!busy) {
-                listener.begin(year);
-            }
-        });
-        status = ui.label("", "hud-body", 13, SetupColors.MUTED);
-        status.setAlignment(Align.center);
-        for (Label label : new Label[] { heading, subtitle, title, flavour, status }) {
+        for (Label label : new Label[] { heading, subtitle, title, flavour }) {
             label.setTouchable(Touchable.disabled);
         }
         addActor(heading);
@@ -185,8 +170,6 @@ final class EraStep extends Group {
         addActor(flavour);
         addActor(chips);
         addActor(stepper);
-        addActor(begin);
-        addActor(status);
         for (int i = 0; i < ERAS.size(); i++) {
             Card card = new Card(i);
             cards.add(card);
@@ -201,10 +184,6 @@ final class EraStep extends Group {
         }
         year(DEFAULT_YEAR);
         told = 1;
-    }
-
-    private static String beginText(int year) {
-        return getFormattedText("NewCampaign.era.begin", String.valueOf(year));
     }
 
     /** The year shown. */
@@ -260,7 +239,6 @@ final class EraStep extends Group {
         String named = chipTitle(shown);
         title.setText(getFormattedText("NewCampaign.era.title", String.valueOf(shown),
               UiTheme.upper(named == null ? current.name() : named)));
-        begin.setText(ui.cased("button", beginText(shown)));
         place();
         listener.year(shown);
     }
@@ -291,23 +269,6 @@ final class EraStep extends Group {
         if (held == by) {
             held = 0;
         }
-    }
-
-    /** Whether the page is waiting for the campaign to be built: it cannot be begun again until it fails. */
-    void busy(boolean waiting) {
-        busy = waiting;
-        begin.setDisabled(waiting);
-        status.setColor(SetupColors.MUTED);
-        status.setText(waiting ? getText("NewCampaign.era.building") : "");
-        place();
-    }
-
-    /** The campaign could not be built, for {@code reason}; the page can be begun again. */
-    void failed(String reason) {
-        busy(false);
-        status.setColor(SetupColors.DANGER);
-        status.setText(getFormattedText("NewCampaign.era.failed", reason));
-        place();
     }
 
     private static int eraOf(int year) {
@@ -347,7 +308,6 @@ final class EraStep extends Group {
             return;
         }
         SetupLayout.heading(heading, subtitle, height);
-        SetupLayout.action(begin, status, width);
 
         float cardWidth = MathUtils.floor((width - 2 * MARGIN - GAP * (ERAS.size() - 1)) / ERAS.size());
         for (int i = 0; i < cards.size(); i++) {
@@ -357,7 +317,7 @@ final class EraStep extends Group {
         detailTop = CARD_BOTTOM + CARD_HEIGHT + DETAIL;
         title.pack();
         title.setPosition(TEXT_X, MathUtils.round(detailTop - 22 - title.getHeight()));
-        float flavourWidth = Math.min(FLAVOUR_WIDTH, begin.getX() - MARGIN - TEXT_X - MARGIN);
+        float flavourWidth = Math.min(FLAVOUR_WIDTH, width - MARGIN - TEXT_X - MARGIN);
         flavour.setWidth(flavourWidth);
         flavour.pack();
         flavour.setWidth(flavourWidth);
@@ -374,7 +334,7 @@ final class EraStep extends Group {
     void keepOut(FloatArray boxes) {
         boxes.clear();
         float pad = 10;
-        SetupLayout.keepOut(boxes, heading, subtitle, begin, status);
+        SetupLayout.keepOut(boxes, heading, subtitle);
         float detailRight = Math.max(Math.max(title.getRight(), flavour.getRight()),
               stepper.getRight());
         boxes.addAll(MARGIN - pad, chips.getY() - pad, detailRight + pad, detailTop + pad);
@@ -400,7 +360,7 @@ final class EraStep extends Group {
     public void draw(Batch batch, float parentAlpha) {
         float alpha = parentAlpha * getColor().a;
         // Darker pools behind the heading and the told era, so their text reads over the map's borders and names
-        SetupLayout.shade(paint, batch, alpha, heading, begin);
+        SetupLayout.shade(paint, batch, alpha, heading);
         paint.spot(batch, SetupColors.BASE, alpha * 0.95f, -460, detailTop - 300, 1560, 380);
         Card shown = cards.get(era);
         if (shown.emblem != null) {
@@ -585,7 +545,7 @@ final class EraStep extends Group {
                     @Override
                     public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
                         boolean pressed = super.touchDown(event, x, y, pointer, button);
-                        if (pressed && open && !busy) {
+                        if (pressed && open) {
                             hold(by);
                         }
                         return pressed;
