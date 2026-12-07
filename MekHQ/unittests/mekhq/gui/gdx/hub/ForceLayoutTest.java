@@ -38,12 +38,16 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.badlogic.gdx.math.Rectangle;
+import megamek.client.ratgenerator.ForceDescriptor;
+import megamek.client.ui.clientGUI.boardview.gpu.GpuMeepleTable;
 import megamek.common.board.Coords;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -86,6 +90,71 @@ class ForceLayoutTest {
                 }
             }
         }
+    }
+
+    @Test
+    void aLargeForceLeavesItsNamesRoomBetweenLines() {
+        List<ForceDescriptor> parts = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            parts.add(rollBattalion());
+        }
+        ForceRoster army = ForceRoster.read(ForceChoices.gather(parts), "Army", new IdentityHashMap<>(), true);
+        ForceLayout wide = new ForceLayout(army, 1.1f);
+        List<Rectangle> blocks = army.root.children.stream().map(wide::world).toList();
+        int stacked = 0;
+        for (Rectangle upper : blocks) {
+            for (Rectangle lower : blocks) {
+                boolean under = lower.y + lower.height <= upper.y && lower.x < upper.x + upper.width
+                      && upper.x < lower.x + lower.width;
+                if (under) {
+                    stacked++;
+                    assertTrue(upper.y - (lower.y + lower.height) > 1.5f * GpuMeepleTable.hexHeight());
+                }
+            }
+        }
+        assertTrue(stacked > 0);
+    }
+
+    @Test
+    void theOrderOfBattleOpensTheTopAndTheWayToTheChoice() {
+        ForceRoster army = ForceRoster.read(ForceChoices.gather(List.of(rollBattalion(), rollBattalion())), "Army",
+              new IdentityHashMap<>(), true);
+        ForceRoster.Node root = army.root;
+        Map<ForceDescriptor, Boolean> opened = new IdentityHashMap<>();
+        ForceRoster.Node first = root.children.getFirst();
+        ForceRoster.Node company = first.children.stream().filter(ForceLayout::folds).findFirst().orElseThrow();
+        List<ForceRoster.Node> rows = ForceLayout.listed(root, root, opened);
+        assertTrue(rows.contains(first));
+        assertTrue(rows.contains(company));
+        assertFalse(rows.contains(company.children.getFirst()), "a company starts closed");
+        assertTrue(rows.stream().noneMatch(ForceRoster.Node::isUnit));
+
+        ForceRoster.Node unit = company.children.getFirst().children.getFirst();
+        rows = ForceLayout.listed(root, unit, opened);
+        assertTrue(rows.contains(unit.parent));
+        assertTrue(rows.containsAll(unit.parent.children));
+
+        opened.put(first.descriptor, false);
+        rows = ForceLayout.listed(root, root, opened);
+        assertTrue(rows.contains(first));
+        assertFalse(rows.contains(company));
+        opened.put(company.descriptor, true);
+        assertTrue(ForceLayout.open(company, root, opened));
+    }
+
+    @Test
+    void choosingFromTheOrderOfBattleFramesTheChoice() {
+        ForceRoster.Node unit = battalion.units().getLast();
+        assertSame(unit.parent, ForceLayout.focus(unit, ForceLayout.framing(unit)));
+        ForceRoster.Node company = unit.parent.parent;
+        assertSame(company, ForceLayout.focus(company, ForceLayout.framing(company)));
+        assertEquals(0, ForceLayout.framing(battalion.root));
+    }
+
+    private static ForceDescriptor rollBattalion() {
+        ForceChoices.Menu menu = ForceChoices.menu("MERC", 3052, null, "5", null);
+        return ForceChoices.roll("MERC", 3052, new ForceChoices.Order(menu.unitType(), menu.size(), menu.rating(),
+              null, ForceChoices.REGULAR, true));
     }
 
     private static boolean holds(Rectangle outer, Rectangle inner) {

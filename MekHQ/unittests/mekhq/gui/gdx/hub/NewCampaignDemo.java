@@ -48,6 +48,7 @@ import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.utils.BufferUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
 import megamek.common.loaders.MekSummaryCache;
+import megamek.common.units.UnitType;
 import mekhq.CampaignPreset;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.setup.NewCampaignBuilder;
@@ -89,6 +90,8 @@ public final class NewCampaignDemo {
     private static final int FORCE = 12;
     /** The force step with a second formation added to the one rolled on the way in. */
     private static final int ADDED = 30;
+    /** The force step with the largest Mek, Mek and aerospace formations added, as a player building a whole army. */
+    private static final int HUGE = 31;
     private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
           new Shot("era-3025", 3025, ERA, null),
           new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
@@ -105,7 +108,8 @@ public final class NewCampaignDemo {
           new Shot("rules-3052-tuned", 3052, TUNED, null, "2 - Veteran Experience"),
           new Shot("force-3052", 3052, FORCE, null), new Shot("force-3052-fc", 3052, FORCE, "FC"),
           new Shot("force-3052-zoom", 3052, FORCE + 1, null), new Shot("force-3025-cc", 3025, FORCE, "CC"),
-          new Shot("force-3052-added", 3052, ADDED, null), new Shot("force-3052-cw", 3052, FORCE, "CW"));
+          new Shot("force-3052-added", 3052, ADDED, null), new Shot("force-3052-cw", 3052, FORCE, "CW"),
+          new Shot("force-3052-huge", 3052, HUGE, "FS"));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
     private static final int TIMEOUT = 1200;
@@ -225,6 +229,9 @@ public final class NewCampaignDemo {
                         settled = 0;
                         if (taken.page() == ADDED) {
                             screen.addForce();
+                        } else if (taken.page() == HUGE) {
+                            screen.rollLargestForces(List.of(String.valueOf(UnitType.MEK), String.valueOf(UnitType.MEK),
+                                  String.valueOf(UnitType.AEROSPACE_FIGHTER)));
                         } else {
                             screen.zoomForce(taken.page() - FORCE);
                         }

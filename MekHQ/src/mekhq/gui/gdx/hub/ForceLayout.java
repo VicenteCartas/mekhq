@@ -55,6 +55,13 @@ final class ForceLayout {
     private static final int ROW = 6;
     /** What a last line left short costs a layout, over the share of the parts it lacks. */
     private static final double SHORT_LINE = .3;
+    /**
+     * The share of a block's depth added between its lines, past a hex, so the name under each part clears the pieces
+     * standing in the line below when the block fills the table: the hexes shrink as the force grows, the names do not.
+     */
+    private static final double NAME_ROOM = .06;
+    /** The order of battle's formations shown open, without the player opening or closing them: the top two. */
+    private static final int OPEN_DEPTH = 2;
 
     private final Map<ForceRoster.Node, Coords> hexes = new IdentityHashMap<>();
     private final Map<ForceDescriptor, ForceRoster.Node> nodes = new IdentityHashMap<>();
@@ -145,6 +152,68 @@ final class ForceLayout {
         return path.get(Math.min(focus.depth + 1, path.size() - 1));
     }
 
+    /** The zoom that frames the formation {@code selected} is or is in, as choosing it in the order of battle does. */
+    static int framing(ForceRoster.Node selected) {
+        ForceRoster.Node formation = formation(selected) || selected.parent == null ? selected : selected.parent;
+        return Math.max(0, chain(formation).indexOf(formation));
+    }
+
+    /** Whether {@code node} has formations within, so the order of battle can open and close it. */
+    static boolean folds(ForceRoster.Node node) {
+        for (ForceRoster.Node child : node.children) {
+            if (formation(child)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether the order of battle shows the formations within {@code node}, {@code selected} chosen: as the player
+     * left it in {@code opened}, else open near the top, along the way in to the choice, and for the choice itself.
+     */
+    static boolean open(ForceRoster.Node node, ForceRoster.Node selected, Map<ForceDescriptor, Boolean> opened) {
+        Boolean left = opened.get(node.descriptor);
+        if (left != null) {
+            return left;
+        }
+        if (node.depth < OPEN_DEPTH) {
+            return true;
+        }
+        for (ForceRoster.Node along = selected; along != null; along = along.parent) {
+            if (along == node) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The rows of the order of battle from {@code root}, {@code selected} chosen: each formation in an open one, and
+     * the units of the formation chosen or that the unit chosen is in.
+     */
+    static List<ForceRoster.Node> listed(ForceRoster.Node root, ForceRoster.Node selected,
+          Map<ForceDescriptor, Boolean> opened) {
+        ForceRoster.Node holder = formation(selected) ? selected : selected.parent;
+        List<ForceRoster.Node> rows = new ArrayList<>();
+        list(root, holder, selected, opened, rows);
+        return rows;
+    }
+
+    private static void list(ForceRoster.Node node, @Nullable ForceRoster.Node holder, ForceRoster.Node selected,
+          Map<ForceDescriptor, Boolean> opened, List<ForceRoster.Node> rows) {
+        boolean part = formation(node);
+        if (part || node.parent == holder) {
+            rows.add(node);
+        }
+        boolean shut = part && !open(node, selected, opened);
+        for (ForceRoster.Node child : node.children) {
+            if (!shut || !formation(child)) {
+                list(child, holder, selected, opened, rows);
+            }
+        }
+    }
+
     /** Whether {@code node} has parts: a formation, or a unit carrying others. */
     static boolean formation(ForceRoster.Node node) {
         return !node.isUnit() || !node.children.isEmpty();
@@ -210,7 +279,11 @@ final class ForceLayout {
                 blocks.add(group(units));
             }
             parts.forEach(part -> blocks.add(arrange(part, share)));
-            Block block = wrap(blocks, columns);
+            Block block = wrap(blocks, columns, 1);
+            int gap = 1 + (int) (block.rows * NAME_ROOM);
+            if (gap > 1) {
+                block = wrap(blocks, columns, gap);
+            }
             double off = Math.abs(Math.log(shape(block) / aspect)) + SHORT_LINE * (lines * columns - count) / count;
             if (off < closest) {
                 closest = off;
@@ -236,8 +309,8 @@ final class ForceLayout {
         return block;
     }
 
-    /** {@code blocks} left to right, {@code columns} to a line and top aligned, a hex apart. */
-    private static Block wrap(List<Block> blocks, int columns) {
+    /** {@code blocks} left to right, {@code columns} to a line and top aligned, a hex apart and lines {@code gap}. */
+    private static Block wrap(List<Block> blocks, int columns, int gap) {
         Block result = new Block();
         int column = 0;
         int row = 0;
@@ -245,7 +318,7 @@ final class ForceLayout {
         for (int i = 0; i < blocks.size(); i++) {
             Block block = blocks.get(i);
             if (i > 0 && i % columns == 0) {
-                row += tallest + 1;
+                row += tallest + gap;
                 column = 0;
                 tallest = 0;
             }

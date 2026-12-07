@@ -125,7 +125,10 @@ final class ForceStep extends Group {
     private static final float CLEAR_HEIGHT = 28;
     private static final float PAD = 18;
     private static final float ROW = 24;
-    private static final float INDENT = 14;
+    private static final float INDENT = 12;
+    /** The room for the chevron that opens or closes a formation in the order of battle. */
+    private static final float FOLD_ROOM = 14;
+    private static final float FOLD = 12;
     /** The room the order of battle leaves its scroll bar when it overflows. */
     private static final float SCROLL_ROOM = 12;
     /** The ring a row leaves behind or takes along by, and the room it takes. */
@@ -219,6 +222,8 @@ final class ForceStep extends Group {
     private @Nullable ForceRoster.Node selected;
     private @Nullable ForceRoster.Node focus;
     private int zoom;
+    /** The formations the player opened or closed in the order of battle; the rest as {@link ForceLayout#open}. */
+    private final Map<ForceDescriptor, Boolean> opened = new IdentityHashMap<>();
     private boolean dirty;
     private @Nullable Rectangle framedRect;
     private @Nullable TextureRegion drawn;
@@ -314,6 +319,14 @@ final class ForceStep extends Group {
         }
         rollButton.roll();
         submit(() -> worker.roll(order));
+    }
+
+    /** Rolls the largest plain formation of each of {@code kinds} and adds them to the force, for the snapshots. */
+    void rollLargest(List<String> kinds) {
+        int crews = experience;
+        for (String kind : kinds) {
+            submit(() -> worker.rollLargest(kind, crews));
+        }
     }
 
     private void clearTable() {
@@ -444,6 +457,23 @@ final class ForceStep extends Group {
             } finally {
                 // The menu shows even when the roll fails, so the player can choose another
                 publish();
+            }
+        }
+
+        void rollLargest(String kind, int crews) {
+            if (faction == null) {
+                return;
+            }
+            ForceChoices.Menu offered = ForceChoices.menu(faction, year, kind, null, null);
+            String largest = null;
+            for (ForceChoices.Option option : offered.sizes()) {
+                String token = option.token();
+                if (!token.contains("^") && !token.endsWith("+") && !token.endsWith("-")) {
+                    largest = token;
+                }
+            }
+            if (largest != null) {
+                roll(new ForceChoices.Order(kind, largest, offered.rating(), null, crews, true));
             }
         }
 
@@ -645,6 +675,7 @@ final class ForceStep extends Group {
 
     private void relayout() {
         if (roster == null) {
+            opened.clear();
             layout = null;
             selected = null;
             focus = null;
@@ -677,6 +708,12 @@ final class ForceStep extends Group {
     }
 
     private void select(ForceRoster.Node node) {
+        for (ForceRoster.Node along = node.parent; along != null; along = along.parent) {
+            // The way in to the choice opens, so it shows in the order of battle
+            if (Boolean.FALSE.equals(opened.get(along.descriptor))) {
+                opened.remove(along.descriptor);
+            }
+        }
         selected = node;
         selectedKey = node.descriptor;
         restate();
@@ -1628,6 +1665,19 @@ final class ForceStep extends Group {
             place();
         }
 
+        /** Opens {@code node} in the order of battle when it is closed, else closes it, the list left where it was. */
+        void fold(ForceRoster.Node node) {
+            if (selected == null || roster == null) {
+                return;
+            }
+            opened.put(node.descriptor, !ForceLayout.open(node, selected, opened));
+            float scrolled = list.getScrollY();
+            buildRows();
+            place();
+            list.setScrollY(scrolled);
+            list.updateVisualScroll();
+        }
+
         private static String tons(double tons) {
             return tons == Math.rint(tons) ? String.valueOf((long) tons) : String.valueOf(tons);
         }
@@ -1636,10 +1686,7 @@ final class ForceStep extends Group {
         private void buildRows() {
             rows.clearChildren();
             selectedRow = null;
-            ForceRoster.Node open = ForceLayout.formation(selected) ? selected : selected.parent;
-            List<ForceRoster.Node> shown = new ArrayList<>();
-            collect(roster.root, open, shown);
-            for (ForceRoster.Node node : shown) {
+            for (ForceRoster.Node node : ForceLayout.listed(roster.root, selected, opened)) {
                 Row row = new Row(node);
                 rows.addActor(row);
                 if (node == selected) {
@@ -1661,15 +1708,6 @@ final class ForceStep extends Group {
                 rows.getChildren().get(i).setBounds(0, tall - (i + 1) * ROW, rowWidth, ROW);
             }
             return rowWidth;
-        }
-
-        private void collect(ForceRoster.Node node, @Nullable ForceRoster.Node open, List<ForceRoster.Node> into) {
-            if (ForceLayout.formation(node) || node.parent == open) {
-                into.add(node);
-            }
-            for (ForceRoster.Node child : node.children) {
-                collect(child, open, into);
-            }
         }
 
         void place() {
@@ -1759,12 +1797,15 @@ final class ForceStep extends Group {
         private final Label bv;
         private final ClickListener click;
         private final float indent;
+        private final float foldX;
+        private final @Nullable Actor fold;
         private float hover;
 
         Row(ForceRoster.Node node) {
             this.node = node;
             setTransform(false);
-            indent = RING_ROOM + node.depth * INDENT;
+            foldX = RING_ROOM + node.depth * INDENT;
+            indent = foldX + FOLD_ROOM;
             boolean none = node.along == ForceRoster.Along.NONE;
             boolean chosen = node == selected;
             Color color = none ? SetupColors.DIM : chosen ? UiTheme.TEXT : SetupColors.SECOND;
@@ -1780,12 +1821,25 @@ final class ForceStep extends Group {
                 label.setTouchable(Touchable.disabled);
                 addActor(label);
             }
+            if (ForceLayout.folds(node) && selected != null) {
+                fold = ui.icon(ForceLayout.open(node, selected, opened) ? "chevron-down" : "chevron-right", FOLD,
+                      SetupColors.MUTED);
+                fold.setSize(FOLD, FOLD);
+                fold.setTouchable(Touchable.disabled);
+                addActor(fold);
+            } else {
+                fold = null;
+            }
             click = new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
                     if (x < RING_ROOM) {
                         include(node, node.along != ForceRoster.Along.ALL);
+                    } else if (fold != null && x >= foldX - 4 && x < indent) {
+                        panel.fold(node);
                     } else {
+                        // Choosing from the list frames what is chosen, or the formation a unit chosen is in
+                        zoom = ForceLayout.framing(node);
                         select(node);
                     }
                 }
@@ -1801,6 +1855,9 @@ final class ForceStep extends Group {
             count.pack();
             count.setPosition(MathUtils.round(width - 72 - count.getWidth()),
                   MathUtils.round((height - count.getHeight()) / 2));
+            if (fold != null) {
+                fold.setPosition(foldX, MathUtils.round((height - FOLD) / 2));
+            }
             float nameX = indent + 30;
             name.setSize(Math.max(0, width - 80 - count.getWidth() - nameX), name.getPrefHeight());
             name.setPosition(nameX, MathUtils.round((height - name.getHeight()) / 2));

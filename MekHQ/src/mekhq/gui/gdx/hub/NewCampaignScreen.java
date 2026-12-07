@@ -490,6 +490,13 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
     }
 
+    /** Adds the largest formation of each of {@code kinds} to the force step's force, for the snapshots. */
+    void rollLargestForces(List<String> kinds) {
+        if (step == FORCE) {
+            force.rollLargest(kinds);
+        }
+    }
+
     /** Zooms the force step's table in a step, or out when {@code by} is negative, for the snapshots. */
     void zoomForce(int by) {
         if (step == FORCE) {
