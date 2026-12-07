@@ -56,7 +56,7 @@ class ForceLayoutTest {
     static void roll() {
         ForceChoices.Menu menu = ForceChoices.menu("MERC", 3052, null, "5", null);
         battalion = ForceRoster.read(ForceChoices.roll("MERC", 3052, new ForceChoices.Order(menu.unitType(),
-              menu.size(), menu.rating(), ForceChoices.REGULAR, true)), "Cobalt Cavaliers", new IdentityHashMap<>());
+              menu.size(), menu.rating(), null, ForceChoices.REGULAR, true)), "Cobalt Cavaliers", new IdentityHashMap<>());
         layout = new ForceLayout(battalion, 1.5f);
     }
 
@@ -128,7 +128,7 @@ class ForceLayoutTest {
     void aLanceHasNothingToZoom() {
         ForceChoices.Menu menu = ForceChoices.menu("MERC", 3052, null, "3", null);
         ForceRoster lance = ForceRoster.read(ForceChoices.roll("MERC", 3052, new ForceChoices.Order(menu.unitType(),
-              menu.size(), menu.rating(), ForceChoices.REGULAR, true)), "Lance", new IdentityHashMap<>());
+              menu.size(), menu.rating(), null, ForceChoices.REGULAR, true)), "Lance", new IdentityHashMap<>());
         assertEquals(1, ForceLayout.chain(lance.root).size());
         assertEquals(1, ForceLayout.chain(lance.units().getFirst()).size());
         assertNotNull(new ForceLayout(lance, 1.5f).world(lance.root));

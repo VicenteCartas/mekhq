@@ -37,6 +37,7 @@ import static mekhq.utilities.MHQInternationalization.getText;
 import static mekhq.utilities.MHQInternationalization.isResourceKeyValid;
 
 import java.io.File;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -122,6 +123,8 @@ final class ForceStep extends Group {
     private static final float PAD = 18;
     private static final float ROW = 24;
     private static final float INDENT = 14;
+    /** The room the order of battle leaves its scroll bar when it overflows. */
+    private static final float SCROLL_ROOM = 12;
     /** The ring a row leaves behind or takes along by, and the room it takes. */
     private static final float RING_ROOM = 22;
     private static final float BUTTON_HEIGHT = 34;
@@ -139,9 +142,13 @@ final class ForceStep extends Group {
     private static final Color CARD_HOVER = new Color(28 / 255f, 36 / 255f, 38 / 255f, 0.95f);
     private static final Color ROLL_FILL = new Color(UiTheme.MINT.r, UiTheme.MINT.g, UiTheme.MINT.b, 0.1f);
 
-    /** What the worker publishes: the menu, the force rolled to which order, its reading and its pieces. */
+    /**
+     * What the worker publishes: the menu, the order the last formation was rolled to and the formation itself when
+     * it is new, the force's reading and its pieces.
+     */
     private record Snapshot(ForceChoices.Menu menu, boolean clan, @Nullable ForceChoices.Order rolled,
-          @Nullable ForceRoster roster, Map<ForceDescriptor, GpuMeeplePreview.Token> tokens) {}
+          @Nullable ForceDescriptor added, @Nullable ForceRoster roster,
+          Map<ForceDescriptor, GpuMeeplePreview.Token> tokens) {}
 
     private final UiKit ui;
     private final SetupPaint paint;
@@ -167,10 +174,12 @@ final class ForceStep extends Group {
     private final Group rail = new Group();
     private final Label typeCaption;
     private final Label sizeCaption;
+    private final Label weightCaption;
     private final Label equipmentCaption;
     private final Label crewsCaption;
     private final List<Tile> typeTiles = new ArrayList<>();
     private final List<Tile> sizeTiles = new ArrayList<>();
+    private final List<Tile> weightTiles = new ArrayList<>();
     private final List<Tile> ratingTiles = new ArrayList<>();
     private final List<Tile> crewTiles = new ArrayList<>();
     private final Switch detachments;
@@ -193,6 +202,7 @@ final class ForceStep extends Group {
     private String type = "";
     private String size = "";
     private @Nullable String rating;
+    private @Nullable Integer weight;
     private int experience = ForceChoices.REGULAR;
     private boolean attachments = true;
     private @Nullable ForceChoices.Order rolled;
@@ -241,13 +251,14 @@ final class ForceStep extends Group {
         addActor(rail);
         typeCaption = caption("NewCampaign.force.unitType");
         sizeCaption = caption("NewCampaign.force.size");
+        weightCaption = caption("NewCampaign.force.weight");
         equipmentCaption = caption("NewCampaign.force.equipment");
         crewsCaption = caption("NewCampaign.force.crews");
         detachments = new Switch();
         rail.addActor(detachments);
         for (int crew = ForceChoices.GREEN; crew <= ForceChoices.ELITE; crew++) {
             int level = crew;
-            Tile tile = new Tile(getText("NewCampaign.force.crew." + crew), List.of(), level + 1, false, null,
+            Tile tile = new Tile(getText("NewCampaign.force.crew." + crew), List.of(), level + 1, Face.NAME, null,
                   () -> experience == level, () -> experience = level);
             crewTiles.add(tile);
             rail.addActor(tile);
@@ -283,7 +294,8 @@ final class ForceStep extends Group {
 
     /**
      * Offers the force to the company of faction {@code code} in {@code year}, named {@code name} and painted in
-     * {@code camouflage}: a new faction or year rolls a new force, a new name or paint shows the one rolled anew.
+     * {@code camouflage}: a new faction or year rolls a new force in place of the old, a new name or paint shows the
+     * one on the table anew.
      */
     void offer(@Nullable String code, int year, String name, @Nullable Camouflage camouflage) {
         int crews = experience;
@@ -291,7 +303,7 @@ final class ForceStep extends Group {
         submit(() -> worker.offer(code, year, name, camouflage, crews, attached));
     }
 
-    /** Rolls a new force to the choices made, in place of the one on the table. */
+    /** Rolls a formation to the choices made and adds it to the force on the table. */
     void roll() {
         ForceChoices.Order order = order();
         if (order == null) {
@@ -322,7 +334,7 @@ final class ForceStep extends Group {
         if (menu == null || type.isEmpty()) {
             return null;
         }
-        return new ForceChoices.Order(type, size, rating, experience, attachments);
+        return new ForceChoices.Order(type, size, rating, weight, experience, attachments);
     }
 
     private void chooseType(String token) {
@@ -330,6 +342,9 @@ final class ForceStep extends Group {
             return;
         }
         type = token;
+        if (weight != null && !ForceChoices.weights(token).contains(weight)) {
+            weight = null;
+        }
         String asked = size;
         String rated = rating;
         refresh();
@@ -365,7 +380,10 @@ final class ForceStep extends Group {
         private int year = Integer.MIN_VALUE;
         private @Nullable ForceChoices.Menu menu;
         private boolean clan;
+        /** The formations rolled, in the order they were, and the force over them. */
+        private final List<ForceDescriptor> formations = new ArrayList<>();
         private @Nullable ForceDescriptor root;
+        private @Nullable ForceDescriptor added;
         private String name = "";
         private @Nullable Camouflage camouflage;
         /** Each design's piece in the paint offered, by chassis and model; empty where it could not be drawn. */
@@ -391,7 +409,9 @@ final class ForceStep extends Group {
                 FactionRecord record = RATGenerator.getInstance().getFaction(key);
                 clan = record != null && record.isClan();
                 menu = capped(ForceChoices.menu(key, year, null, null, null));
-                roll(new ForceChoices.Order(menu.unitType(), menu.size(), menu.rating(), crews, attached));
+                formations.clear();
+                battleValues.clear();
+                roll(new ForceChoices.Order(menu.unitType(), menu.size(), menu.rating(), null, crews, attached));
             } else if (repaint || renamed) {
                 read();
                 publish();
@@ -413,8 +433,9 @@ final class ForceStep extends Group {
             }
             try {
                 ForceDescriptor next = ForceChoices.roll(faction, year, order);
-                root = next;
-                battleValues.clear();
+                formations.add(next);
+                root = ForceChoices.gather(formations);
+                added = next;
                 rolled = order;
                 read();
             } finally {
@@ -439,6 +460,8 @@ final class ForceStep extends Group {
         }
 
         void clear() {
+            formations.clear();
+            battleValues.clear();
             root = null;
             rolled = null;
             read();
@@ -468,7 +491,7 @@ final class ForceStep extends Group {
                 tokens = Map.of();
                 return;
             }
-            roster = ForceRoster.read(root, name, battleValues);
+            roster = ForceRoster.read(root, name, battleValues, formations.size() > 1);
             Camouflage paintedIn = camouflage == null ? new Camouflage() : camouflage;
             Map<ForceDescriptor, GpuMeeplePreview.Token> next = new IdentityHashMap<>();
             for (ForceRoster.Node node : roster.units()) {
@@ -490,7 +513,8 @@ final class ForceStep extends Group {
 
         private void publish() {
             if (menu != null) {
-                published.set(new Snapshot(menu, clan, rolled, roster, tokens));
+                published.set(new Snapshot(menu, clan, rolled, added, roster, tokens));
+                added = null;
             }
         }
     }
@@ -519,7 +543,16 @@ final class ForceStep extends Group {
         if (roster == null || roster.root.unitsAlong == 0) {
             return getText("NewCampaign.force.noForce");
         }
-        return roster.root.echelonName != null ? roster.root.echelonName : roster.root.name;
+        ForceRoster.Node shown = roster.root;
+        if (roster.gathered) {
+            List<ForceRoster.Node> along = roster.root.children.stream().filter(node -> node.unitsAlong > 0)
+                  .toList();
+            if (along.size() > 1) {
+                return MessageFormat.format(getText("NewCampaign.force.formations"), along.size());
+            }
+            shown = along.get(0);
+        }
+        return shown.echelonName != null ? shown.echelonName : shown.name;
     }
 
     /** The force to start the campaign with: the tree rolled, what is left behind marked so; null for none. */
@@ -587,9 +620,17 @@ final class ForceStep extends Group {
             type = menu.unitType();
             size = menu.size();
             rating = menu.rating();
+            if (weight != null && !ForceChoices.weights(type).contains(weight)) {
+                weight = null;
+            }
             buildRail();
         }
         rolled = snapshot.rolled();
+        if (snapshot.added() != null) {
+            // The new formation is chosen, and the whole force framed so it shows where it joined
+            selectedKey = snapshot.added();
+            zoom = 0;
+        }
         if (snapshot.roster() != roster) {
             roster = snapshot.roster();
             tokens = snapshot.tokens();
@@ -861,6 +902,11 @@ final class ForceStep extends Group {
         if (first > 0 && first < parts.length && !(parts[first] instanceof Label)) {
             first++;
         }
+        if (parts.length > 0 && parts[parts.length - 1] instanceof Label last && last.getWidth() > room) {
+            // A name too long for the room left is cut short rather than run under the zoom
+            last.setEllipsis(true);
+            last.setWidth(Math.max(0, room));
+        }
         float at = viewer.getX();
         for (int i = 0; i < parts.length; i++) {
             Actor part = parts[i];
@@ -883,6 +929,9 @@ final class ForceStep extends Group {
             this.index = index;
             setTransform(false);
             String text = node.echelonName != null ? node.echelonName : node.name;
+            if (roster != null && roster.gathered && node == roster.root) {
+                text = getText("NewCampaign.force.whole");
+            }
             label = ui.label(UiTheme.upper(text), "hud-caption", 12, SetupColors.MUTED);
             label.setTouchable(Touchable.disabled);
             addActor(label);
@@ -1077,7 +1126,7 @@ final class ForceStep extends Group {
 
     /** Makes the tiles for the kinds, sizes and ratings the faction's menu offers. */
     private void buildRail() {
-        for (List<Tile> tiles : List.of(typeTiles, sizeTiles, ratingTiles)) {
+        for (List<Tile> tiles : List.of(typeTiles, sizeTiles, weightTiles, ratingTiles)) {
             tiles.forEach(Actor::remove);
             tiles.clear();
         }
@@ -1091,22 +1140,42 @@ final class ForceStep extends Group {
             if (!isResourceKeyValid(shortName)) {
                 shortName = option.name();
             }
-            Tile tile = new Tile(shortName, unitPieces(ForceChoices.unitType(token), 2), 0, false, option.name(),
+            Integer unitType = ForceChoices.unitType(token);
+            Tile tile = new Tile(shortName, unitPieces(unitType, 2), 0, Face.NAME, option.name(),
                   () -> type.equals(token), () -> chooseType(token));
+            if (unitType == null) {
+                // Combined arms has no piece of its own: a 'Mek and battle armour stand for it side by side
+                tile.art = unitPieces(UnitType.MEK, 2);
+                tile.beside = unitPieces(UnitType.BATTLE_ARMOR, 2);
+            }
             typeTiles.add(tile);
             rail.addActor(tile);
         }
         for (ForceChoices.Option option : menu.sizes()) {
             String token = option.token();
-            Tile tile = new Tile(option.name(), List.of(), 0, false, null, () -> size.equals(token),
+            Tile tile = new Tile(option.name(), List.of(), 0, Face.NAME, null, () -> size.equals(token),
                   () -> chooseSize(token));
             tile.sizeToken = token;
             sizeTiles.add(tile);
             rail.addActor(tile);
         }
+        List<Integer> weights = new ArrayList<>();
+        weights.add(null);
+        weights.addAll(ForceChoices.weights(type));
+        if (weights.size() > 1) {
+            for (Integer weightClass : weights) {
+                String key = weightClass == null ? "NewCampaign.force.weight.any"
+                      : "NewCampaign.force.weight." + weightClass;
+                Tile tile = new Tile(getText(key), List.of(), 0, Face.WORD, null,
+                      () -> Objects.equals(weight, weightClass), () -> weight = weightClass);
+                weightTiles.add(tile);
+                rail.addActor(tile);
+            }
+        }
         for (ForceChoices.Option option : menu.ratings()) {
             String token = option.token();
-            Tile tile = new Tile(token, List.of(), 0, token.length() <= 2, option.description(),
+            Tile tile = new Tile(token, List.of(), 0, token.length() <= 2 ? Face.MARK : Face.NAME,
+                  option.description(),
                   () -> token.equals(rating), () -> rating = token);
             ratingTiles.add(tile);
             rail.addActor(tile);
@@ -1121,8 +1190,10 @@ final class ForceStep extends Group {
         int sizeColumns = sizeColumns();
         int sizeRows = rows(sizeTiles.size(), sizeColumns);
         boolean rated = !ratingTiles.isEmpty();
-        float fixed = CAPTION * (rated ? 4 : 3) + SECTION * (rated ? 5 : 4) + SWITCH_HEIGHT
-              + (rated ? LETTER_HEIGHT : 0) + ROLL_HEIGHT + 10 + CLEAR_HEIGHT
+        boolean weighed = !weightTiles.isEmpty();
+        int letterRows = (rated ? 1 : 0) + (weighed ? 1 : 0);
+        float fixed = CAPTION * (3 + letterRows) + SECTION * (4 + letterRows) + SWITCH_HEIGHT
+              + letterRows * LETTER_HEIGHT + ROLL_HEIGHT + 10 + CLEAR_HEIGHT
               + TILE_GAP * (Math.max(typeRows - 1, 0) + Math.max(sizeRows - 1, 0));
         int tileRows = typeRows + sizeRows + 1;
         float tile = MathUtils.floor(MathUtils.clamp((top - MARGIN - fixed) / tileRows, TILE_LEAST, TILE_MOST));
@@ -1132,6 +1203,11 @@ final class ForceStep extends Group {
         y = placeTiles(typeTiles, typeColumns, y, tile) - SECTION;
         y = placeCaption(sizeCaption, y);
         y = placeTiles(sizeTiles, sizeColumns, y, tile) - SECTION;
+        weightCaption.setVisible(weighed);
+        if (weighed) {
+            y = placeCaption(weightCaption, y);
+            y = placeTiles(weightTiles, weightTiles.size(), y, LETTER_HEIGHT) - SECTION;
+        }
         detachments.setBounds(MARGIN, MathUtils.round(y - SWITCH_HEIGHT), RAIL_WIDTH, SWITCH_HEIGHT);
         y -= SWITCH_HEIGHT + SECTION;
         equipmentCaption.setVisible(rated);
@@ -1185,11 +1261,18 @@ final class ForceStep extends Group {
         return bottom;
     }
 
+    /** How a tile shows its name: small under its piece or marks, a large mark alone, or a word alone. */
+    private enum Face {
+        NAME, MARK, WORD
+    }
+
     /** A choice on the rail: a piece or a mark over its name, lit when it is chosen. */
     private final class Tile extends Group {
         private final Label label;
-        private final boolean big;
-        private final List<String> art;
+        private final Face face;
+        private List<String> art;
+        /** A second piece drawn beside the first, for a choice one piece does not stand for; empty for none. */
+        private List<String> beside = List.of();
         private final List<Actor> chevrons = new ArrayList<>();
         private final BooleanSupplier chosen;
         private final ClickListener click;
@@ -1198,14 +1281,17 @@ final class ForceStep extends Group {
         private float lit;
         private float hover;
 
-        Tile(String text, List<String> art, int chevronCount, boolean big, @Nullable String tip,
+        Tile(String text, List<String> art, int chevronCount, Face face, @Nullable String tip,
               BooleanSupplier chosen, Runnable picked) {
             this.art = art;
-            this.big = big;
+            this.face = face;
             this.chosen = chosen;
             setTransform(false);
-            label = big ? ui.label(text, "hud-heading", 20, SetupColors.SECOND)
-                  : ui.label(text, "hud-body", 12, SetupColors.SECOND);
+            label = switch (face) {
+                case MARK -> ui.label(text, "hud-heading", 20, SetupColors.SECOND);
+                case WORD -> ui.label(text, "hud-body", 14, SetupColors.SECOND);
+                case NAME -> ui.label(text, "hud-body", 12, SetupColors.SECOND);
+            };
             label.setAlignment(Align.center);
             label.setEllipsis(true);
             label.setTouchable(Touchable.disabled);
@@ -1234,7 +1320,7 @@ final class ForceStep extends Group {
             setBounds(x, y, width, height);
             label.setWidth(width - 8);
             label.setHeight(label.getPrefHeight());
-            if (big) {
+            if (face != Face.NAME) {
                 label.setPosition(4, MathUtils.round((height - label.getHeight()) / 2));
             } else {
                 label.setPosition(4, 6);
@@ -1275,8 +1361,15 @@ final class ForceStep extends Group {
                   sizeToken.contains("^"), ForceChoices.unitType(type));
             if (!shown.isEmpty()) {
                 float artBottom = y + label.getHeight() + 8;
-                drawPiece(batch, piece(shown), SetupColors.mix(SetupColors.MUTED, UiTheme.TEXT, Math.max(lit,
-                      hover * 0.6f)), parentAlpha, x + 6, artBottom, width - 12, y + height - 6 - artBottom);
+                float artHeight = y + height - 6 - artBottom;
+                Color tint = SetupColors.mix(SetupColors.MUTED, UiTheme.TEXT, Math.max(lit, hover * 0.6f));
+                if (beside.isEmpty()) {
+                    drawPiece(batch, piece(shown), tint, parentAlpha, x + 6, artBottom, width - 12, artHeight);
+                } else {
+                    float half = (width - 12) / 2;
+                    drawPiece(batch, piece(shown), tint, parentAlpha, x + 6, artBottom, half, artHeight);
+                    drawPiece(batch, piece(beside), tint, parentAlpha, x + 6 + half, artBottom, half, artHeight);
+                }
             }
             paint.frame(batch, SetupColors.mix(SetupColors.SUBTLE, SetupColors.CONTROL, hover), parentAlpha
                   * (1 - lit), x, y, width, height, 1);
@@ -1348,7 +1441,10 @@ final class ForceStep extends Group {
         }
     }
 
-    /** Rolls a new force: a die and the words, lit when the choices differ from the force on the table. */
+    /**
+     * Rolls a formation and adds it to the force: a die and the size it rolls, lit when the choices differ from the
+     * last formation rolled.
+     */
     private final class RollButton extends Group {
         private final Label label;
         private final ClickListener click;
@@ -1359,7 +1455,8 @@ final class ForceStep extends Group {
 
         RollButton() {
             setTransform(false);
-            label = ui.label(UiTheme.upper(getText("NewCampaign.force.roll")), "hud-heading", 20, UiTheme.TEXT);
+            label = ui.label("", "hud-heading", 20, UiTheme.TEXT);
+            label.setEllipsis(true);
             label.setTouchable(Touchable.disabled);
             addActor(label);
             click = new ClickListener() {
@@ -1378,13 +1475,40 @@ final class ForceStep extends Group {
         @Override
         public void setBounds(float x, float y, float width, float height) {
             super.setBounds(x, y, width, height);
-            label.pack();
-            label.setPosition(64, MathUtils.round((height - label.getHeight()) / 2));
+            fit();
+        }
+
+        /** Names the size it rolls, in a smaller hand where the name is long. */
+        private void name() {
+            String sizeName = "";
+            if (menu != null) {
+                for (ForceChoices.Option option : menu.sizes()) {
+                    if (option.token().equals(size)) {
+                        sizeName = option.name();
+                    }
+                }
+            }
+            String text = UiTheme.upper(MessageFormat.format(getText("NewCampaign.force.add"), sizeName).trim());
+            if (!text.contentEquals(label.getText())) {
+                label.setText(text);
+                fit();
+            }
+        }
+
+        private void fit() {
+            float room = getWidth() - 64 - 16;
+            UiKit.size(label, "hud-heading", 20);
+            if (label.getPrefWidth() > room) {
+                UiKit.size(label, "hud-heading", 16);
+            }
+            label.setSize(Math.max(0, room), label.getPrefHeight());
+            label.setPosition(64, MathUtils.round((getHeight() - label.getHeight()) / 2));
         }
 
         @Override
         public void act(float delta) {
             super.act(delta);
+            name();
             hover = SetupColors.ease(hover, click.isOver() ? 1 : 0, delta);
             ForceChoices.Order order = order();
             urge = SetupColors.ease(urge, order != null && !order.equals(rolled) ? 1 : 0, delta);
@@ -1583,14 +1707,19 @@ final class ForceStep extends Group {
             }
         }
 
-        /** Stacks the rows from the top of a list {@code height} tall. */
-        private void stackRows(float width, float height) {
+        /**
+         * Stacks the rows from the top of a list {@code height} tall, clear of the scroll bar when they overflow it;
+         * the rows' width.
+         */
+        private float stackRows(float width, float height) {
             int count = rows.getChildren().size;
             float tall = Math.max(count * ROW, height);
+            float rowWidth = count * ROW > height ? width - SCROLL_ROOM : width;
             rows.setSize(width, tall);
             for (int i = 0; i < count; i++) {
-                rows.getChildren().get(i).setBounds(0, tall - (i + 1) * ROW, width, ROW);
+                rows.getChildren().get(i).setBounds(0, tall - (i + 1) * ROW, rowWidth, ROW);
             }
+            return rowWidth;
         }
 
         private void collect(ForceRoster.Node node, @Nullable ForceRoster.Node open, List<ForceRoster.Node> into) {
@@ -1646,14 +1775,14 @@ final class ForceStep extends Group {
             y -= BUTTON_HEIGHT + 22;
             orderCaption.pack();
             orderCaption.setPosition(PAD, MathUtils.round(y - orderCaption.getHeight()));
-            bvCaption.pack();
-            bvCaption.setPosition(PAD + width - 8 - bvCaption.getWidth(), orderCaption.getY());
             y -= orderCaption.getHeight() + 6;
             listTop = y;
             listBottom = PAD + TOTALS_HEIGHT + 12;
             list.setBounds(PAD, MathUtils.round(listBottom), width, Math.max(0, MathUtils.round(listTop
                   - listBottom)));
-            stackRows(width, list.getHeight());
+            float rowWidth = stackRows(width, list.getHeight());
+            bvCaption.pack();
+            bvCaption.setPosition(PAD + rowWidth - 8 - bvCaption.getWidth(), orderCaption.getY());
             float column = width / totals.length;
             for (int i = 0; i < totals.length; i++) {
                 totals[i].pack();

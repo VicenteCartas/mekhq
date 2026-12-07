@@ -34,7 +34,10 @@ package mekhq.gui.gdx.hub;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.IdentityHashMap;
@@ -77,7 +80,7 @@ class ForceChoicesTest {
     void rolledCompanyListsItsUnitsAndLeavesThemBehind() {
         ForceChoices.Menu menu = ForceChoices.menu("MERC", YEAR, null, "4", null);
         ForceDescriptor root = ForceChoices.roll("MERC", YEAR, new ForceChoices.Order(menu.unitType(), menu.size(),
-              menu.rating(), ForceChoices.REGULAR, true));
+              menu.rating(), null, ForceChoices.REGULAR, true));
         var battleValues = new IdentityHashMap<megamek.common.units.Entity, Integer>();
         ForceRoster roster = ForceRoster.read(root, "Wolf's Dragoons", battleValues);
         assertEquals("Wolf's Dragoons", roster.root.name);
@@ -100,7 +103,7 @@ class ForceChoicesTest {
     @Test
     void leavingAWholeLanceBehindLeavesItsFormation() {
         ForceDescriptor root = ForceChoices.roll("MERC", YEAR, new ForceChoices.Order(
-              ForceChoices.token(UnitType.MEK), "4", "C", ForceChoices.REGULAR, false));
+              ForceChoices.token(UnitType.MEK), "4", "C", null, ForceChoices.REGULAR, false));
         ForceDescriptor lance = root.getSubForces().get(0);
         for (ForceDescriptor unit : lance.getSubForces()) {
             ForceChoices.include(unit, false);
@@ -112,9 +115,58 @@ class ForceChoicesTest {
     }
 
     @Test
+    void sizesStopAtARegiment() {
+        for (Integer unitType : new Integer[] { UnitType.MEK, UnitType.AEROSPACE_FIGHTER, UnitType.TANK }) {
+            for (String faction : new String[] { "FS", "CW" }) {
+                ForceChoices.Menu menu = ForceChoices.menu(faction, YEAR, ForceChoices.token(unitType), null, null);
+                assertFalse(menu.sizes().isEmpty(), faction + " " + unitType);
+                assertTrue(menu.sizes().stream().allMatch(option -> ForceChoices.echelon(option.token())
+                      <= ForceChoices.LARGEST), () -> faction + " " + unitType + " " + menu.sizes());
+            }
+        }
+    }
+
+    @Test
+    void weightsFollowTheKind() {
+        assertEquals(4, ForceChoices.weights(ForceChoices.token(UnitType.MEK)).size());
+        assertEquals(3, ForceChoices.weights(ForceChoices.token(UnitType.AEROSPACE_FIGHTER)).size());
+        assertTrue(ForceChoices.weights(ForceChoices.token(UnitType.VTOL)).isEmpty());
+        assertTrue(ForceChoices.weights(ForceChoices.token(UnitType.INFANTRY)).isEmpty());
+    }
+
+    @Test
+    void formationsRolledApartGatherIntoOneForce() {
+        ForceChoices.Order lance = new ForceChoices.Order(ForceChoices.token(UnitType.MEK), "3", "C", null,
+              ForceChoices.REGULAR, false);
+        ForceDescriptor first = ForceChoices.roll("MERC", YEAR, lance);
+        assertSame(first, ForceChoices.gather(List.of(first)));
+
+        ForceDescriptor second = ForceChoices.roll("MERC", YEAR, lance);
+        ForceDescriptor force = ForceChoices.gather(List.of(first, second));
+        assertEquals(List.of(first, second), force.getSubForces());
+        assertSame(force, second.getParent());
+        assertEquals(4, force.getEchelon());
+
+        ForceRoster roster = ForceRoster.read(force, "Cobalt Cavaliers", new IdentityHashMap<>(), true);
+        assertTrue(roster.gathered);
+        assertNull(roster.root.echelonName);
+        assertEquals("Cobalt Cavaliers", roster.root.name);
+        assertEquals(2, roster.root.children.size());
+        assertNotEquals(roster.root.children.get(0).name, roster.root.children.get(1).name);
+        assertEquals(ForceRoster.read(first, "x", new IdentityHashMap<>()).combatUnits
+              + ForceRoster.read(second, "x", new IdentityHashMap<>()).combatUnits, roster.combatUnits);
+
+        // Gathered again, a formation answers to the new force alone
+        ForceDescriptor third = ForceChoices.roll("MERC", YEAR, lance);
+        ForceDescriptor again = ForceChoices.gather(List.of(first, second, third));
+        assertSame(again, first.getParent());
+        assertEquals(3, again.getSubForces().size());
+    }
+
+    @Test
     void rerollKeepsThePilotAndChangesTheDesign() {
         ForceDescriptor root = ForceChoices.roll("MERC", YEAR, new ForceChoices.Order(
-              ForceChoices.token(UnitType.MEK), "4", "C", ForceChoices.REGULAR, false));
+              ForceChoices.token(UnitType.MEK), "4", "C", null, ForceChoices.REGULAR, false));
         ForceRoster roster = ForceRoster.read(root, "x", new IdentityHashMap<>());
         ForceRoster.Node slot = roster.units().stream().filter(node -> node.unit.rerollable()).findFirst()
               .orElseThrow();

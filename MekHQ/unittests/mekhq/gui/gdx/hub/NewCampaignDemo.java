@@ -87,6 +87,8 @@ public final class NewCampaignDemo {
     private static final int TUNED = 11;
     /** The force step, its table zoomed in by the page past this. */
     private static final int FORCE = 12;
+    /** The force step with a second formation added to the one rolled on the way in. */
+    private static final int ADDED = 30;
     private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
           new Shot("era-3025", 3025, ERA, null),
           new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
@@ -102,7 +104,8 @@ public final class NewCampaignDemo {
           new Shot("rules-3052-myndo", 3052, RULES, "LA", "3 - Myndo Madness"),
           new Shot("rules-3052-tuned", 3052, TUNED, null, "2 - Veteran Experience"),
           new Shot("force-3052", 3052, FORCE, null), new Shot("force-3052-fc", 3052, FORCE, "FC"),
-          new Shot("force-3052-zoom", 3052, FORCE + 1, null), new Shot("force-3025-cc", 3025, FORCE, "CC"));
+          new Shot("force-3052-zoom", 3052, FORCE + 1, null), new Shot("force-3025-cc", 3025, FORCE, "CC"),
+          new Shot("force-3052-added", 3052, ADDED, null), new Shot("force-3052-cw", 3052, FORCE, "CW"));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
     private static final int TIMEOUT = 1200;
@@ -220,7 +223,11 @@ public final class NewCampaignDemo {
                     if (taken.page() > FORCE && settled > 0 && !zoomed) {
                         zoomed = true;
                         settled = 0;
-                        screen.zoomForce(taken.page() - FORCE);
+                        if (taken.page() == ADDED) {
+                            screen.addForce();
+                        } else {
+                            screen.zoomForce(taken.page() - FORCE);
+                        }
                     }
                 } else if (taken.page() >= RULES && frames >= 2) {
                     screen.showHome(taken.faction());

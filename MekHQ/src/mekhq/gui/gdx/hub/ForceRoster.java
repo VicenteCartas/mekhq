@@ -96,13 +96,15 @@ final class ForceRoster {
         int unitsAlong;
         int bvAlong;
 
-        private Node(ForceDescriptor descriptor, String name, int depth, boolean attached, @Nullable Unit unit) {
+        private Node(ForceDescriptor descriptor, String name, int depth, boolean attached, @Nullable Unit unit,
+              boolean gathered) {
             this.descriptor = descriptor;
             this.name = name;
             this.depth = depth;
             this.attached = attached;
             this.unit = unit;
-            echelonName = descriptor.findEschelonName();
+            // A force gathered over formations rolled apart has no size of its own in the faction's tables
+            echelonName = gathered ? null : descriptor.findEschelonName();
             unitType = descriptor.getUnitType();
             echelon = descriptor.getEchelon() == null ? 0 : descriptor.getEchelon();
             augmented = descriptor.isAugmented();
@@ -131,14 +133,17 @@ final class ForceRoster {
 
     final Node root;
     final boolean clan;
+    /** Whether the root gathers formations rolled apart, rather than being one formation rolled whole. */
+    final boolean gathered;
     final int combatUnits;
     final int combatBv;
     final int people;
     private final List<Node> units;
 
-    private ForceRoster(Node root, boolean clan) {
+    private ForceRoster(Node root, boolean clan, boolean gathered) {
         this.root = root;
         this.clan = clan;
+        this.gathered = gathered;
         units = Collections.unmodifiableList(root.units());
         int count = 0;
         int bv = 0;
@@ -169,17 +174,26 @@ final class ForceRoster {
      * while.
      */
     static ForceRoster read(ForceDescriptor root, String name, Map<Entity, Integer> battleValues) {
+        return read(root, name, battleValues, false);
+    }
+
+    /**
+     * Reads the force as {@link #read(ForceDescriptor, String, Map)} does; {@code gathered} when {@code root} gathers
+     * formations rolled apart, as {@link ForceChoices#gather} makes.
+     */
+    static ForceRoster read(ForceDescriptor root, String name, Map<Entity, Integer> battleValues, boolean gathered) {
         CommandGenerationOptions options = new CommandGenerationOptions();
         FormationNamer namer = new FormationNamer(options.getForceNamingMethod(), List.of());
         namer.setAlwaysNumberRegiments(options.isAlwaysNumberRegiments());
         Map<ForceDescriptor, String> names = ForceDescriptorWalker.previewNames(root, namer);
-        Node top = node(root, null, 0, names, name, battleValues);
+        Node top = node(root, null, 0, names, name, battleValues, gathered);
         FactionRecord faction = RATGenerator.getInstance().getFaction(root.getFaction());
-        return new ForceRoster(top, faction != null && faction.isClan());
+        return new ForceRoster(top, faction != null && faction.isClan(), gathered);
     }
 
     private static Node node(ForceDescriptor descriptor, @Nullable Node parent, int depth,
-          Map<ForceDescriptor, String> names, @Nullable String rootName, Map<Entity, Integer> battleValues) {
+          Map<ForceDescriptor, String> names, @Nullable String rootName, Map<Entity, Integer> battleValues,
+          boolean gathered) {
         Unit unit = descriptor.getEntity() == null ? null : unit(descriptor, battleValues);
         String name = rootName != null && !rootName.isBlank() ? rootName : names.get(descriptor);
         if (name == null || name.isBlank()) {
@@ -189,10 +203,10 @@ final class ForceRoster {
             name = descriptor.findEschelonName() == null ? "" : descriptor.findEschelonName();
         }
         boolean attached = descriptor.getParent() != null && descriptor.getParent().getAttached().contains(descriptor);
-        Node node = new Node(descriptor, name, depth, attached, unit);
+        Node node = new Node(descriptor, name, depth, attached, unit, gathered);
         node.parent = parent;
         for (ForceDescriptor child : ForceChoices.children(descriptor)) {
-            node.children.add(node(child, node, depth + 1, names, null, battleValues));
+            node.children.add(node(child, node, depth + 1, names, null, battleValues, false));
         }
         int units = unit == null ? 0 : 1;
         int along = unit != null && descriptor.isIncluded() ? 1 : 0;

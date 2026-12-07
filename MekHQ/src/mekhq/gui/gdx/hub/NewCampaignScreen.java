@@ -483,6 +483,13 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
     }
 
+    /** Adds a formation to the force step's force as the choices stand, for the snapshots. */
+    void addForce() {
+        if (step == FORCE) {
+            force.roll();
+        }
+    }
+
     /** Zooms the force step's table in a step, or out when {@code by} is negative, for the snapshots. */
     void zoomForce(int by) {
         if (step == FORCE) {

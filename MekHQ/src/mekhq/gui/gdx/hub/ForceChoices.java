@@ -74,6 +74,9 @@ final class ForceChoices {
     /** The faction rolled for when the force serves one the generator does not know. */
     private static final String MERCENARY = "MERC";
 
+    /** The largest formation on offer: a regiment, a Clan cluster, or the air arm's size short of a regiment. */
+    static final int LARGEST = 6;
+
     /**
      * One choice on offer: {@code token} is what the generator reads, {@code name} what the player reads, and {@code
      * description} what a hint over it says, or null for none.
@@ -88,9 +91,12 @@ final class ForceChoices {
     record Menu(String faction, int year, List<Option> unitTypes, String unitType, List<Option> sizes, String size,
           List<Option> ratings, @Nullable String rating) {}
 
-    /** A force to roll: its kind, size and rating tokens from a {@link Menu}, its crews' experience, and whether
-     * it takes detachments along. */
-    record Order(String unitType, String size, @Nullable String rating, int experience, boolean attachments) {}
+    /**
+     * A formation to roll: its kind, size and rating tokens from a {@link Menu}, the weight class it leans to (null
+     * for any), its crews' experience, and whether it takes detachments along.
+     */
+    record Order(String unitType, String size, @Nullable String rating, @Nullable Integer weight, int experience,
+          boolean attachments) {}
 
     private ForceChoices() {
     }
@@ -149,6 +155,7 @@ final class ForceChoices {
         if (order.rating() != null) {
             root.setRating(order.rating());
         }
+        root.setWeightClass(order.weight());
         root.setExperience(order.experience());
         root.setAttachments(order.attachments());
         root.setDropshipPct(0);
@@ -208,6 +215,44 @@ final class ForceChoices {
         return changed;
     }
 
+    /**
+     * The weight classes a formation of the kind {@code unitType} (a token) can lean to, lightest first: none for
+     * kinds the generator does not pick by weight, conventional infantry among them.
+     */
+    static List<Integer> weights(String unitType) {
+        Integer type = unitType(unitType);
+        if (type != null && type == UnitType.INFANTRY) {
+            return List.of();
+        }
+        return ForceDescriptor.weightClassesFor(type);
+    }
+
+    /**
+     * The force made of {@code formations}, each rolled on its own: the one formation itself, or a force over them
+     * all, a size larger than the largest, that the campaign merges into its company as it would one formation.
+     */
+    static ForceDescriptor gather(List<ForceDescriptor> formations) {
+        if (formations.size() == 1) {
+            ForceDescriptor only = formations.get(0);
+            only.setParent(null);
+            return only;
+        }
+        ForceDescriptor first = formations.get(0);
+        ForceDescriptor force = probe(first.getFaction(), first.getYear());
+        force.setRating(first.getRating());
+        force.setExperience(first.getExperience());
+        int largest = 0;
+        boolean any = false;
+        for (ForceDescriptor formation : formations) {
+            largest = Math.max(largest, formation.getEchelon() == null ? 0 : formation.getEchelon());
+            any |= formation.isIncluded();
+            force.addSubForce(formation);
+        }
+        force.setEchelon(largest + 1);
+        force.setIncluded(any);
+        return force;
+    }
+
     /** What {@code node} holds, its formations and then what is attached to it, in the order the generator made them. */
     static List<ForceDescriptor> children(ForceDescriptor node) {
         List<ForceDescriptor> result = new ArrayList<>(node.getSubForces());
@@ -251,7 +296,7 @@ final class ForceChoices {
               new ArrayList<>(), new ArrayList<>(), 0).getNumEntries() > 0;
     }
 
-    /** The sizes on offer, from the smallest. */
+    /** The sizes on offer up to {@link #LARGEST}, from the smallest. */
     private static List<Option> sizes(@Nullable TOCNode toc, @Nullable Ruleset ruleset, ForceDescriptor probe) {
         ValueNode node = toc == null ? null : toc.findEchelons(probe);
         if (node == null || node.getContent() == null || ruleset == null) {
@@ -260,6 +305,9 @@ final class ForceChoices {
         List<Option> result = new ArrayList<>();
         for (String entry : node.getContent().split(",")) {
             String token = entry.trim();
+            if (echelon(token) > LARGEST) {
+                continue;
+            }
             String name = echelonName(ruleset, probe, token);
             if (name != null) {
                 result.add(new Option(token, name, null));
