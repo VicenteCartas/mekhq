@@ -52,12 +52,14 @@ import megamek.client.ui.clientGUI.boardview.gpu.GpuHost;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuSceneDialogs;
 import megamek.client.ui.gdx.DisplayScale;
 import megamek.logging.MMLogger;
+import mekhq.CampaignPreset;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.setup.NewCampaignBuilder;
 import mekhq.campaign.setup.NewCampaignPlan;
 import mekhq.campaign.universe.PlanetarySystem;
 import mekhq.campaign.universe.Systems;
+import mekhq.gui.campaignOptions.CampaignOptionsDialog;
 import mekhq.gui.model.view.Borders;
 import mekhq.gui.model.view.StarMap;
 
@@ -76,7 +78,7 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
     private final CompletableFuture<Universe> ready;
     private volatile boolean building;
     private volatile boolean ending;
-    /** The dialogs the flow opens over the window: the picture an insignia is taken from. */
+    /** The dialogs the flow opens over the window: the picture an insignia is taken from, and the rules. */
     private final GpuSceneDialogs dialogs = new GpuSceneDialogs(new GpuSceneDialogs.Host() {
         @Override
         public @Nullable JFrame frame() {
@@ -158,6 +160,62 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
         dialogs.openFile(null, getText("NewCampaign.company.pictureTitle"),
               new FileNameExtensionFilter(getText("NewCampaign.company.pictures"), "png", "jpg", "jpeg", "gif"),
               file -> GpuHost.post(() -> chosen.accept(file)));
+    }
+
+    @Override
+    public void fineTune(NewCampaignPlan plan, Consumer<CampaignPreset> tuned) {
+        ready.thenApplyAsync(universe -> sketch(plan)).whenComplete((sketch, failure) -> {
+            if (failure != null) {
+                LOGGER.error(failure, "The rules could not be opened");
+                GpuHost.post(() -> tuned.accept(null));
+                return;
+            }
+            SwingUtilities.invokeLater(() -> {
+                CampaignPreset rules = ending ? null : NewCampaignBuilder.editableRules(plan, sketch);
+                if (rules == null) {
+                    GpuHost.post(() -> tuned.accept(null));
+                    return;
+                }
+                CampaignOptionsDialog dialog = CampaignOptionsDialog.forPreset(dialogs.parent(), sketch, rules);
+                dialog.setVisible(true);
+                boolean applied = !dialog.wasCanceled();
+                GpuHost.post(() -> tuned.accept(applied ? rules : null));
+            });
+        });
+    }
+
+    private static Campaign sketch(NewCampaignPlan plan) {
+        try {
+            return NewCampaignBuilder.sketch(plan);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new CompletionException(exception);
+        }
+    }
+
+    @Override
+    public void loadRules(Consumer<CampaignPreset> loaded) {
+        File folder = CampaignPreset.getUserCampaignPresetDirectory();
+        dialogs.openFile(folder.isDirectory() ? folder : null, getText("NewCampaign.rules.fileTitle"),
+              new FileNameExtensionFilter(getText("NewCampaign.rules.files"), "xml"), file -> {
+                  CampaignPreset rules = file == null ? null : readRules(file);
+                  GpuHost.post(() -> loaded.accept(rules));
+              });
+    }
+
+    /** The rules saved in {@code file}, or null when it holds none MekHQ can read. */
+    private static @Nullable CampaignPreset readRules(File file) {
+        try {
+            CampaignPreset rules = CampaignPreset.parseFromFile(file);
+            if (rules != null) {
+                return rules;
+            }
+        } catch (RuntimeException exception) {
+            LOGGER.warn(exception, "No rules could be read from {}", file);
+            return null;
+        }
+        LOGGER.warn("No rules could be read from {}", file);
+        return null;
     }
 
     @Override

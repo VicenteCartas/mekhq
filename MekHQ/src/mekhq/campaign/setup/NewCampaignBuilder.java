@@ -129,28 +129,13 @@ public final class NewCampaignBuilder {
 
         LOGGER.info("Starting a new campaign on {} from the command post", plan.start());
         Campaign campaign = CampaignFactory.createCampaign();
-        CampaignPreset preset = preset(plan.presetTitle());
+        CampaignPreset preset = plan.rules() == null ? preset(plan.presetTitle())
+              : CampaignPreset.createDetachedCopy(plan.rules());
         if (preset != null) {
             apply(campaign, preset);
         }
 
-        campaign.setLocalDate(plan.start());
-        campaign.setCampaignStartDate(plan.start());
-        campaign.getGameOptions().getOption(OptionsConstants.ALLOWED_YEAR).setValue(campaign.getGameYear());
-        Faction faction = plan.factionCode() == null ? null : Factions.getInstance().getFaction(plan.factionCode());
-        if (faction != null) {
-            campaign.getPlayerForce().setFaction(faction);
-        }
-        if (plan.name() != null && !plan.name().isBlank()) {
-            campaign.getPlayerForce().setName(plan.name());
-        }
-        if (plan.camouflage() != null) {
-            campaign.getPlayerForce().setCamouflage(plan.camouflage());
-        }
-        if (plan.unitIcon() != null) {
-            campaign.getPlayerForce().setUnitIcon(plan.unitIcon());
-        }
-        campaign.getPlayerForce().getFormations().setName(campaign.getPlayerForce().getName());
+        choose(campaign, plan);
         PlanetarySystem home = plan.systemId() == null ? null
               : Systems.getInstance().getSystemById(plan.systemId());
         if (home != null && home.getPrimaryPlanet() != null) {
@@ -201,6 +186,83 @@ public final class NewCampaignBuilder {
         campaign.setUnitsAlmanac(buildAlmanacUnitsData());
         new WarAndPeaceProcessor(campaign, true);
         return campaign;
+    }
+
+    /** Sets {@code campaign} up with the start, the faction, the name and the colours {@code plan} chose. */
+    private static void choose(Campaign campaign, NewCampaignPlan plan) {
+        campaign.setLocalDate(plan.start());
+        campaign.setCampaignStartDate(plan.start());
+        campaign.getGameOptions().getOption(OptionsConstants.ALLOWED_YEAR).setValue(campaign.getGameYear());
+        Faction faction = plan.factionCode() == null ? null : Factions.getInstance().getFaction(plan.factionCode());
+        if (faction != null) {
+            campaign.getPlayerForce().setFaction(faction);
+        }
+        if (plan.name() != null && !plan.name().isBlank()) {
+            campaign.getPlayerForce().setName(plan.name());
+        }
+        if (plan.camouflage() != null) {
+            campaign.getPlayerForce().setCamouflage(plan.camouflage());
+        }
+        if (plan.unitIcon() != null) {
+            campaign.getPlayerForce().setUnitIcon(plan.unitIcon());
+        }
+        campaign.getPlayerForce().getFormations().setName(campaign.getPlayerForce().getName());
+    }
+
+    /**
+     * Waits for MegaMek's units, then makes a campaign that only shows {@code plan}'s choices: the start, the faction,
+     * the name and the colours. The rules' editor fills the pages a preset leaves out from it.
+     *
+     * @throws InterruptedException when interrupted while MegaMek still reads the units
+     */
+    public static Campaign sketch(NewCampaignPlan plan) throws InterruptedException {
+        while (!MekSummaryCache.getInstance().isInitialized()) {
+            Thread.sleep(50);
+        }
+        Campaign campaign = CampaignFactory.createCampaign();
+        choose(campaign, plan);
+        return campaign;
+    }
+
+    /**
+     * A copy of the rules {@code plan} plays by for the player to change, owning all its objects: the plan's own when
+     * it has them, otherwise the preset it names. The sections that preset leaves out are taken from {@code sketch},
+     * the skills and the abilities from those MekHQ read.
+     *
+     * @return the copy, or null when there are no presets or one could not be copied
+     */
+    public static @Nullable CampaignPreset editableRules(NewCampaignPlan plan, Campaign sketch) {
+        CampaignPreset source = plan.rules() == null ? preset(plan.presetTitle()) : plan.rules();
+        CampaignPreset rules = source == null ? null : CampaignPreset.createDetachedCopy(source);
+        if (rules == null) {
+            return null;
+        }
+        CampaignPreset live = new CampaignPreset();
+        live.setGameOptions(sketch.getGameOptions());
+        live.setCampaignOptions(sketch.getCampaignOptions());
+        live.setRandomSkillPreferences(sketch.getRandomSkillPreferences());
+        live.setSkills(SkillType.getSkillHash());
+        live.setSpecialAbilities(SpecialAbility.getSpecialAbilities());
+        CampaignPreset defaults = CampaignPreset.createDetachedCopy(live);
+        if (defaults == null) {
+            return null;
+        }
+        if (rules.getGameOptions() == null) {
+            rules.setGameOptions(defaults.getGameOptions());
+        }
+        if (rules.getCampaignOptions() == null) {
+            rules.setCampaignOptions(defaults.getCampaignOptions());
+        }
+        if (rules.getRandomSkillPreferences() == null) {
+            rules.setRandomSkillPreferences(defaults.getRandomSkillPreferences());
+        }
+        if (rules.getSkills().isEmpty()) {
+            rules.setSkills(defaults.getSkills());
+        }
+        if (rules.getSpecialAbilities().isEmpty()) {
+            rules.setSpecialAbilities(defaults.getSpecialAbilities());
+        }
+        return rules;
     }
 
     /** The shipped or saved preset titled {@code title}, or the first when null or none is; null when there are none. */

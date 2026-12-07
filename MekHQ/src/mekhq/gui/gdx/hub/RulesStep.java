@@ -32,11 +32,15 @@
  */
 package mekhq.gui.gdx.hub;
 
+import static mekhq.utilities.MHQInternationalization.getFormattedText;
 import static mekhq.utilities.MHQInternationalization.getText;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
@@ -48,6 +52,8 @@ import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.FloatArray;
+import jakarta.annotation.Nullable;
+import megamek.client.ui.gdx.UiButton;
 import megamek.client.ui.gdx.UiKit;
 import megamek.client.ui.gdx.UiTheme;
 import megamek.logging.MMLogger;
@@ -56,7 +62,8 @@ import mekhq.CampaignPreset;
 /**
  * The new-campaign flow's fifth step: the rules the campaign is played by. Four rule sets each have a card with a
  * picture, how hard its fighting and its running of the company are, and what sets it apart; the other rule sets,
- * the user's own among them, sit below as chips. The button starts the campaign with the one chosen.
+ * the user's own among them, sit below as chips, with one more read from a file. The rules chosen can be changed
+ * one by one in MekHQ's campaign options, and are then marked tuned. The button starts the campaign with them.
  */
 final class RulesStep extends Group {
     private static final MMLogger LOGGER = MMLogger.create(RulesStep.class);
@@ -68,6 +75,15 @@ final class RulesStep extends Group {
 
         /** The player went on with the rule set chosen. */
         void proceed();
+
+        /**
+         * The player asked to change the rules chosen, as {@link RulesStep#chosenRules} has them or else the preset itself;
+         * {@code tuned} gets them changed on the GPU thread, or null when they cancel.
+         */
+        void fineTune(Consumer<CampaignPreset> tuned);
+
+        /** The player asked for rules saved in a file; {@code loaded} gets them on the GPU thread, or null. */
+        void loadRules(Consumer<CampaignPreset> loaded);
     }
 
     /** A rule set given its own card: its preset, its words, its picture and how hard it is. */
@@ -129,6 +145,8 @@ final class RulesStep extends Group {
     private static final float CHIP_GAP = 10;
     private static final float CHIP_PAD = 16;
     private static final float FOOT = 28;
+    /** Between a chip's name and its tuned mark. */
+    private static final float MARK_GAP = 10;
     private static final Color CARD_HOVER = new Color(28 / 255f, 36 / 255f, 38 / 255f, 0.95f);
 
     private final UiKit ui;
@@ -139,6 +157,15 @@ final class RulesStep extends Group {
     private final Label others;
     private final List<Card> cards = new ArrayList<>();
     private final List<Chip> chips = new ArrayList<>();
+    /** The rule sets read from files, by the title their chip goes by. */
+    private final Map<String, CampaignPreset> loaded = new HashMap<>();
+    /** The rule sets the player changed, by title: they play in place of the preset or the file. */
+    private final Map<String, CampaignPreset> tuned = new HashMap<>();
+    private final UiButton fromFile;
+    private final UiButton fineTune;
+    private final UiButton reset;
+    /** Whether a dialog asks the player for rules, so the buttons wait. */
+    private boolean asking;
     private Texture skull;
     private Texture halfSkull;
     private String chosen = Featured.NEW_PLAYERS.title;
@@ -170,6 +197,13 @@ final class RulesStep extends Group {
             chips.add(chip);
             addActor(chip);
         }
+        fromFile = button(getText("NewCampaign.rules.fromFile"));
+        UiKit.onChange(fromFile, this::fromFile);
+        fineTune = button(getText("NewCampaign.rules.fineTune"));
+        UiKit.onChange(fineTune, this::fineTune);
+        reset = button(getText("NewCampaign.rules.reset"));
+        UiKit.onChange(reset, this::reset);
+        refresh();
         images.load(SetupImages.emblem(new File(SKULL), 48), true, List.of(texture -> skull = texture, texture -> {
         }));
         images.load(SetupImages.emblem(new File(HALF_SKULL), 48), true, List.of(texture -> halfSkull = texture,
@@ -197,6 +231,80 @@ final class RulesStep extends Group {
         return titles;
     }
 
+    private UiButton button(String text) {
+        UiButton button = ui.button("button-quiet" + UiTheme.COMPACT, null, ui.cased("button", text), null);
+        UiKit.size(button.getLabel(), UiTheme.CAPS_FONT, 12);
+        addActor(button);
+        return button;
+    }
+
+    /** Opens the rules chosen for the player to change, as the Fine-tune button does. */
+    void fineTune() {
+        if (asking) {
+            return;
+        }
+        asking = true;
+        refresh();
+        String title = chosen;
+        listener.fineTune(rules -> {
+            asking = false;
+            if (rules != null) {
+                tuned.put(title, rules);
+                listener.chose();
+            }
+            refresh();
+        });
+    }
+
+    private void reset() {
+        if (!asking && tuned.remove(chosen) != null) {
+            listener.chose();
+            refresh();
+        }
+    }
+
+    private void fromFile() {
+        if (asking) {
+            return;
+        }
+        asking = true;
+        refresh();
+        listener.loadRules(rules -> {
+            asking = false;
+            if (rules != null) {
+                String title = rules.getTitle() == null || rules.getTitle().isBlank()
+                      ? getText("NewCampaign.rules.fromFile") : rules.getTitle();
+                String unique = title;
+                for (int i = 2; all().contains(unique); i++) {
+                    unique = title + " (" + i + ')';
+                }
+                loaded.put(unique, rules);
+                Chip chip = new Chip(unique);
+                chips.add(chip);
+                addActor(chip);
+                choose(unique);
+            }
+            refresh();
+        });
+    }
+
+    /** Shows which buttons work now, and lays the band out again for the marks and chips that came or went. */
+    private void refresh() {
+        fromFile.setDisabled(asking);
+        fineTune.setDisabled(asking);
+        reset.setDisabled(asking);
+        reset.setVisible(tuned.containsKey(chosen));
+        place();
+    }
+
+    /** The mark a rule set the player changed carries. */
+    private Label tunedMark() {
+        Label mark = ui.label(UiTheme.upper(getText("NewCampaign.rules.tuned")), "hud-caption", 10, UiTheme.MINT);
+        mark.setTouchable(Touchable.disabled);
+        mark.setVisible(false);
+        return mark;
+    }
+
     /** {@code title} without the number MekHQ sorts its own presets by. */
     private static String shown(String title) {
         return title.replaceFirst("^\\d+\\s*-\\s*", "");
@@ -207,14 +315,21 @@ final class RulesStep extends Group {
         return chosen;
     }
 
+    /** The rules chosen when the player changed them or read them from a file; null to play the preset as it is. */
+    @Nullable CampaignPreset chosenRules() {
+        CampaignPreset rules = tuned.get(chosen);
+        return rules != null ? rules : loaded.get(chosen);
+    }
+
     /** The rule set chosen, as the flow's strip names it. */
     String chosenName() {
+        String name = shown(chosen);
         for (Featured featured : Featured.values()) {
             if (featured.title.equals(chosen)) {
-                return getText("NewCampaign.rules." + featured.key + ".short");
+                name = getText("NewCampaign.rules." + featured.key + ".short");
             }
         }
-        return shown(chosen);
+        return tuned.containsKey(chosen) ? getFormattedText("NewCampaign.rules.tunedName", name) : name;
     }
 
     /** Chooses the rule set titled {@code title}, if it is offered. */
@@ -246,6 +361,7 @@ final class RulesStep extends Group {
         if (!title.equals(chosen)) {
             chosen = title;
             listener.chose();
+            refresh();
         }
     }
 
@@ -264,7 +380,7 @@ final class RulesStep extends Group {
         SetupLayout.heading(heading, subtitle, height);
         float cardWidth = MathUtils.floor((width - 2 * MARGIN - GAP * (cards.size() - 1)) / cards.size());
         float top = height - CARDS_TOP;
-        float othersHeight = chips.isEmpty() ? 0 : OTHERS_TOP + CHIP_HEIGHT;
+        float othersHeight = OTHERS_TOP + CHIP_HEIGHT;
         // The pictures give up some of their height when the screen is too short for the cards at full size
         float content = 0;
         for (Card card : cards) {
@@ -276,21 +392,36 @@ final class RulesStep extends Group {
         for (int i = 0; i < cards.size(); i++) {
             cards.get(i).place(MARGIN + i * (cardWidth + GAP), cardsBottom, cardWidth, cardHeight, art);
         }
-        others.setVisible(!chips.isEmpty());
         others.pack();
         others.setPosition(MARGIN, MathUtils.round(cardsBottom - OTHERS_TOP + 10));
-        float chipX = MARGIN;
         float chipY = cardsBottom - OTHERS_TOP - CHIP_HEIGHT;
-        for (Chip chip : chips) {
-            float chipWidth = chip.measure();
-            if (chipX > MARGIN && chipX + chipWidth > width - MARGIN) {
+        // Changing the rules chosen sits at the band's right, level with the first row of chips
+        float right = width - MARGIN;
+        for (UiButton button : new UiButton[] { fineTune, reset }) {
+            if (button.isVisible()) {
+                float buttonWidth = MathUtils.round(Math.max(button.getPrefWidth(), 72));
+                button.setBounds(right - buttonWidth, MathUtils.round(chipY), buttonWidth, CHIP_HEIGHT);
+                right -= buttonWidth + CHIP_GAP;
+            }
+        }
+        float rowEnd = right - CHIP_GAP;
+        float chipX = MARGIN;
+        float fileWidth = MathUtils.round(Math.max(fromFile.getPrefWidth(), 72));
+        for (int i = 0; i <= chips.size(); i++) {
+            float chipWidth = i < chips.size() ? chips.get(i).measure() : fileWidth;
+            if (chipX > MARGIN && chipX + chipWidth > rowEnd) {
                 chipX = MARGIN;
                 chipY -= CHIP_HEIGHT + CHIP_GAP;
+                rowEnd = width - MARGIN;
             }
-            chip.place(chipX, chipY, chipWidth);
+            if (i < chips.size()) {
+                chips.get(i).place(chipX, chipY, chipWidth);
+            } else {
+                fromFile.setBounds(MathUtils.round(chipX), MathUtils.round(chipY), chipWidth, CHIP_HEIGHT);
+            }
             chipX += chipWidth + CHIP_GAP;
         }
-        chipsBottom = chips.isEmpty() ? cardsBottom : chipY;
+        chipsBottom = chipY;
     }
 
     /**
@@ -319,6 +450,7 @@ final class RulesStep extends Group {
         private final Label management;
         private final Label tag;
         private final Color tagColor;
+        private final Label mark;
         private final List<Label> bullets = new ArrayList<>();
         private final ClickListener click;
         Texture muted;
@@ -341,7 +473,8 @@ final class RulesStep extends Group {
             tag = ui.label(featured.tag == null ? "" : UiTheme.upper(getText("NewCampaign.rules." + featured.tag)),
                   "hud-caption", 10, tagColor);
             tag.setVisible(featured.tag != null);
-            for (Label label : new Label[] { name, combat, management, tag }) {
+            mark = tunedMark();
+            for (Label label : new Label[] { name, combat, management, tag, mark }) {
                 label.setTouchable(Touchable.disabled);
                 addActor(label);
             }
@@ -404,6 +537,9 @@ final class RulesStep extends Group {
             }
             tag.pack();
             tag.setPosition(PAD + 8, MathUtils.round(height - 14 - TAG_HEIGHT + (TAG_HEIGHT - tag.getHeight()) / 2));
+            mark.pack();
+            mark.setPosition(MathUtils.round(width - PAD - 8 - mark.getWidth()),
+                  MathUtils.round(height - 14 - TAG_HEIGHT + (TAG_HEIGHT - mark.getHeight()) / 2));
         }
 
         @Override
@@ -411,6 +547,7 @@ final class RulesStep extends Group {
             super.act(delta);
             lit = SetupColors.ease(lit, chosen.equals(featured.title) ? 1 : 0, delta);
             hover = SetupColors.ease(hover, click.isOver() ? 1 : 0, delta);
+            mark.setVisible(tuned.containsKey(featured.title));
             float shine = Math.max(lit, hover);
             name.setColor(SetupColors.mix(SetupColors.SECOND, UiTheme.TEXT, shine));
             for (Label bullet : bullets) {
@@ -439,6 +576,13 @@ final class RulesStep extends Group {
                 float tagWidth = tag.getWidth() + 16;
                 paint.rect(batch, SetupColors.TAG, parentAlpha, tagX, tagY, tagWidth, TAG_HEIGHT);
                 paint.frame(batch, tagColor, parentAlpha, tagX, tagY, tagWidth, TAG_HEIGHT, 1);
+            }
+            if (mark.isVisible()) {
+                float markWidth = mark.getWidth() + 16;
+                float markX = x + width - PAD - markWidth;
+                float markY = y + height - 14 - TAG_HEIGHT;
+                paint.rect(batch, SetupColors.TAG, parentAlpha, markX, markY, markWidth, TAG_HEIGHT);
+                paint.frame(batch, UiTheme.MINT, parentAlpha, markX, markY, markWidth, TAG_HEIGHT, 1);
             }
             float right = x + width - PAD - SCALE_WIDTH;
             float combatY = y + combat.getY() + combat.getHeight() / 2 - SKULL_SIZE / 2;
@@ -482,6 +626,7 @@ final class RulesStep extends Group {
     private final class Chip extends Group {
         final String title;
         private final Label label;
+        private final Label mark;
         private final ClickListener click;
         private float lit;
         private float hover;
@@ -492,6 +637,8 @@ final class RulesStep extends Group {
             label = ui.label(shown(title), "hud-body", 14, SetupColors.SECOND);
             label.setTouchable(Touchable.disabled);
             addActor(label);
+            mark = tunedMark();
+            addActor(mark);
             click = new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
@@ -507,12 +654,17 @@ final class RulesStep extends Group {
 
         float measure() {
             label.pack();
-            return MathUtils.round(label.getWidth() + 2 * CHIP_PAD);
+            mark.pack();
+            mark.setVisible(tuned.containsKey(title));
+            float marked = mark.isVisible() ? MARK_GAP + mark.getWidth() : 0;
+            return MathUtils.round(label.getWidth() + marked + 2 * CHIP_PAD);
         }
 
         void place(float x, float y, float width) {
             setBounds(MathUtils.round(x), MathUtils.round(y), width, CHIP_HEIGHT);
             label.setPosition(CHIP_PAD, MathUtils.round((CHIP_HEIGHT - label.getHeight()) / 2));
+            mark.setPosition(MathUtils.round(CHIP_PAD + label.getWidth() + MARK_GAP),
+                  MathUtils.round((CHIP_HEIGHT - mark.getHeight()) / 2));
         }
 
         @Override

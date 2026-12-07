@@ -69,6 +69,7 @@ import megamek.client.ui.design.DesignTokens.Presentation;
 import megamek.client.ui.gdx.UiKit;
 import megamek.client.ui.gdx.UiTheme;
 import megamek.common.Configuration;
+import mekhq.CampaignPreset;
 import mekhq.campaign.setup.NewCampaignPlan;
 import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.Factions;
@@ -97,6 +98,22 @@ final class NewCampaignScreen extends ApplicationAdapter {
          */
         default void choosePicture(Consumer<File> chosen) {
             chosen.accept(null);
+        }
+
+        /**
+         * Opens the rules {@code plan} plays by for the player to change; {@code tuned} gets them changed on the GPU
+         * thread, or null when they cancel or there is no dialog to change them in.
+         */
+        default void fineTune(NewCampaignPlan plan, Consumer<CampaignPreset> tuned) {
+            tuned.accept(null);
+        }
+
+        /**
+         * Asks the player for rules saved in a file; {@code loaded} gets them on the GPU thread, or null when they
+         * cancel, the file holds none or there is no dialog to ask in.
+         */
+        default void loadRules(Consumer<CampaignPreset> loaded) {
+            loaded.accept(null);
         }
 
         /** GPU thread: the screen is being disposed. */
@@ -300,6 +317,16 @@ final class NewCampaignScreen extends ApplicationAdapter {
             public void proceed() {
                 start();
             }
+
+            @Override
+            public void fineTune(Consumer<CampaignPreset> tuned) {
+                flow.fineTune(plan(), tuned);
+            }
+
+            @Override
+            public void loadRules(Consumer<CampaignPreset> loaded) {
+                flow.loadRules(loaded);
+            }
         });
         rules.setVisible(false);
         rules.setTouchable(Touchable.disabled);
@@ -428,6 +455,13 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
         if (step == RULES && title != null) {
             rules.select(title);
+        }
+    }
+
+    /** Opens the rules chosen for the player to change, as the Fine-tune button does, for the snapshots. */
+    void tuneRules() {
+        if (step == RULES) {
+            rules.fineTune();
         }
     }
 
@@ -803,9 +837,16 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
         building = true;
         forward.status(getText("NewCampaign.era.building"), SetupColors.MUTED);
+        flow.begin(plan());
+    }
+
+    /** What the player chose so far, the rules chosen with any changes made to them. */
+    private NewCampaignPlan plan() {
         Choice choice = allegiance.chosen();
-        flow.begin(new NewCampaignPlan(date(era.year()), choice == null ? null : choice.code(), world.id(),
-              company.name(), rules.chosenTitle(), company.camouflage(), company.icon()));
+        World world = home.chosen();
+        return new NewCampaignPlan(date(era.year()), choice == null ? null : choice.code(),
+              world == null ? null : world.id(), company.name(), rules.chosenTitle(), company.camouflage(),
+              company.icon(), rules.chosenRules());
     }
 
     /** Offers the factions of the year shown, once the map shows it: their holdings are the map's. */
