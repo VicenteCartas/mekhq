@@ -39,6 +39,8 @@ import static mekhq.campaign.universe.warriorsAlmanac.WarriorsAlmanacEntry.build
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 import jakarta.annotation.Nullable;
 import megamek.client.generator.RandomCallsignGenerator;
@@ -152,7 +154,7 @@ public final class NewCampaignBuilder {
             }
         }
         if (plan.force() != null) {
-            commit(campaign, plan.force());
+            commit(campaign, plan.force(), plan.support() == null ? SupportPlan.defaults() : plan.support());
         }
 
         ForceReputationController reputation = new ForceReputationController();
@@ -197,17 +199,45 @@ public final class NewCampaignBuilder {
 
     /**
      * Puts the force rolled in the flow into {@code campaign} as the command generator builds one: its units and their
-     * crews in formations, and the support staff, spares and lift they need. What the player left behind stays out.
+     * crews in formations, and the support staff, spares, money and lift {@code support} chose for it. What the player
+     * left behind stays out.
      */
-    private static void commit(Campaign campaign, ForceDescriptor force) {
+    private static void commit(Campaign campaign, ForceDescriptor force, SupportPlan support) {
         RulesetEngineBootstrap.ensureLoaded(campaign.getGameYear());
         CommandGenerationOptions options = new CommandGenerationOptions();
         Faction faction = campaign.getPlayerForce().getFaction();
         if (faction != null) {
             options.setSpecifiedFaction(faction);
         }
+        support.applyTo(options);
+        support.applyTo(campaign.getCampaignOptions());
         options.getForceDescriptorSnapshot().populateFromForceDescriptor(force);
-        CommandGenerator.applyToCampaign(campaign, options, force, null, true);
+        if (!support.ownShips()) {
+            CommandGenerator.applyToCampaign(campaign, options, force, null, true);
+            return;
+        }
+        // The force was rolled without its ships; owning them, it gets the DropShips for everything it fields, and
+        // the cargo ships for what it carries, once all of it exists
+        options.getForceDescriptorSnapshot().setDropshipPct(1.0);
+        Set<UUID> before = CommandGenerator.snapshotPersonnelIds(campaign);
+        CommandGenerator.applyToCampaign(campaign, options, force, null, false);
+        CommandGenerator.topUpLift(campaign, options, CommandGenerator.snapshotHangarUnitIds(campaign));
+        CommandGenerator.generateSupportFromToe(campaign, options, null);
+        CommandGenerator.completeBuild(campaign, options, null);
+        CommandGenerator.applyRosterFlags(campaign, options, CommandGenerator.personsAddedSince(campaign, before));
+        CommandGenerator.processStartingCash(campaign, options);
+    }
+
+    /**
+     * The campaign options of the rules the flow chose, without building a campaign: {@code rules} when the player
+     * changed them or read them from a file, otherwise those of the preset titled {@code title}. Reading the presets
+     * takes a while; call it off the GPU thread.
+     *
+     * @return the options, or null when the rules leave them out or there are no presets
+     */
+    public static @Nullable CampaignOptions rulesOptions(@Nullable String title, @Nullable CampaignPreset rules) {
+        CampaignPreset preset = rules != null ? rules : preset(title);
+        return preset == null ? null : preset.getCampaignOptions();
     }
 
     /** Sets {@code campaign} up with the start, the faction, the name and the colours {@code plan} chose. */

@@ -154,6 +154,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private static final int COMPANY = 3;
     private static final int RULES = 4;
     private static final int FORCE = 5;
+    private static final int SUPPORT = 6;
     /** How much of its brightness the map keeps behind the company step's charter and 'Mek. */
     private static final float COMPANY_LIGHT = 0.6f;
     /** How much the map keeps from the force step on, so the borders it draws stay back behind the table. */
@@ -191,10 +192,11 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private CompanyStep company;
     private RulesStep rules;
     private ForceStep force;
+    private SupportStep support;
     private GpuMeeplePreview meeple;
     /**
-     * The step being taken: {@link #ERA}, {@link #ALLEGIANCE}, {@link #HOME}, {@link #COMPANY}, {@link #RULES} or
-     * {@link #FORCE}.
+     * The step being taken: {@link #ERA}, {@link #ALLEGIANCE}, {@link #HOME}, {@link #COMPANY}, {@link #RULES},
+     * {@link #FORCE} or {@link #SUPPORT}.
      */
     private int step = ERA;
     /** The year and allegiance the home worlds were offered for. */
@@ -349,6 +351,10 @@ final class NewCampaignScreen extends ApplicationAdapter {
         force.setVisible(false);
         force.setTouchable(Touchable.disabled);
         stage.addActor(force);
+        support = new SupportStep(ui, paint, images, this::strip);
+        support.setVisible(false);
+        support.setTouchable(Touchable.disabled);
+        stage.addActor(support);
         back = new SetupBack(ui, paint, this::back);
         stage.addActor(back);
         forward = new SetupForward(ui, paint, this::forward);
@@ -483,6 +489,13 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
     }
 
+    /** Shows the support step from the force step, for the snapshots. */
+    void showSupport() {
+        if (step == FORCE) {
+            go(SUPPORT);
+        }
+    }
+
     /** Adds a formation to the force step's force as the choices stand, for the snapshots. */
     void addForce() {
         if (step == FORCE) {
@@ -532,6 +545,10 @@ final class NewCampaignScreen extends ApplicationAdapter {
     /** Whether the backdrop, the page's pictures and the camera are all settled. */
     boolean settled() {
         LocalDate shown = map.shownDate();
+        if (step == SUPPORT) {
+            return curtain.lifted() && images.idle() && map.still() && support.idle() && !support.hasActions()
+                  && !force.hasActions();
+        }
         if (step == FORCE) {
             return curtain.lifted() && images.idle() && map.still() && force.still() && !force.hasActions()
                   && !rules.hasActions();
@@ -647,11 +664,21 @@ final class NewCampaignScreen extends ApplicationAdapter {
             }
             return true;
         }
+        if (step == SUPPORT) {
+            switch (keycode) {
+                case Input.Keys.ESCAPE -> go(FORCE);
+                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> start();
+                default -> {
+                    return false;
+                }
+            }
+            return true;
+        }
         if (step == FORCE) {
             switch (keycode) {
                 case Input.Keys.ESCAPE -> go(RULES);
                 case Input.Keys.R -> force.roll();
-                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> start();
+                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> go(SUPPORT);
                 default -> {
                     return false;
                 }
@@ -723,6 +750,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             case HOME -> go(COMPANY);
             case COMPANY -> go(RULES);
             case RULES -> go(FORCE);
+            case FORCE -> go(SUPPORT);
             default -> start();
         }
     }
@@ -739,6 +767,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
             case COMPANY -> !company.name().isEmpty();
             // The force is the worker's while it rolls, and the campaign takes it as it lies
             case FORCE -> force.idle();
+            // The spare parts start from what the rules chosen keep, read while the page shows
+            case SUPPORT -> support.idle();
             default -> true;
         };
     }
@@ -761,7 +791,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
     /** Takes step {@code next}, the one taken fading out as it fades in. */
     private void go(int next) {
-        if (building || next == step || next < ERA || next > FORCE) {
+        if (building || next == step || next < ERA || next > SUPPORT) {
             return;
         }
         // The home worlds suggested depend on the allegiance, which needs the factions of the year offered
@@ -777,6 +807,10 @@ final class NewCampaignScreen extends ApplicationAdapter {
             return;
         }
         if (next == FORCE && (step < RULES || company.name().isEmpty())) {
+            return;
+        }
+        // The staff are sized to the force, which the worker may still be rolling
+        if (next == SUPPORT && (step < FORCE || !force.idle())) {
             return;
         }
         if (step >= HOME && next < HOME) {
@@ -808,6 +842,11 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (next >= COMPANY) {
             // The force is rolled while the company and its rules are chosen, so the table is set when it shows
             offerForce();
+        }
+        if (next == SUPPORT) {
+            Choice choice = allegiance.chosen();
+            support.offer(force.chosenUnits(), Factions.getInstance().getFaction(choice == null ? "MERC"
+                  : choice.code()), rules.chosenTitle(), rules.chosenName(), rules.chosenRules());
         }
         back.label(getText(step == ERA ? "NewCampaign.back" : "NewCampaign.step." + SetupStrip.STEPS.get(step - 1)));
         forward.label(getText("NewCampaign.step." + SetupStrip.STEPS.get(step + 1)));
@@ -883,6 +922,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             case COMPANY -> company;
             case RULES -> rules;
             case FORCE -> force;
+            case SUPPORT -> support;
             default -> era;
         };
     }
@@ -910,6 +950,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (step >= FORCE) {
             chosen.add(force.name());
         }
+        if (step >= SUPPORT) {
+            chosen.add(support.name());
+        }
         back.place(40, stage.getHeight() - SetupStrip.MIDDLE_Y);
         forward.place(stage.getWidth() - 40, stage.getHeight() - SetupStrip.MIDDLE_Y);
         strip.show(step, chosen, 40 + back.getWidth() + 24, stage.getHeight());
@@ -917,7 +960,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
     private void start() {
         World world = home.chosen();
-        if (building || step != FORCE || world == null || company.name().isEmpty() || !force.idle()) {
+        if (building || step != SUPPORT || world == null || company.name().isEmpty() || !force.idle()
+              || !support.idle()) {
             return;
         }
         building = true;
@@ -931,7 +975,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
         World world = home.chosen();
         return new NewCampaignPlan(date(era.year()), choice == null ? null : choice.code(),
               world == null ? null : world.id(), company.name(), rules.chosenTitle(), company.camouflage(),
-              company.icon(), rules.chosenRules(), step == FORCE ? force.chosenForce() : null);
+              company.icon(), rules.chosenRules(), step >= FORCE ? force.chosenForce() : null,
+              step == SUPPORT ? support.chosenPlan() : null);
     }
 
     /** Offers the factions of the year shown, once the map shows it: their holdings are the map's. */
@@ -1010,6 +1055,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         company.layout(stageWidth, stageHeight);
         rules.layout(stageWidth, stageHeight);
         force.layout(stageWidth, stageHeight);
+        support.layout(stageWidth, stageHeight);
         strip();
     }
 
@@ -1054,6 +1100,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
                     company.mark(Float.NaN, Float.NaN);
                 }
                 labels.skip(chosen == null ? Set.of() : Set.of(chosen.id()));
+            } else if (step == SUPPORT) {
+                support.keepOut(keepOut);
+                labels.skip(Set.of());
             } else if (step == FORCE) {
                 force.keepOut(keepOut);
                 labels.skip(Set.of());
@@ -1086,6 +1135,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         labels.dispose();
         company.dispose();
         force.dispose();
+        support.dispose();
         flow.disposed();
         meeple.dispose();
         stage.dispose();

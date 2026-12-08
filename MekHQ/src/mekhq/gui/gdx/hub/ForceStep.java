@@ -593,6 +593,19 @@ final class ForceStep extends Group {
         return roster == null || roster.root.unitsAlong == 0 ? null : roster.root.descriptor;
     }
 
+    /** The units that go along, ships included; none when nothing does. */
+    List<Entity> chosenUnits() {
+        List<Entity> units = new ArrayList<>();
+        if (chosenForce() != null) {
+            for (ForceRoster.Node node : roster.units()) {
+                if (node.along != ForceRoster.Along.NONE && node.descriptor.isIncluded()) {
+                    units.add(node.unit.entity());
+                }
+            }
+        }
+        return units;
+    }
+
     /**
      * Zooms in a step toward the formation of the unit at {@code x}, {@code y} on the table, choosing that formation
      * unless what is chosen is in it; elsewhere, or zooming out, as {@link #zoom(int)}.

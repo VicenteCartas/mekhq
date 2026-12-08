@@ -56,16 +56,18 @@ import mekhq.campaign.icons.StandardFormationIcon;
  * @param rules       the rules themselves when the player changed them or read them from a file, played in place of
  *                    the preset titled {@code presetTitle}; null to play that preset as it is
  * @param force       the force rolled for the campaign, what it leaves behind marked so, or null to start with none
+ * @param support     the staff, spares, money, lift and leadership the force starts with, or null for the default
  */
 public record NewCampaignPlan(LocalDate start, @Nullable String factionCode, @Nullable String systemId,
       @Nullable String name, @Nullable String presetTitle, @Nullable Camouflage camouflage,
-      @Nullable StandardFormationIcon unitIcon, @Nullable CampaignPreset rules, @Nullable ForceDescriptor force) {
+      @Nullable StandardFormationIcon unitIcon, @Nullable CampaignPreset rules, @Nullable ForceDescriptor force,
+      @Nullable SupportPlan support) {
     public NewCampaignPlan {
         Objects.requireNonNull(start);
     }
 
     /** A plan that starts on {@code start} and takes the defaults for everything else. */
     public static NewCampaignPlan startingOn(LocalDate start) {
-        return new NewCampaignPlan(start, null, null, null, null, null, null, null, null);
+        return new NewCampaignPlan(start, null, null, null, null, null, null, null, null, null);
     }
 }

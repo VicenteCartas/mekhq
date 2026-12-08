@@ -92,6 +92,8 @@ public final class NewCampaignDemo {
     private static final int ADDED = 30;
     /** The force step with the largest Mek, Mek and aerospace formations added, as a player building a whole army. */
     private static final int HUGE = 31;
+    /** The support step, once the force rolled on the way in settles. */
+    private static final int SUPPORT = 40;
     private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
           new Shot("era-3025", 3025, ERA, null),
           new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
@@ -109,7 +111,8 @@ public final class NewCampaignDemo {
           new Shot("force-3052", 3052, FORCE, null), new Shot("force-3052-fc", 3052, FORCE, "FC"),
           new Shot("force-3052-zoom", 3052, FORCE + 1, null), new Shot("force-3025-cc", 3025, FORCE, "CC"),
           new Shot("force-3052-added", 3052, ADDED, null), new Shot("force-3052-cw", 3052, FORCE, "CW"),
-          new Shot("force-3052-huge", 3052, HUGE, "FS"));
+          new Shot("force-3052-huge", 3052, HUGE, "FS"), new Shot("support-3052", 3052, SUPPORT, null),
+          new Shot("support-3025-fs", 3025, SUPPORT, "FS"));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
     private static final int TIMEOUT = 1200;
@@ -224,7 +227,11 @@ public final class NewCampaignDemo {
                     screen.showCompany();
                     screen.showRules(null);
                     screen.showForce();
-                    if (taken.page() > FORCE && settled > 0 && !zoomed) {
+                    if (taken.page() == SUPPORT && settled > 0 && !zoomed) {
+                        zoomed = true;
+                        settled = 0;
+                        screen.showSupport();
+                    } else if (taken.page() > FORCE && settled > 0 && !zoomed) {
                         zoomed = true;
                         settled = 0;
                         if (taken.page() == ADDED) {

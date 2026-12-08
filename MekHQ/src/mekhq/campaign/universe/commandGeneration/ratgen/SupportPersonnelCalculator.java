@@ -34,6 +34,7 @@ package mekhq.campaign.universe.commandGeneration.ratgen;
 
 import java.util.Collection;
 
+import jakarta.annotation.Nullable;
 import megamek.common.compute.Compute;
 import megamek.common.units.Entity;
 import megamek.logging.MMLogger;
@@ -194,6 +195,32 @@ public final class SupportPersonnelCalculator {
         return demandFor(campaign, tally, vehiclesStillToCome, basePersonnel);
     }
 
+    /**
+     * Estimates the demand of a command made only of units that do not exist yet, before there is a campaign to build
+     * it into: the planned units, and the crews they will bring as its people.
+     *
+     * @param plannedEntities the units the build will add, such as the included units of a rolled design
+     * @param maximumPatients the patients a doctor can see to, as the campaign's rules set it
+     * @param faction         the faction the command serves, which sets how many administrators it needs; null for a
+     *                        standard faction
+     *
+     * @return a non-{@code null} {@link SupportDemand}
+     */
+    public static SupportDemand estimate(Collection<Entity> plannedEntities, int maximumPatients,
+          @Nullable Faction faction) {
+        UnitTally tally = new UnitTally();
+        int plannedCrew = 0;
+        for (Entity entity : plannedEntities) {
+            if (entity == null) {
+                continue;
+            }
+            int crew = Compute.getFullCrewSize(entity);
+            tally.count(entity, crew);
+            plannedCrew += crew;
+        }
+        return demandFor(tally, 0, plannedCrew, maximumPatients, faction);
+    }
+
     /** Counts the units that need support staff, by the kind of tech they need. */
     private static final class UnitTally {
         private int mekCount;
@@ -223,6 +250,13 @@ public final class SupportPersonnelCalculator {
 
     private static SupportDemand demandFor(Campaign campaign, UnitTally tally, int vehiclesStillToCome,
           int basePersonnel) {
+        return demandFor(tally, vehiclesStillToCome, basePersonnel,
+              campaign.getCampaignOptions().get(CampaignOption.MAXIMUM_PATIENTS),
+              campaign.getPlayerForce().getFaction());
+    }
+
+    private static SupportDemand demandFor(UnitTally tally, int vehiclesStillToCome, int basePersonnel,
+          int maximumPatients, @Nullable Faction faction) {
         int vehicleCount = tally.vehicleCount + Math.max(0, vehiclesStillToCome);
 
         int mekTechs = tally.mekCount + ceilDiv(tally.protoMekCrew, PROTOMEK_POINT_SIZE);
@@ -235,10 +269,8 @@ public final class SupportPersonnelCalculator {
         int totalTechs = mekTechs + vehicleCount + tally.aeroCount + baTechs;
         int personnelForCalc = basePersonnel + totalTechs;
 
-        int maxPatients = Math.max(1, campaign.getCampaignOptions().get(CampaignOption.MAXIMUM_PATIENTS));
-        int doctors = ceilDiv(personnelForCalc, maxPatients);
+        int doctors = ceilDiv(personnelForCalc, Math.max(1, maximumPatients));
 
-        Faction faction = campaign.getPlayerForce().getFaction();
         int adminDivisor = isIrregularFaction(faction) ? ADMIN_DIVISOR_IRREGULAR : ADMIN_DIVISOR_STANDARD;
         int admins = ceilDiv(personnelForCalc, adminDivisor);
 
