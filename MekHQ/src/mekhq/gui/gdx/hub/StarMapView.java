@@ -633,6 +633,9 @@ final class StarMapView {
         yaw = turn;
         flying = false;
         posing = false;
+        // A glide left unfinished would pull the camera off where it is put, a little more each frame
+        wantedDistance = Float.NaN;
+        wantedPitch = Float.NaN;
         aim();
     }
 

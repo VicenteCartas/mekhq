@@ -779,7 +779,7 @@ final class ForceStep extends Group {
         }
         Object key = table.pick(x * scale, y * scale);
         ForceRoster.Node unit = key instanceof ForceDescriptor descriptor ? layout.node(descriptor) : null;
-        select(unit == null ? focus : ForceLayout.clicked(selected, focus, unit));
+        select(unit == null ? focus : unit);
     }
 
     /** The names under the parts of what is framed, or under it when it has none. */

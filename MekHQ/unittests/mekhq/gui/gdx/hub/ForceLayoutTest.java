@@ -178,22 +178,6 @@ class ForceLayoutTest {
     }
 
     @Test
-    void clicksGoInAStepAtATime() {
-        ForceRoster.Node root = battalion.root;
-        ForceRoster.Node unit = battalion.units().getLast();
-        ForceRoster.Node lance = unit.parent;
-        ForceRoster.Node company = lance.parent;
-        assertSame(company, ForceLayout.clicked(root, root, unit));
-        assertSame(lance, ForceLayout.clicked(company, root, unit));
-        assertSame(unit, ForceLayout.clicked(lance, root, unit));
-        assertSame(unit, ForceLayout.clicked(unit, root, unit));
-
-        ForceRoster.Node sibling = lance.children.getFirst();
-        assertSame(unit, ForceLayout.clicked(sibling, lance, unit));
-        assertSame(lance, ForceLayout.clicked(sibling, company, unit));
-    }
-
-    @Test
     void aLanceHasNothingToZoom() {
         ForceChoices.Menu menu = ForceChoices.menu("MERC", 3052, null, "3", null);
         ForceRoster lance = ForceRoster.read(ForceChoices.roll("MERC", 3052, new ForceChoices.Order(menu.unitType(),

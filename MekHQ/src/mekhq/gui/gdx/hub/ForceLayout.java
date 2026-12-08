@@ -48,7 +48,7 @@ import megamek.common.board.Coords;
 /**
  * Where the force step sets each unit of a rolled force on its table: each formation's units in a cluster, its
  * parts a hex apart, wrapped to fill a table about as wide as it is told. And which formation the table frames at each
- * zoom, and what a click on a piece picks. Arithmetic over a {@link ForceRoster}; any thread.
+ * zoom, and which rows the order of battle shows. Arithmetic over a {@link ForceRoster}; any thread.
  */
 final class ForceLayout {
     /** Most units a group lines up before it starts another row. */
@@ -133,23 +133,6 @@ final class ForceLayout {
     static ForceRoster.Node focus(ForceRoster.Node selected, int zoom) {
         List<ForceRoster.Node> chain = chain(selected);
         return chain.get(Math.clamp(zoom, 0, chain.size() - 1));
-    }
-
-    /**
-     * What a click on unit {@code unit} chooses, {@code selected} chosen and {@code focus} framed: the next step in
-     * from the choice toward the unit when the choice holds it, else the part of what is framed the unit is in, so
-     * clicks go in a step at a time.
-     */
-    static ForceRoster.Node clicked(ForceRoster.Node selected, ForceRoster.Node focus, ForceRoster.Node unit) {
-        List<ForceRoster.Node> path = new ArrayList<>();
-        for (ForceRoster.Node node = unit; node != null; node = node.parent) {
-            path.addFirst(node);
-        }
-        int at = path.indexOf(selected);
-        if (at >= 0) {
-            return path.get(Math.min(at + 1, path.size() - 1));
-        }
-        return path.get(Math.min(focus.depth + 1, path.size() - 1));
     }
 
     /** The zoom that frames the formation {@code selected} is or is in, as choosing it in the order of battle does. */
