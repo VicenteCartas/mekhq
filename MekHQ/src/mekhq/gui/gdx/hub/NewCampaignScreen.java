@@ -496,6 +496,11 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
     }
 
+    /** Turns the support step's spare parts to {@code page}, for the snapshots. */
+    void showSparesPage(int page) {
+        support.page(page);
+    }
+
     /** Adds a formation to the force step's force as the choices stand, for the snapshots. */
     void addForce() {
         if (step == FORCE) {
@@ -846,7 +851,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (next == SUPPORT) {
             Choice choice = allegiance.chosen();
             support.offer(force.chosenUnits(), Factions.getInstance().getFaction(choice == null ? "MERC"
-                  : choice.code()), rules.chosenTitle(), rules.chosenName(), rules.chosenRules());
+                  : choice.code()), rules.chosenTitle(), rules.chosenName(), rules.chosenRules(),
+                  force.chosenNaming(), force.chain());
         }
         back.label(getText(step == ERA ? "NewCampaign.back" : "NewCampaign.step." + SetupStrip.STEPS.get(step - 1)));
         forward.label(getText("NewCampaign.step." + SetupStrip.STEPS.get(step + 1)));

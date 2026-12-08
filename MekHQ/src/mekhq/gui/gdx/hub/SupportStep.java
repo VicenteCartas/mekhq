@@ -39,11 +39,13 @@ import java.io.File;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -51,6 +53,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
@@ -67,6 +70,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.FloatArray;
 import jakarta.annotation.Nullable;
+import megamek.client.ui.gdx.UiButton;
 import megamek.client.ui.gdx.UiKit;
 import megamek.client.ui.gdx.UiSegmented;
 import megamek.client.ui.gdx.UiSelect;
@@ -159,33 +163,93 @@ final class SupportStep extends Group {
         }
     }
 
-    /** A kind of spare part with a bin of its own: the option that sets it, its name and MekHQ's repair icon. */
+    /**
+     * A kind of spare part with a bin of its own: the option that sets it, its name and MekHQ's repair icon; the
+     * part of the icon to light, the rest dimmed, when the kind is one place on a 'Mek; and whether it has words of
+     * its own to explain it. The first {@link #COMMON} are the kinds every force goes through.
+     */
     private enum Bin {
         AMMUNITION(CampaignOption.AUTO_LOGISTICS_AMMUNITION, "ammunition", "ammo.png"),
         ARMOR(CampaignOption.AUTO_LOGISTICS_ARMOR, "armor", "armor.png"),
-        ACTUATORS(CampaignOption.AUTO_LOGISTICS_ACTUATORS, "actuators", "actuator.png"),
-        HEAT_SINKS(CampaignOption.AUTO_LOGISTICS_HEAT_SINK, "heatSinks", "heatsink.png"),
         WEAPONS(CampaignOption.AUTO_LOGISTICS_WEAPONS, "weapons", "laser.png"),
-        JUMP_JETS(CampaignOption.AUTO_LOGISTICS_JUMP_JETS, "jumpJets", "equipment.png"),
+        HEAT_SINKS(CampaignOption.AUTO_LOGISTICS_HEAT_SINK, "heatSinks", "heatsink.png"),
+        ACTUATORS(CampaignOption.AUTO_LOGISTICS_ACTUATORS, "actuators", "actuator.png"),
+        JUMP_JETS(CampaignOption.AUTO_LOGISTICS_JUMP_JETS, "jumpJets", "missile.png"),
+        ENGINES(CampaignOption.AUTO_LOGISTICS_ENGINES, "engines", "engine.png"),
+        GYROS(CampaignOption.AUTO_LOGISTICS_GYROS, "gyros", "equipment.png"),
         MEK_LOCATIONS(CampaignOption.AUTO_LOGISTICS_MEK_LOCATION, "mekLocations", "location_mek.png"),
-        ENGINES(CampaignOption.AUTO_LOGISTICS_ENGINES, "engines", "engine.png");
+        MEK_HEADS(CampaignOption.AUTO_LOGISTICS_MEK_HEAD, "mekHeads", "location_mek.png", new int[] { 14, 2, 18, 7 },
+              false),
+        CENTER_TORSOS(CampaignOption.AUTO_LOGISTICS_NON_REPAIRABLE_LOCATION, "centerTorsos", "location_mek.png",
+              new int[] { 17, 9, 11, 9 }, true),
+        HEAD_COMPONENTS(CampaignOption.AUTO_LOGISTICS_HEAD_COMPONENTS, "headComponents", "electronics.png", null,
+              true),
+        EQUIPMENT_KITS(CampaignOption.AUTO_LOGISTICS_EQUIPMENT_KIT, "equipmentKits", "working.png", null, true),
+        BOMBS(CampaignOption.AUTO_LOGISTICS_BOMB, "bombs", "artillery.png"),
+        OTHER(CampaignOption.AUTO_LOGISTICS_OTHER, "other", "equipment.png", null, true);
+
+        static final int COMMON = 8;
 
         final CampaignOption<Integer> option;
         final String key;
         final String icon;
+        /** The part of the icon lit (left, top, width, height texels), or null for all of it. */
+        final @Nullable int[] focus;
+        final boolean explained;
 
         Bin(CampaignOption<Integer> option, String key, String icon) {
+            this(option, key, icon, null, false);
+        }
+
+        Bin(CampaignOption<Integer> option, String key, String icon, @Nullable int[] focus, boolean explained) {
             this.option = option;
             this.key = key;
             this.icon = icon;
+            this.focus = focus;
+            this.explained = explained;
         }
     }
 
-    /** The options read from the rules chosen, for the {@code asked}th time they were asked for. */
-    private record Loaded(int asked, int maximumPatients, Map<CampaignOption<Integer>, Integer> spares) { }
+    /** A running cost the rules may charge, and the words for it. */
+    private enum Cost {
+        SALARIES("salaries"),
+        MAINTENANCE("maintenance"),
+        OVERHEAD("overhead"),
+        FOOD("food"),
+        HOUSING("housing"),
+        HOT_SPOTS("hotSpots");
+
+        final String key;
+
+        Cost(String key) {
+            this.key = key;
+        }
+
+        boolean charged(CampaignOptions options) {
+            return switch (this) {
+                case SALARIES -> options.get(CampaignOption.PAY_FOR_SALARIES);
+                case MAINTENANCE -> options.isChargingMaintenance();
+                case OVERHEAD -> options.isChargingOverhead();
+                case FOOD -> options.get(CampaignOption.PAY_FOR_FOOD);
+                case HOUSING -> options.get(CampaignOption.PAY_FOR_HOUSING);
+                case HOT_SPOTS -> options.get(CampaignOption.PAY_FOR_HOT_SPOTS_UPKEEP);
+            };
+        }
+    }
+
+    /**
+     * The options read from the rules chosen, for the {@code asked}th time they were asked for: how many patients a
+     * doctor sees, the spare parts kept and the running costs charged.
+     */
+    private record Loaded(int asked, int maximumPatients, Map<CampaignOption<Integer>, Integer> spares,
+          Set<Cost> charged) { }
 
     private static final String PORTRAITS = "data/images/portraits";
     private static final String REPAIR_ICONS = "data/images/misc/repair";
+    private static final int ICON_WIDTH = 44;
+    private static final int ICON_HEIGHT = 35;
+    /** How much of a 'Mek's icon shows outside the place a bin keeps. */
+    private static final float FOCUS_DIM = 0.3f;
     private static final String DROPSHIP = "data/images/force/Pieces/Types/Graphical/DropShip (Aerodyne).png";
     private static final int[] PORTRAIT_BOX = { 0, 0, 256, 320 };
     private static final float MARGIN = SetupLayout.MARGIN;
@@ -206,7 +270,7 @@ final class SupportStep extends Group {
     private static final float PIP_HEIGHT = 10;
     private static final int PIPS = 6;
     private static final int PIP_STEP = 50;
-    private static final int WHEEL_STEP = 25;
+    private static final int LEVEL_STEP = 10;
     private static final int LEVEL_MOST = 500;
     private static final int COVERAGE_MOST = 300;
     private static final int HIRE_MOST = 999;
@@ -218,9 +282,10 @@ final class SupportStep extends Group {
     private static final String[] SKILL_KEYS = { "random", "green", "regular", "veteran", "elite" };
     private static final float ROW = 30;
     private static final float SECTION_GAP = 26;
-    private static final float LIFT_MOST = 150;
-    private static final float LIFT_LEAST = 100;
-    private static final float TAG_HEIGHT = 20;
+    private static final float LIFT_MOST = 120;
+    private static final float LIFT_LEAST = 84;
+    private static final float CHAIN_ROW = 24;
+    private static final float COST_ROW = 20;
     private static final Color CARD_HOVER = new Color(28 / 255f, 36 / 255f, 38 / 255f, 0.95f);
     private static final Color ROLL_FILL = new Color(UiTheme.MINT.r, UiTheme.MINT.g, UiTheme.MINT.b, 0.1f);
 
@@ -247,6 +312,8 @@ final class SupportStep extends Group {
     private boolean bestPilots;
     private boolean callsigns;
     private ForceNamingMethod naming;
+    /** Which of the spare parts' pages shows: the common kinds, or the rest. */
+    private int page;
 
     // What the choices are made for
     private List<Entity> units = List.of();
@@ -273,7 +340,7 @@ final class SupportStep extends Group {
     private final Label staffCaption;
     private final Label estimate;
     private final Label sparesCaption;
-    private final Label restock;
+    private final UiSegmented pages;
     private final Label chestCaption;
     private final Label liftCaption;
     private final Label leadershipCaption;
@@ -283,6 +350,7 @@ final class SupportStep extends Group {
     private final List<BinCard> bins = new ArrayList<>();
     private final Label hero;
     private final Label runningCosts;
+    private final CostRow costs;
     private final MonthTrack track;
     private final Label minimumLabel;
     private final UiStepper minimumSelector;
@@ -291,9 +359,9 @@ final class SupportStep extends Group {
     private final LiftCard owned;
     private final Toggle pilotsToggle;
     private final Toggle callsignsToggle;
-    private final Label namesLabel;
-    private final UiSelect namesSelect;
-    private float namesWidth;
+    /** Each officer the force was rolled with at its head and its formations': their post, and who they are. */
+    private final Group chain = new Group();
+    private final List<Label[]> officers = new ArrayList<>();
     private final Rectangle staffBox = new Rectangle();
     private final Rectangle sparesBox = new Rectangle();
     private final Rectangle sideBox = new Rectangle();
@@ -326,7 +394,14 @@ final class SupportStep extends Group {
         staffCaption = caption("NewCampaign.support.staff");
         estimate = label("", "hud-caption", 11, SetupColors.MUTED);
         sparesCaption = caption("NewCampaign.support.spares");
-        restock = caption("NewCampaign.support.restock");
+        pages = ui.tokenSegmented(true, getText("NewCampaign.support.spares.common"),
+              getText("NewCampaign.support.spares.more"));
+        pages.select(page);
+        UiKit.onChange(pages, () -> {
+            page = pages.getSelectedIndex();
+            placeSpares();
+        });
+        addActor(pages);
         chestCaption = caption("NewCampaign.support.chest");
         liftCaption = caption("NewCampaign.support.lift");
         leadershipCaption = caption("NewCampaign.support.leadership");
@@ -357,8 +432,7 @@ final class SupportStep extends Group {
             BinCard card = new BinCard(bin);
             bins.add(card);
             addActor(card);
-            images.load(SetupImages.crops(new File(REPAIR_ICONS, bin.icon), List.of(new int[] { 0, 0, 44, 35 })),
-                  false, List.of(texture -> {
+            images.load(repairIcon(bin), false, List.of(texture -> {
                       // The icons are pixel art, drawn larger than they are
                       texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
                       card.icon = texture;
@@ -367,6 +441,8 @@ final class SupportStep extends Group {
 
         hero = label("", "hud-heading", 40, UiTheme.TEXT);
         runningCosts = label(getText("NewCampaign.support.runningCosts"), "hud-body", 14, SetupColors.SECOND);
+        costs = new CostRow();
+        addActor(costs);
         track = new MonthTrack();
         addActor(track);
         minimumLabel = label(getText("NewCampaign.support.minimum"), "hud-body", 14, SetupColors.SECOND);
@@ -397,24 +473,9 @@ final class SupportStep extends Group {
               () -> bestPilots = !bestPilots, getText("NewCampaign.support.bestPilots.tip"));
         callsignsToggle = new Toggle(getText("NewCampaign.support.callsigns"), null, () -> callsigns,
               () -> callsigns = !callsigns, null);
-        namesLabel = label(getText("NewCampaign.support.unitNames"), "hud-body", 14, SetupColors.SECOND);
-        ForceNamingMethod[] methods = ForceNamingMethod.values();
-        String[] examples = new String[methods.length];
-        for (int i = 0; i < methods.length; i++) {
-            examples[i] = methods[i].getExample();
-        }
-        namesSelect = ui.tokenSelectInline(examples);
-        // The select is as wide as its widest example, so it stands still whichever is chosen
-        for (int i = 0; i < methods.length; i++) {
-            namesSelect.select(i);
-            namesWidth = Math.max(namesWidth, namesSelect.getPrefWidth());
-        }
-        namesSelect.select(naming.ordinal());
-        UiKit.onChange(namesSelect, () -> {
-            naming = methods[namesSelect.getSelectedIndex()];
-            changed.run();
-        });
-        addActor(namesSelect);
+        chain.setTransform(false);
+        ui.tip(chain).getActor().setText(getText("NewCampaign.support.chain.tip"));
+        addActor(chain);
         refresh();
     }
 
@@ -452,6 +513,44 @@ final class SupportStep extends Group {
         };
     }
 
+    /**
+     * {@code bin}'s repair icon on the repair icons' grid: lit only where its focus is, the rest of the 'Mek dimmed
+     * into the grid; a tool drawn in grey is turned to the grid's green, as the others are drawn.
+     */
+    private static Supplier<List<Pixmap>> repairIcon(Bin bin) {
+        return () -> {
+            Pixmap source = new Pixmap(new FileHandle(new File(REPAIR_ICONS, bin.icon)));
+            Pixmap ground = new Pixmap(new FileHandle(new File(REPAIR_ICONS, "BG.png")));
+            try {
+                Pixmap icon = new Pixmap(ICON_WIDTH, ICON_HEIGHT, Pixmap.Format.RGBA8888);
+                icon.setBlending(Pixmap.Blending.None);
+                Color under = new Color();
+                Color over = new Color();
+                int[] focus = bin.focus;
+                for (int y = 0; y < ICON_HEIGHT; y++) {
+                    for (int x = 0; x < ICON_WIDTH; x++) {
+                        Color.rgba8888ToColor(under, ground.getPixel(x, y));
+                        Color.rgba8888ToColor(over, source.getPixel(x, y));
+                        if (bin == Bin.EQUIPMENT_KITS) {
+                            float light = Math.min(1, (0.3f * over.r + 0.59f * over.g + 0.11f * over.b) * 1.25f);
+                            float a = over.a;
+                            over.set(under).lerp(0.2f * light, light, 0.2f * light, under.a, a);
+                        } else if (focus != null && (x < focus[0] || x >= focus[0] + focus[2] || y < focus[1]
+                              || y >= focus[1] + focus[3])) {
+                            over.set(under.r + (over.r - under.r) * FOCUS_DIM, under.g + (over.g - under.g) * FOCUS_DIM,
+                                  under.b + (over.b - under.b) * FOCUS_DIM, over.a);
+                        }
+                        icon.drawPixel(x, y, Color.rgba8888(over));
+                    }
+                }
+                return List.of(icon);
+            } finally {
+                source.dispose();
+                ground.dispose();
+            }
+        };
+    }
+
     private static int nearest(long amount) {
         int best = 0;
         for (int i = 1; i < MINIMUMS.length; i++) {
@@ -464,13 +563,16 @@ final class SupportStep extends Group {
 
     /**
      * Sizes the staff to {@code units}, the force that goes along, of {@code faction}; with the rules chosen read for
-     * the spare parts they keep and how many patients a doctor sees, {@code rulesName} being what they are called. What the player changed stays, unless the rules
-     * changed, which set the spare parts again.
+     * the spare parts they keep, the running costs they charge and how many patients a doctor sees, {@code rulesName}
+     * being what they are called. The force's formations are named by {@code naming}, and {@code officers} lead it.
+     * What the player changed stays, unless the rules changed, which set the spare parts again.
      */
     void offer(List<Entity> units, @Nullable Faction faction, String rulesTitle, String rulesName,
-          @Nullable CampaignPreset rules) {
+          @Nullable CampaignPreset rules, ForceNamingMethod naming, List<ForceStep.Officer> officers) {
         this.units = List.copyOf(units);
         this.faction = faction;
+        this.naming = naming;
+        officers(officers);
         presets.get(0).named(rulesName);
         if (!offered || !Objects.equals(rulesTitle, this.rulesTitle) || rules != this.rules) {
             offered = true;
@@ -493,6 +595,7 @@ final class SupportStep extends Group {
     private static Loaded read(int ask, String title, @Nullable CampaignPreset rules) {
         Map<CampaignOption<Integer>, Integer> levels = new HashMap<>();
         int patients = CampaignOption.MAXIMUM_PATIENTS.defaultValue();
+        Set<Cost> charged = EnumSet.noneOf(Cost.class);
         try {
             CampaignOptions options = NewCampaignBuilder.rulesOptions(title, rules);
             if (options != null) {
@@ -501,13 +604,19 @@ final class SupportStep extends Group {
                     levels.put(option, options.get(option));
                 }
             }
+            CampaignOptions charging = options == null ? new CampaignOptions() : options;
+            for (Cost cost : Cost.values()) {
+                if (cost.charged(charging)) {
+                    charged.add(cost);
+                }
+            }
         } catch (RuntimeException e) {
             LOGGER.error("Could not read the rules' options for the support step", e);
         }
         for (CampaignOption<Integer> option : SupportPlan.SPARES) {
             levels.putIfAbsent(option, option.defaultValue());
         }
-        return new Loaded(ask, patients, levels);
+        return new Loaded(ask, patients, levels, charged);
     }
 
     private void estimate() {
@@ -525,10 +634,18 @@ final class SupportStep extends Group {
             spares.putAll(loaded.spares());
             rulesSpares.putAll(loaded.spares());
             sparesRead = true;
+            costs.charged(loaded.charged());
             estimate();
             changed.run();
         }
         super.act(delta);
+    }
+
+    /** Turns the spare parts to {@code page}: the common kinds at 0, the rest at 1. */
+    void page(int page) {
+        pages.select(page);
+        this.page = page;
+        placeSpares();
     }
 
     /** Whether the rules chosen are read, so the plan is whole. */
@@ -703,24 +820,31 @@ final class SupportStep extends Group {
 
     private void placeSpares() {
         captionAt(sparesCaption, sparesBox);
-        noteAt(restock, sparesBox);
+        pages.setSize(pages.getPrefWidth(), pages.getPrefHeight());
+        pages.setPosition(MathUtils.round(sparesBox.x + sparesBox.width - PAD - pages.getWidth()),
+              MathUtils.round(sparesCaption.getY() + (sparesCaption.getHeight() - pages.getHeight()) / 2));
         float inner = sparesBox.width - 2 * PAD;
         float presetWidth = Math.min(PRESET_MOST,
               MathUtils.floor((inner - (presets.size() - 1) * CARD_GAP) / presets.size()));
-        float presetY = sparesBox.y + sparesBox.height - CAPTION_ROW - PRESET_HEIGHT;
+        // The pages' switch stands taller than the caption, so the ready levels start below it
+        float presetY = Math.min(sparesBox.y + sparesBox.height - CAPTION_ROW, pages.getY() - 10) - PRESET_HEIGHT;
         for (int i = 0; i < presets.size(); i++) {
             presets.get(i).place(sparesBox.x + PAD + i * (presetWidth + CARD_GAP), presetY, presetWidth,
                   PRESET_HEIGHT);
         }
+        // Both pages lay out on the same grid, so turning one keeps every card where the other's was
         int columns = 4;
-        int rows = MathUtils.ceil(bins.size() / (float) columns);
+        int rows = MathUtils.ceil(Bin.COMMON / (float) columns);
         float binWidth = MathUtils.floor((inner - (columns - 1) * CARD_GAP) / columns);
         float gridTop = presetY - GAP;
         float binHeight = MathUtils.floor((gridTop - sparesBox.y - PAD - (rows - 1) * CARD_GAP) / rows);
         for (int i = 0; i < bins.size(); i++) {
-            int column = i % columns;
-            int row = i / columns;
-            bins.get(i).place(sparesBox.x + PAD + column * (binWidth + CARD_GAP),
+            BinCard card = bins.get(i);
+            int slot = i < Bin.COMMON ? i : i - Bin.COMMON;
+            card.setVisible((i < Bin.COMMON) == (page == 0));
+            int column = slot % columns;
+            int row = slot / columns;
+            card.place(sparesBox.x + PAD + column * (binWidth + CARD_GAP),
                   gridTop - (row + 1) * binHeight - row * CARD_GAP, binWidth, binHeight);
         }
     }
@@ -731,14 +855,18 @@ final class SupportStep extends Group {
         hero.pack();
         runningCosts.pack();
         minimumLabel.pack();
-        namesLabel.pack();
         float heroHeight = hero.getHeight();
-        float chest = CAPTION_ROW + heroHeight + 4 + runningCosts.getHeight() + 14 + MonthTrack.HEIGHT + 10 + 2 * ROW;
-        float lead = CAPTION_ROW + 3 * ROW;
-        float fixed = 2 * PAD + chest + CAPTION_ROW + lead;
-        float room = sideBox.height - fixed;
-        float lift = MathUtils.clamp(room - 2 * SECTION_GAP, LIFT_LEAST, LIFT_MOST);
-        float gap = MathUtils.clamp((room - lift) / 2, SECTION_GAP, 40);
+        float costsHeight = costs.place(inner);
+        float chest = CAPTION_ROW + heroHeight + 4 + runningCosts.getHeight() + 8 + costsHeight + 14
+              + MonthTrack.HEIGHT + 10 + 2 * ROW;
+        float lead = CAPTION_ROW + 2 * ROW;
+        float room = sideBox.height - 2 * PAD - chest - CAPTION_ROW - lead - 2 * SECTION_GAP;
+        // The lift's cards give way to the officers, down to as small as they read
+        int rows = MathUtils.clamp(MathUtils.floor((room - LIFT_LEAST - 6) / CHAIN_ROW), 0, officers.size());
+        float chainHeight = rows == 0 ? 0 : 6 + rows * CHAIN_ROW;
+        room -= chainHeight;
+        float lift = MathUtils.clamp(room, LIFT_LEAST, LIFT_MOST);
+        float gap = MathUtils.clamp(SECTION_GAP + (room - lift) / 2, SECTION_GAP, 40);
 
         Rectangle section = new Rectangle(sideBox);
         float top = sideBox.y + sideBox.height;
@@ -748,7 +876,9 @@ final class SupportStep extends Group {
         hero.setPosition(x, MathUtils.round(y - heroHeight));
         y -= heroHeight + 4;
         runningCosts.setPosition(x, MathUtils.round(y - runningCosts.getHeight()));
-        y -= runningCosts.getHeight() + 14;
+        y -= runningCosts.getHeight() + 8;
+        costs.setPosition(x, MathUtils.round(y - costsHeight));
+        y -= costsHeight + 14;
         track.setBounds(x, MathUtils.round(y - MonthTrack.HEIGHT), inner, MonthTrack.HEIGHT);
         y -= MonthTrack.HEIGHT + 10;
         minimumLabel.setPosition(x, MathUtils.round(y - (ROW + minimumLabel.getHeight()) / 2));
@@ -774,12 +904,51 @@ final class SupportStep extends Group {
         y -= ROW;
         callsignsToggle.setBounds(x, y - ROW, inner, ROW);
         y -= ROW;
-        namesLabel.setPosition(x, MathUtils.round(y - (ROW + namesLabel.getHeight()) / 2));
-        namesSelect.setSize(namesWidth, namesSelect.getPrefHeight());
-        namesSelect.setPosition(MathUtils.round(x + inner - namesWidth),
-              MathUtils.round(y - (ROW + namesSelect.getHeight()) / 2));
+        placeChain(x, y - chainHeight, inner, rows);
     }
 
+    /** Sets the officers the force was rolled with as the chain of command's rows. */
+    private void officers(List<ForceStep.Officer> chain) {
+        for (Label[] row : officers) {
+            row[0].remove();
+            row[1].remove();
+        }
+        officers.clear();
+        for (ForceStep.Officer officer : chain) {
+            Label post = label(UiTheme.upper(officer.post()), "hud-caption", 12, SetupColors.MUTED);
+            Label name = label(officer.name(), "hud-body", 14, UiTheme.TEXT);
+            name.setEllipsis(true);
+            this.chain.addActor(post);
+            this.chain.addActor(name);
+            officers.add(new Label[] { post, name });
+        }
+    }
+
+    /** Lays the first {@code rows} officers out under the leadership toggles, in {@code width} from x, y up. */
+    private void placeChain(float x, float y, float width, int rows) {
+        chain.setBounds(x, y, width, rows * CHAIN_ROW + (rows == 0 ? 0 : 6));
+        chain.setVisible(rows > 0);
+        float postWidth = MathUtils.round(width * 0.42f);
+        for (int i = 0; i < officers.size(); i++) {
+            Label[] row = officers.get(i);
+            boolean shown = i < rows;
+            row[0].setVisible(shown);
+            row[1].setVisible(shown);
+            if (!shown) {
+                continue;
+            }
+            float rowY = (rows - 1 - i) * CHAIN_ROW;
+            row[0].pack();
+            row[0].setEllipsis(true);
+            row[0].setWidth(Math.min(row[0].getWidth(), postWidth - 8));
+            row[0].setPosition(0, MathUtils.round(rowY + (CHAIN_ROW - row[0].getHeight()) / 2));
+            row[1].pack();
+            float nameWidth = Math.min(row[1].getPrefWidth(), width - postWidth);
+            row[1].setWidth(nameWidth);
+            row[1].setPosition(MathUtils.round(width - nameWidth),
+                  MathUtils.round(rowY + (CHAIN_ROW - row[1].getHeight()) / 2));
+        }
+    }
     /** Sets {@code boxes} to what the map's names keep out of: the heading and the panels. */
     void keepOut(FloatArray boxes) {
         boxes.clear();
@@ -1041,7 +1210,6 @@ final class SupportStep extends Group {
         @Nullable
         final Preset preset;
         private final Label name;
-        private final Label sub;
         private final ClickListener click;
         private float lit;
         private float hover;
@@ -1053,12 +1221,8 @@ final class SupportStep extends Group {
             String key = preset == null ? "rules" : preset.key;
             name = ui.label(preset == null ? "" : getText("NewCampaign.support.preset." + key), "hud-body", 15,
                   SetupColors.SECOND);
-            sub = ui.label(getText("NewCampaign.support.preset." + key + ".sub"), "hud-body", 11,
-                  SetupColors.MUTED);
-            for (Label label : new Label[] { name, sub }) {
-                label.setTouchable(Touchable.disabled);
-                addActor(label);
-            }
+            name.setTouchable(Touchable.disabled);
+            addActor(name);
             click = new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
@@ -1076,10 +1240,7 @@ final class SupportStep extends Group {
         void place(float x, float y, float width, float height) {
             setBounds(MathUtils.round(x), MathUtils.round(y), width, height);
             name.pack();
-            sub.pack();
-            float text = name.getHeight() + sub.getHeight();
-            name.setPosition(CHART_WIDTH + 2 * CARD_PAD, MathUtils.round((height + text) / 2 - name.getHeight()));
-            sub.setPosition(name.getX(), name.getY() - sub.getHeight());
+            name.setPosition(CHART_WIDTH + 2 * CARD_PAD, MathUtils.round((height - name.getHeight()) / 2));
         }
 
         @Override
@@ -1097,12 +1258,12 @@ final class SupportStep extends Group {
             float height = getHeight();
             drawCard(batch, parentAlpha, x, y, getWidth(), height, lit, hover);
             paint.ticks(batch, UiTheme.MINT, parentAlpha * lit, x - 4, y - 4, getWidth() + 8, height + 8, 8, 2);
-            // A bar for each kind with a bin, as tall as the level this preset keeps it at
+            // A bar for each common kind, as tall as the level this preset keeps it at
             Bin[] kinds = Bin.values();
-            float bar = (CHART_WIDTH - (kinds.length - 1) * 2) / kinds.length;
+            float bar = (CHART_WIDTH - (Bin.COMMON - 1) * 2) / Bin.COMMON;
             float chartHeight = height - 24;
             float chartY = y + 12;
-            for (int i = 0; i < kinds.length; i++) {
+            for (int i = 0; i < Bin.COMMON; i++) {
                 float level = Math.min(1, level(preset, kinds[i].option) / 200f);
                 float barX = MathUtils.round(x + CARD_PAD + i * (bar + 2));
                 paint.rect(batch, SetupColors.SUBTLE, parentAlpha, barX, chartY, MathUtils.round(bar), chartHeight);
@@ -1113,12 +1274,15 @@ final class SupportStep extends Group {
         }
     }
 
-    /** A kind of spare part's bin: its icon, its level and six bars to set it by. */
+    /** A kind of spare part's bin: its icon, its level, and six bars between a minus and a plus to set it by. */
     private final class BinCard extends Group {
+        private static final float ICON_MOST = 40;
         private final Bin bin;
         private final Label name;
         private final Label level;
         private final Label note;
+        private final UiButton less;
+        private final UiButton more;
         private final ClickListener click;
         Texture icon;
         private float hover;
@@ -1128,18 +1292,27 @@ final class SupportStep extends Group {
             this.bin = bin;
             setTransform(false);
             name = ui.label(getText("NewCampaign.support.bin." + bin.key), "hud-body", 14, SetupColors.SECOND);
+            name.setEllipsis(true);
             level = ui.label("", "hud-heading", 26, UiTheme.MINT);
             note = ui.label(getText("NewCampaign.support.notStocked"), "hud-body", 11, SetupColors.MUTED);
             for (Label label : new Label[] { name, level, note }) {
                 label.setTouchable(Touchable.disabled);
                 addActor(label);
             }
+            less = ui.button("button-icon" + UiTheme.COMPACT, "remove", null, null);
+            more = ui.button("button-icon" + UiTheme.COMPACT, "add", null, null);
+            UiKit.onChange(less, () -> step(-1));
+            UiKit.onChange(more, () -> step(1));
+            addActor(less);
+            addActor(more);
             click = new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
-                    if (y <= CARD_PAD + PIP_HEIGHT + 6) {
-                        float width = (getWidth() - 2 * CARD_PAD) / PIPS;
-                        int pip = MathUtils.clamp((int) ((x - CARD_PAD) / width), 0, PIPS - 1);
+                    float left = pipsLeft();
+                    float right = pipsRight();
+                    if (y <= CARD_PAD + less.getHeight() && x >= left && x < right) {
+                        float width = (right - left) / PIPS;
+                        int pip = MathUtils.clamp((int) ((x - left) / width), 0, PIPS - 1);
                         int now = spares.get(bin.option);
                         stock(bin, now == (pip + 1) * PIP_STEP ? pip * PIP_STEP : (pip + 1) * PIP_STEP);
                     }
@@ -1166,26 +1339,52 @@ final class SupportStep extends Group {
 
                 @Override
                 public boolean scrolled(InputEvent event, float x, float y, float amountX, float amountY) {
-                    int now = spares.get(bin.option);
-                    stock(bin, now - Math.round(Math.signum(amountY)) * WHEEL_STEP);
+                    step(-Math.round(Math.signum(amountY)));
                     return true;
                 }
             };
             addListener(click);
-            ui.tip(this).getActor().setText(getText("NewCampaign.support.bin.tip"));
+            String tip = getText("NewCampaign.support.bin.tip");
+            if (bin.explained) {
+                tip = getText("NewCampaign.support.bin." + bin.key + ".tip") + "\n\n" + tip;
+            }
+            ui.tip(this).getActor().setText(tip);
+        }
+
+        /** Moves the level to the next step of ten up, or down, from where it stands. */
+        private void step(int direction) {
+            int now = spares.get(bin.option);
+            if (direction > 0) {
+                stock(bin, (now / LEVEL_STEP + 1) * LEVEL_STEP);
+            } else if (direction < 0 && now > 0) {
+                stock(bin, (now - 1) / LEVEL_STEP * LEVEL_STEP);
+            }
+        }
+
+        private float pipsLeft() {
+            return CARD_PAD + less.getWidth() + 8;
+        }
+
+        private float pipsRight() {
+            return getWidth() - CARD_PAD - more.getWidth() - 8;
         }
 
         private float iconHeight() {
-            return Math.min(52, getHeight() - PIP_HEIGHT - 3 * CARD_PAD);
+            return Math.min(ICON_MOST, getHeight() - less.getHeight() - 3 * CARD_PAD);
         }
 
         void place(float x, float y, float width, float height) {
             setBounds(MathUtils.round(x), MathUtils.round(y), width, height);
             shown = -1;
-            float iconWidth = MathUtils.round(iconHeight() * 44 / 35f);
+            float iconWidth = MathUtils.round(iconHeight() * ICON_WIDTH / (float) ICON_HEIGHT);
             float textX = CARD_PAD + iconWidth + CARD_PAD;
             name.pack();
+            name.setWidth(Math.min(name.getPrefWidth(), width - textX - CARD_PAD));
             name.setPosition(textX, MathUtils.round(height - CARD_PAD - name.getHeight()));
+            less.setSize(less.getPrefWidth(), less.getPrefHeight());
+            more.setSize(more.getPrefWidth(), more.getPrefHeight());
+            less.setPosition(CARD_PAD, CARD_PAD);
+            more.setPosition(MathUtils.round(width - CARD_PAD - more.getWidth()), CARD_PAD);
         }
 
         @Override
@@ -1193,6 +1392,8 @@ final class SupportStep extends Group {
             super.act(delta);
             hover = SetupColors.ease(hover, click.isOver() ? 1 : 0, delta);
             int now = spares.get(bin.option);
+            less.setDisabled(now <= 0);
+            more.setDisabled(now >= LEVEL_MOST);
             if (now != shown) {
                 shown = now;
                 level.setText(getFormattedText("NewCampaign.support.percent", now));
@@ -1216,22 +1417,22 @@ final class SupportStep extends Group {
             if (icon != null) {
                 float iconHeight = iconHeight();
                 paint.image(batch, icon, Color.WHITE, parentAlpha * (now > 0 ? 1 : 0.35f), x + CARD_PAD,
-                      MathUtils.round(y + height - CARD_PAD - iconHeight), MathUtils.round(iconHeight * 44 / 35f),
-                      iconHeight);
+                      MathUtils.round(y + height - CARD_PAD - iconHeight),
+                      MathUtils.round(iconHeight * ICON_WIDTH / (float) ICON_HEIGHT), iconHeight);
             }
-            float pip = (width - 2 * CARD_PAD - (PIPS - 1) * 4) / PIPS;
+            float left = pipsLeft();
+            float pip = (pipsRight() - left - (PIPS - 1) * 4) / PIPS;
+            float pipY = MathUtils.round(y + CARD_PAD + (less.getHeight() - PIP_HEIGHT) / 2);
             for (int i = 0; i < PIPS; i++) {
-                float pipX = MathUtils.round(x + CARD_PAD + i * (pip + 4));
+                float pipX = MathUtils.round(x + left + i * (pip + 4));
                 float full = MathUtils.clamp((now - i * PIP_STEP) / (float) PIP_STEP, 0, 1);
-                paint.rect(batch, SetupColors.SUBTLE, parentAlpha, pipX, y + CARD_PAD, MathUtils.round(pip),
+                paint.rect(batch, SetupColors.SUBTLE, parentAlpha, pipX, pipY, MathUtils.round(pip), PIP_HEIGHT);
+                paint.rect(batch, UiTheme.MINT, parentAlpha * 0.85f, pipX, pipY, MathUtils.round(pip * full),
                       PIP_HEIGHT);
-                paint.rect(batch, UiTheme.MINT, parentAlpha * 0.85f, pipX, y + CARD_PAD,
-                      MathUtils.round(pip * full), PIP_HEIGHT);
             }
             super.draw(batch, parentAlpha);
         }
     }
-
     /** The war chest's months of running costs: a cell for each month, clicked or dragged to set how many. */
     private final class MonthTrack extends Group {
         static final float HEIGHT = 54;
@@ -1366,9 +1567,6 @@ final class SupportStep extends Group {
     private final class LiftCard extends Group {
         private final boolean own;
         private final Label name;
-        private final Label sub;
-        @Nullable
-        private final Label tag;
         private final ClickListener click;
         private float lit;
         private float hover;
@@ -1378,15 +1576,8 @@ final class SupportStep extends Group {
             setTransform(false);
             String key = own ? "own" : "passage";
             name = ui.label(getText("NewCampaign.support." + key), "hud-body", 16, SetupColors.SECOND);
-            sub = ui.label(getText("NewCampaign.support." + key + ".sub"), "hud-body", 11, SetupColors.MUTED);
-            tag = own ? null : ui.label(UiTheme.upper(getText("NewCampaign.support.berth")), "hud-caption", 10,
-                  UiTheme.MINT);
-            for (Label label : new Label[] { name, sub, tag }) {
-                if (label != null) {
-                    label.setTouchable(Touchable.disabled);
-                    addActor(label);
-                }
-            }
+            name.setTouchable(Touchable.disabled);
+            addActor(name);
             click = new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
@@ -1397,20 +1588,14 @@ final class SupportStep extends Group {
                 }
             };
             addListener(click);
+            ui.tip(this).getActor().setText(getText("NewCampaign.support." + key + ".tip"));
             lit = ownShips == own ? 1 : 0;
         }
 
         void place(float x, float y, float width, float height) {
             setBounds(MathUtils.round(x), MathUtils.round(y), width, height);
-            sub.pack();
-            sub.setPosition(CARD_PAD, CARD_PAD);
             name.pack();
-            name.setPosition(CARD_PAD, sub.getY() + sub.getHeight());
-            if (tag != null) {
-                tag.pack();
-                tag.setPosition(MathUtils.round(width - CARD_PAD - 8 - tag.getWidth()),
-                      MathUtils.round(height - CARD_PAD - TAG_HEIGHT + (TAG_HEIGHT - tag.getHeight()) / 2));
-            }
+            name.setPosition(CARD_PAD, CARD_PAD);
         }
 
         @Override
@@ -1429,15 +1614,10 @@ final class SupportStep extends Group {
             float height = getHeight();
             drawCard(batch, parentAlpha, x, y, width, height, lit, hover);
             paint.ticks(batch, UiTheme.MINT, parentAlpha * lit, x - 4, y - 4, width + 8, height + 8, 8, 2);
-            if (tag != null) {
-                float tagWidth = tag.getWidth() + 16;
-                float tagX = x + width - CARD_PAD - tagWidth;
-                float tagY = y + height - CARD_PAD - TAG_HEIGHT;
-                paint.rect(batch, SetupColors.TAG, parentAlpha, tagX, tagY, tagWidth, TAG_HEIGHT);
-                paint.frame(batch, UiTheme.MINT, parentAlpha, tagX, tagY, tagWidth, TAG_HEIGHT, 1);
-            }
             if (own && dropShip != null) {
-                float shipWidth = Math.min(width * 0.55f, 120);
+                // As large as fits above the name, and no wider than half the card
+                float room = height - 2 * CARD_PAD - name.getHeight() - 4;
+                float shipWidth = Math.min(width * 0.5f, room * 289 / 151f);
                 float shipHeight = shipWidth * 151 / 289f;
                 paint.image(batch, dropShip, SetupColors.mix(SetupColors.MUTED, UiTheme.MINT, lit), parentAlpha,
                       MathUtils.round(x + width - CARD_PAD - shipWidth), MathUtils.round(y + height - CARD_PAD
@@ -1446,4 +1626,82 @@ final class SupportStep extends Group {
             super.draw(batch, parentAlpha);
         }
     }
-}
+
+    /**
+     * The running costs the rules charge, which the war chest's months are counted in: each a square and its name, a
+     * filled square for those charged and an empty one for those not, wrapping to as many lines as they need.
+     */
+    private final class CostRow extends Group {
+        private static final float SQUARE = 8;
+        private static final float ITEM_GAP = 16;
+        private final Map<Cost, Label> names = new EnumMap<>(Cost.class);
+        private final Set<Cost> charged = EnumSet.allOf(Cost.class);
+
+        CostRow() {
+            setTransform(false);
+            for (Cost cost : Cost.values()) {
+                Label label = ui.label(getText("NewCampaign.support.cost." + cost.key), "hud-body", 12,
+                      SetupColors.SECOND);
+                label.setTouchable(Touchable.disabled);
+                names.put(cost, label);
+                addActor(label);
+            }
+            ui.tip(this).getActor().setText(getText("NewCampaign.support.costs.tip"));
+            charged(charged);
+        }
+
+        void charged(Set<Cost> costs) {
+            if (costs != charged) {
+                charged.clear();
+                charged.addAll(costs);
+            }
+            for (Map.Entry<Cost, Label> entry : names.entrySet()) {
+                entry.getValue().setColor(charged.contains(entry.getKey()) ? SetupColors.SECOND : SetupColors.MUTED);
+            }
+        }
+
+        /** Lays the names out in {@code width}, and returns how tall that makes the row. */
+        float place(float width) {
+            float x = 0;
+            int lines = 1;
+            for (Label label : names.values()) {
+                label.pack();
+                float item = SQUARE + 6 + label.getWidth();
+                if (x > 0 && x + item > width) {
+                    x = 0;
+                    lines++;
+                }
+                x += item + ITEM_GAP;
+            }
+            float height = lines * COST_ROW;
+            x = 0;
+            int line = 0;
+            for (Label label : names.values()) {
+                float item = SQUARE + 6 + label.getWidth();
+                if (x > 0 && x + item > width) {
+                    x = 0;
+                    line++;
+                }
+                label.setPosition(MathUtils.round(x + SQUARE + 6),
+                      MathUtils.round(height - (line + 1) * COST_ROW + (COST_ROW - label.getHeight()) / 2));
+                x += item + ITEM_GAP;
+            }
+            setSize(width, height);
+            return height;
+        }
+
+        @Override
+        public void draw(Batch batch, float parentAlpha) {
+            for (Map.Entry<Cost, Label> entry : names.entrySet()) {
+                Label label = entry.getValue();
+                float squareX = getX() + label.getX() - 6 - SQUARE;
+                float squareY = MathUtils.round(getY() + label.getY() + (label.getHeight() - SQUARE) / 2);
+                if (charged.contains(entry.getKey())) {
+                    paint.rect(batch, UiTheme.MINT, parentAlpha, squareX, squareY, SQUARE, SQUARE);
+                } else {
+                    paint.frame(batch, SetupColors.MUTED, parentAlpha, squareX, squareY, SQUARE, SQUARE, 1);
+                }
+            }
+            super.draw(batch, parentAlpha);
+        }
+    }}

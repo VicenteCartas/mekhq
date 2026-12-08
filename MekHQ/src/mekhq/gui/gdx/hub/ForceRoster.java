@@ -50,6 +50,7 @@ import megamek.common.units.UnitType;
 import mekhq.campaign.universe.commandGeneration.CommandGenerationOptions;
 import mekhq.campaign.universe.commandGeneration.ratgen.ForceDescriptorWalker;
 import mekhq.campaign.universe.commandGeneration.ratgen.FormationNamer;
+import mekhq.campaign.universe.enums.ForceNamingMethod;
 
 /**
  * A rolled force as the force step shows it, read once from its {@link ForceDescriptor} tree after each change: its
@@ -85,6 +86,8 @@ final class ForceRoster {
         final boolean augmented;
         final @Nullable Unit unit;
         final @Nullable String commander;
+        /** The commander's rank, as their faction calls it, or null when they have none. */
+        final @Nullable String title;
         final List<Node> children = new ArrayList<>();
         @Nullable Node parent;
         final int depth;
@@ -110,6 +113,8 @@ final class ForceRoster {
             augmented = descriptor.isAugmented();
             CrewDescriptor co = descriptor.getCo();
             commander = co == null || co.getName() == null || co.getName().isBlank() ? null : co.getName();
+            String rank = co == null ? null : co.getTitle();
+            title = rank == null || rank.isBlank() ? null : rank;
         }
 
         boolean isUnit() {
@@ -182,8 +187,17 @@ final class ForceRoster {
      * formations rolled apart, as {@link ForceChoices#gather} makes.
      */
     static ForceRoster read(ForceDescriptor root, String name, Map<Entity, Integer> battleValues, boolean gathered) {
+        return read(root, name, battleValues, gathered, new CommandGenerationOptions().getForceNamingMethod());
+    }
+
+    /**
+     * Reads the force as {@link #read(ForceDescriptor, String, Map, boolean)} does, its formations named by
+     * {@code naming}.
+     */
+    static ForceRoster read(ForceDescriptor root, String name, Map<Entity, Integer> battleValues, boolean gathered,
+          ForceNamingMethod naming) {
         CommandGenerationOptions options = new CommandGenerationOptions();
-        FormationNamer namer = new FormationNamer(options.getForceNamingMethod(), List.of());
+        FormationNamer namer = new FormationNamer(naming, List.of());
         namer.setAlwaysNumberRegiments(options.isAlwaysNumberRegiments());
         Map<ForceDescriptor, String> names = ForceDescriptorWalker.previewNames(root, namer);
         Node top = node(root, null, 0, names, name, battleValues, gathered);

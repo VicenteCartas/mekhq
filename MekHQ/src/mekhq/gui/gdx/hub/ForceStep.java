@@ -79,12 +79,15 @@ import megamek.client.ui.clientGUI.boardview.gpu.GpuMeeplePreview;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuMeepleTable;
 import megamek.client.ui.gdx.UiButton;
 import megamek.client.ui.gdx.UiKit;
+import megamek.client.ui.gdx.UiSelect;
 import megamek.client.ui.gdx.UiTheme;
 import megamek.common.board.Coords;
 import megamek.common.icons.Camouflage;
 import megamek.common.units.Entity;
 import megamek.common.units.UnitType;
 import megamek.logging.MMLogger;
+import mekhq.campaign.universe.commandGeneration.CommandGenerationOptions;
+import mekhq.campaign.universe.enums.ForceNamingMethod;
 
 /**
  * The new-campaign flow's sixth step: the force the company starts with. The faction's force generator rolls a force
@@ -105,6 +108,8 @@ final class ForceStep extends Group {
     private static final float TOP = 172;
     private static final float RAIL_WIDTH = 316;
     private static final float PANEL_WIDTH = 332;
+    /** The row under the order of battle where the formations' names are chosen. */
+    private static final float NAMES_ROW = 34;
     private static final float RAIL_GAP = 32;
     private static final float PANEL_GAP = 24;
     /** The row over the table for the way in and the zoom. */
@@ -213,6 +218,7 @@ final class ForceStep extends Group {
     private @Nullable Integer weight;
     private int experience = ForceChoices.REGULAR;
     private boolean attachments = true;
+    private ForceNamingMethod naming = new CommandGenerationOptions().getForceNamingMethod();
     private @Nullable ForceChoices.Order rolled;
     private @Nullable ForceRoster roster;
     private Map<ForceDescriptor, GpuMeeplePreview.Token> tokens = Map.of();
@@ -333,6 +339,15 @@ final class ForceStep extends Group {
         submit(worker::clear);
     }
 
+    /** Names the force's formations by {@code method}. */
+    private void rename(ForceNamingMethod method) {
+        if (method != naming) {
+            naming = method;
+            submit(() -> worker.rename(method));
+            changed.run();
+        }
+    }
+
     private void submit(Runnable job) {
         pending.incrementAndGet();
         executor.execute(() -> {
@@ -401,6 +416,7 @@ final class ForceStep extends Group {
         private @Nullable ForceDescriptor root;
         private @Nullable ForceDescriptor added;
         private String name = "";
+        private ForceNamingMethod naming = new CommandGenerationOptions().getForceNamingMethod();
         private @Nullable Camouflage camouflage;
         /** Each design's piece in the paint offered, by chassis and model; empty where it could not be drawn. */
         private final Map<String, Optional<GpuMeeplePreview.Token>> drawnPieces = new HashMap<>();
@@ -492,6 +508,14 @@ final class ForceStep extends Group {
             }
         }
 
+        void rename(ForceNamingMethod method) {
+            naming = method;
+            if (root != null) {
+                read();
+                publish();
+            }
+        }
+
         void clear() {
             formations.clear();
             battleValues.clear();
@@ -524,7 +548,7 @@ final class ForceStep extends Group {
                 tokens = Map.of();
                 return;
             }
-            roster = ForceRoster.read(root, name, battleValues, formations.size() > 1);
+            roster = ForceRoster.read(root, name, battleValues, formations.size() > 1, naming);
             Camouflage paintedIn = camouflage == null ? new Camouflage() : camouflage;
             Map<ForceDescriptor, GpuMeeplePreview.Token> next = new IdentityHashMap<>();
             for (ForceRoster.Node node : roster.units()) {
@@ -591,6 +615,35 @@ final class ForceStep extends Group {
     /** The force to start the campaign with: the tree rolled, what is left behind marked so; null for none. */
     @Nullable ForceDescriptor chosenForce() {
         return roster == null || roster.root.unitsAlong == 0 ? null : roster.root.descriptor;
+    }
+
+    /** How the force's formations are named. */
+    ForceNamingMethod chosenNaming() {
+        return naming;
+    }
+
+    /** An officer at the head of the force, or of one of its formations: the formation, and the officer's name. */
+    record Officer(String post, String name) {}
+
+    /** Who leads the force as rolled: its commander, then each formation's that goes along, as the order runs. */
+    List<Officer> chain() {
+        List<Officer> chain = new ArrayList<>();
+        if (chosenForce() == null) {
+            return chain;
+        }
+        officer(roster.root, chain);
+        for (ForceRoster.Node child : roster.root.children) {
+            if (!child.isUnit() && child.along != ForceRoster.Along.NONE) {
+                officer(child, chain);
+            }
+        }
+        return chain;
+    }
+
+    private static void officer(ForceRoster.Node node, List<Officer> into) {
+        if (node.commander != null) {
+            into.add(new Officer(node.name, node.title == null ? node.commander : node.title + ' ' + node.commander));
+        }
     }
 
     /** The units that go along, ships included; none when nothing does. */
@@ -1606,6 +1659,9 @@ final class ForceStep extends Group {
         private final ScrollPane list;
         private final Label[] totalCaptions;
         private final Label[] totals;
+        private final Label namesCaption;
+        private final UiSelect names;
+        private float namesWidth;
         private float listTop;
         private float listBottom;
         private @Nullable Row selectedRow;
@@ -1655,6 +1711,22 @@ final class ForceStep extends Group {
                       SetupColors.MUTED);
                 totals[i] = label("", "hud-heading", 24, UiTheme.TEXT);
             }
+            namesCaption = label(UiTheme.upper(getText("NewCampaign.force.formationNames")), "hud-caption", 10,
+                  SetupColors.MUTED);
+            ForceNamingMethod[] methods = ForceNamingMethod.values();
+            String[] examples = new String[methods.length];
+            for (int i = 0; i < methods.length; i++) {
+                examples[i] = methods[i].getExample();
+            }
+            names = ui.tokenSelectInline(examples);
+            // As wide as its widest example, so it stands still whichever is chosen
+            for (int i = 0; i < methods.length; i++) {
+                names.select(i);
+                namesWidth = Math.max(namesWidth, names.getPrefWidth());
+            }
+            names.select(naming.ordinal());
+            UiKit.onChange(names, () -> rename(methods[names.getSelectedIndex()]));
+            addActor(names);
         }
 
         private Label label(String text, String font, float size, Color color) {
@@ -1797,7 +1869,13 @@ final class ForceStep extends Group {
             orderCaption.setPosition(PAD, MathUtils.round(y - orderCaption.getHeight()));
             y -= orderCaption.getHeight() + 6;
             listTop = y;
-            listBottom = PAD + TOTALS_HEIGHT + 12;
+            float namesY = PAD + TOTALS_HEIGHT + 8;
+            namesCaption.pack();
+            namesCaption.setPosition(PAD, MathUtils.round(namesY + (NAMES_ROW - namesCaption.getHeight()) / 2));
+            names.setSize(Math.min(namesWidth, width - namesCaption.getWidth() - 12), names.getPrefHeight());
+            names.setPosition(MathUtils.round(PAD + width - names.getWidth()),
+                  MathUtils.round(namesY + (NAMES_ROW - names.getHeight()) / 2));
+            listBottom = namesY + NAMES_ROW + 12;
             list.setBounds(PAD, MathUtils.round(listBottom), width, Math.max(0, MathUtils.round(listTop
                   - listBottom)));
             float rowWidth = stackRows(width, list.getHeight());
