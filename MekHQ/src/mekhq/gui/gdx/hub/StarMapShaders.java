@@ -384,11 +384,10 @@ final class StarMapShaders {
      * meet. Ground fills faintly in its realm's colour and glows towards a crisp border drawn a pixel and a half each
      * side in each side's colour; unclaimed space glows faintly just outside. Disputed ground is hatched in the
      * disputing realm's colour. u_palette holds each realm's colour, sRGB, 256 to a row, realm 1 first, its
-     * alpha how strongly the realm shows: independents only faintly. u_succession marks, the same way, the realms
-     * gone by B's date (red) and those new by it (green): ground of A's that a new realm holds in B changes hands in
-     * place, as the Federated Suns become the Federated Commonwealth, its colour turning and the borders inside it
-     * fading, where otherwise both realms' reaches would cross nothing all over it at once and the whole of it would
-     * light up as a border.
+     *      alpha how strongly the realm shows: independents only faintly. u_succession marks in red, the same way, the
+          * realms gone by B's date: their ground changes hands in place to whoever holds it in B, as the Federated Suns
+          * become the Federated Commonwealth, its colour turning and the borders inside it fading, where otherwise both
+          * realms' reaches would cross nothing all over it at once and the whole of it would light up as a border.
      */
     static final String TERRITORY_FRAGMENT = """
           #version 330 core
@@ -425,10 +424,6 @@ final class StarMapShaders {
               int id = realm - 1;
               return realm > 0 && texelFetch(u_succession, ivec2(id & 255, id >> 8), 0).r > 0.5;
           }
-          bool arrived(int realm) {
-              int id = realm - 1;
-              return realm > 0 && texelFetch(u_succession, ivec2(id & 255, id >> 8), 0).g > 0.5;
-          }
           void gather(isampler2D land, vec2 origin, float texel, ivec2 size, float share, int base) {
               vec2 uv = (v_map - origin) / texel - 0.5;
               ivec2 i0 = ivec2(floor(uv));
@@ -443,11 +438,11 @@ final class StarMapShaders {
                   if (base == 0) {
                       origins[k] = t.x;
                       if (gone(t.x)) {
-                          // B's holder where this texel lies, when it is new
+                          // B's holder where this texel lies inherits it
                           ivec2 there = ivec2(floor((origin + (vec2(at) + 0.5) * texel - u_originB) / u_texelB));
                           if (all(greaterThanEqual(there, ivec2(0))) && all(lessThan(there, u_sizeB))) {
                               int heir = texelFetch(u_landB, there, 0).x;
-                              if (arrived(heir)) {
+                              if (heir > 0) {
                                   t.x = heir;
                               }
                           }

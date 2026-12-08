@@ -782,6 +782,10 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (step >= HOME && next < HOME) {
             leaveHome();
         }
+        // Leaving with an insignia half built keeps it, as Done would; only Esc throws it away
+        if (step == COMPANY && company.building()) {
+            company.build(true);
+        }
         forward.status("", SetupColors.MUTED);
         Group leaving = page(step);
         Group coming = page(next);

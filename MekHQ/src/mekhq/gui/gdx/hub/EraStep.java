@@ -100,10 +100,10 @@ final class EraStep extends Group {
                 new int[] { 1440, 560, 1977, 1112 }, 0.5f, 0.5f, 3151));
     static final int FIRST_YEAR = 2571;
     static final int LAST_YEAR = 3152;
-    /** The year the page opens on, the classic start. */
-    static final int DEFAULT_YEAR = 3025;
+    /** The year the page opens on, the ilClan's. */
+    static final int DEFAULT_YEAR = 3151;
     /** The era the page suggests to a first campaign. */
-    private static final int RECOMMENDED = 1;
+    private static final int RECOMMENDED = 6;
 
     private static final float MARGIN = 40;
     private static final float GAP = 14;

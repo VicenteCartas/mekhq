@@ -103,6 +103,8 @@ final class AllegianceStep extends Group {
     /** How much of the way to white a faction's colour goes on its emblem, to read on the dark cards. */
     private static final float EMBLEM_LIGHT = 0.35f;
     private static final Color CARD_HOVER = new Color(28 / 255f, 36 / 255f, 38 / 255f, 0.95f);
+    /** How long the card last pointed at stays lit once the pointer leaves it, so crossing a gap keeps the map still. */
+    private static final float LINGER = 0.45f;
 
     private final UiKit ui;
     private final SetupPaint paint;
@@ -126,6 +128,9 @@ final class AllegianceStep extends Group {
     /** Where the active tab's underline is, easing to it when the tab changes. */
     private float underlineX;
     private float underlineWidth;
+    /** The faction card last pointed at, and how long since the pointer left it; null once it has lingered. */
+    private @Nullable FactionCard lingering;
+    private float lingered;
 
     AllegianceStep(UiKit ui, SetupPaint paint, SetupImages images, Listener listener) {
         this.ui = ui;
@@ -209,16 +214,15 @@ final class AllegianceStep extends Group {
     }
 
     /**
-     * The faction whose territory the map should light: the one pointed at, else the one chosen; null for the
-     * mercenaries, who hold none.
+     * The faction whose territory the map should light: the one pointed at, or just left for another, else the one
+     * chosen; null for the mercenaries, who hold none.
      */
     @Nullable Choice lit() {
-        for (FactionCard card : cards) {
-            if (card.isVisible() && card.click.isOver()) {
-                return card.choice;
-            }
+        if (mercenary.click.isOver()) {
+            return null;
         }
-        return mercenary.click.isOver() ? null : chosen;
+        FactionCard card = lingering;
+        return card != null ? card.choice : chosen;
     }
 
     /** Shows the next page of the tab, or the one before when {@code by} is negative. */
@@ -253,6 +257,7 @@ final class AllegianceStep extends Group {
 
     private void show(Tab shownTab, int wantedPage) {
         tab = shownTab;
+        lingering = null;
         List<Choice> listed = choices.getOrDefault(shownTab, List.of());
         int pages = Math.max(1, (listed.size() + PER_PAGE - 1) / PER_PAGE);
         page = MathUtils.clamp(wantedPage, 0, pages - 1);
@@ -321,6 +326,21 @@ final class AllegianceStep extends Group {
     @Override
     public void act(float delta) {
         super.act(delta);
+        FactionCard over = null;
+        for (FactionCard card : cards) {
+            if (card.isVisible() && card.click.isOver()) {
+                over = card;
+            }
+        }
+        if (over != null) {
+            lingering = over;
+            lingered = 0;
+        } else if (lingering != null) {
+            lingered += delta;
+            if (lingered >= LINGER || !lingering.isVisible() || mercenary.click.isOver()) {
+                lingering = null;
+            }
+        }
         TabButton active = tabs.get(tab.ordinal());
         underlineX = SetupColors.ease(underlineX, active.getX(), delta * 0.8f);
         underlineWidth = SetupColors.ease(underlineWidth, active.getWidth(), delta * 0.8f);

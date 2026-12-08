@@ -89,9 +89,9 @@ import megamek.logging.MMLogger;
 /**
  * The new-campaign flow's sixth step: the force the company starts with. The faction's force generator rolls a force
  * to the kind, size, equipment and crews chosen on the left, and it stands on a table of hexes in the middle, a piece
- * for each unit; the order of battle on the right names what is chosen, and leaves behind or rerolls it. A click on the
- * table chooses a step further in, a double click frames it, and the wheel zooms from the whole force down to a
- * single formation. The force may be left empty, and the campaign then starts with none.
+ * for each unit; the order of battle on the right names what is chosen, and removes or rerolls it. A click on the
+ * table chooses the unit under it, a double click frames its formation, and the wheel zooms from the whole force down
+ * to the formation under the pointer. The force may be left empty, and the campaign then starts with none.
  *
  * <p>The descriptors the generator rolls are read and changed on one worker only; the page reads what the worker
  * publishes of them, and keeps its choice by descriptor, as a new reading has new nodes.</p>
@@ -593,6 +593,34 @@ final class ForceStep extends Group {
         return roster == null || roster.root.unitsAlong == 0 ? null : roster.root.descriptor;
     }
 
+    /**
+     * Zooms in a step toward the formation of the unit at {@code x}, {@code y} on the table, choosing that formation
+     * unless what is chosen is in it; elsewhere, or zooming out, as {@link #zoom(int)}.
+     */
+    private void zoomAt(float x, float y, int by) {
+        Object key = by > 0 && layout != null ? table.pick(x * scale, y * scale) : null;
+        ForceRoster.Node unit = key instanceof ForceDescriptor descriptor && layout != null
+              ? layout.node(descriptor) : null;
+        if (unit == null || selected == null) {
+            zoom(by);
+            return;
+        }
+        List<ForceRoster.Node> chain = ForceLayout.chain(unit);
+        int next = MathUtils.clamp(zoom + by, 0, chain.size() - 1);
+        if (next == zoom) {
+            return;
+        }
+        zoom = next;
+        ForceRoster.Node framed = chain.get(zoom);
+        for (ForceRoster.Node node = selected; node != null; node = node.parent) {
+            if (node == framed) {
+                restate();
+                return;
+            }
+        }
+        select(framed);
+    }
+
     /** Zooms in a step, or out when {@code by} is negative. */
     void zoom(int by) {
         if (selected == null) {
@@ -960,7 +988,7 @@ final class ForceStep extends Group {
                 @Override
                 public boolean scrolled(InputEvent event, float x, float y, float amountX, float amountY) {
                     if (amountY != 0) {
-                        zoom(amountY < 0 ? 1 : -1);
+                        zoomAt(x, y, amountY < 0 ? 1 : -1);
                     }
                     return true;
                 }
