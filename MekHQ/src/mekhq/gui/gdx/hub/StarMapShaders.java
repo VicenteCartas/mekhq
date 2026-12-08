@@ -384,7 +384,11 @@ final class StarMapShaders {
      * meet. Ground fills faintly in its realm's colour and glows towards a crisp border drawn a pixel and a half each
      * side in each side's colour; unclaimed space glows faintly just outside. Disputed ground is hatched in the
      * disputing realm's colour. u_palette holds each realm's colour, sRGB, 256 to a row, realm 1 first, its
-     * alpha how strongly the realm shows: independents only faintly.
+     * alpha how strongly the realm shows: independents only faintly. u_succession marks, the same way, the realms
+     * gone by B's date (red) and those new by it (green): ground of A's that a new realm holds in B changes hands in
+     * place, as the Federated Suns become the Federated Commonwealth, its colour turning and the borders inside it
+     * fading, where otherwise both realms' reaches would cross nothing all over it at once and the whole of it would
+     * light up as a border.
      */
     static final String TERRITORY_FRAGMENT = """
           #version 330 core
@@ -409,11 +413,22 @@ final class StarMapShaders {
           uniform isampler2D u_divA;
           uniform isampler2D u_divB;
           uniform float u_admin;
+          uniform sampler2D u_succession;
           out vec4 fragColor;
           const float SCALE = 16.0;
           const int FAR = 32000;
           ivec4 texels[8];
           float weights[8];
+          // Who held each of A's texels on A's date, before any handing over to a new realm
+          int origins[4];
+          bool gone(int realm) {
+              int id = realm - 1;
+              return realm > 0 && texelFetch(u_succession, ivec2(id & 255, id >> 8), 0).r > 0.5;
+          }
+          bool arrived(int realm) {
+              int id = realm - 1;
+              return realm > 0 && texelFetch(u_succession, ivec2(id & 255, id >> 8), 0).g > 0.5;
+          }
           void gather(isampler2D land, vec2 origin, float texel, ivec2 size, float share, int base) {
               vec2 uv = (v_map - origin) / texel - 0.5;
               ivec2 i0 = ivec2(floor(uv));
@@ -424,6 +439,19 @@ final class StarMapShaders {
                   ivec4 t = ivec4(0, FAR, 0, 0);
                   if (share > 0.0 && all(greaterThanEqual(at, ivec2(0))) && all(lessThan(at, size))) {
                       t = texelFetch(land, at, 0);
+                  }
+                  if (base == 0) {
+                      origins[k] = t.x;
+                      if (gone(t.x)) {
+                          // B's holder where this texel lies, when it is new
+                          ivec2 there = ivec2(floor((origin + (vec2(at) + 0.5) * texel - u_originB) / u_texelB));
+                          if (all(greaterThanEqual(there, ivec2(0))) && all(lessThan(there, u_sizeB))) {
+                              int heir = texelFetch(u_landB, there, 0).x;
+                              if (arrived(heir)) {
+                                  t.x = heir;
+                              }
+                          }
+                      }
                   }
                   texels[base + k] = t;
                   weights[base + k] = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y) * share;
@@ -479,6 +507,18 @@ final class StarMapShaders {
           vec3 colour(int realm) {
               int id = realm - 1;
               return pow(texelFetch(u_palette, ivec2(id & 255, id >> 8), 0).rgb, vec3(2.2));
+          }
+          // A realm's colour here, turning from the colours of the realms whose ground it took over
+          vec3 tint(int realm) {
+              vec3 sum = vec3(0.0);
+              float w = 0.0;
+              for (int k = 0; k < 8; k++) {
+                  if (texels[k].x == realm && weights[k] > 0.0) {
+                      sum += colour(k < 4 ? origins[k] : realm) * weights[k];
+                      w += weights[k];
+                  }
+              }
+              return w > 0.0 ? sum / w : colour(realm);
           }
           float spotlit(int realm) {
               return realm == u_spot ? u_spotIn : (realm == u_fade ? u_fadeIn : 0.0);
@@ -540,7 +580,7 @@ final class StarMapShaders {
               float contested = smoothstep(0.24, 0.36, rivalry);
               vec4 result;
               if (a > 0) {
-                  vec3 hue = colour(a);
+                  vec3 hue = tint(a);
                   vec3 fill = hue;
                   float alphaUp = 0.0;
                   if (rivalry > 0.005) {
@@ -599,8 +639,46 @@ final class StarMapShaders {
               float edgeLit = spotlit(edge);
               float edgeShade = 1.0 - 0.4 * u_dim * clamp(1.0 - 2.0 * edgeLit, 0.0, 1.0);
               line = 1.0 - smoothstep(0.6 + 0.9 * edgeLit, 1.5 + 1.2 * edgeLit, depth / lightYears);
-              result = mix(result, vec4(colour(edge) * (1.4 + 0.8 * edgeLit) + 0.05,
+              result = mix(result, vec4(tint(edge) * (1.4 + 0.8 * edgeLit) + 0.05,
                     0.9 * max(strength(edge), edgeLit) * edgeShade), line);
+              if (u_blend < 1.0 && a > 0) {
+                  // A's borders between realms handing over to the same new one, fading as it takes over
+                  int oa = -1;
+                  float soa = -1e9;
+                  int ob = -1;
+                  float sob = -1e9;
+                  // Who each of the two hands over to
+                  int ha = -1;
+                  int hb = -1;
+                  for (int k = 0; k < 4; k++) {
+                      int realm = origins[k];
+                      if (weights[k] <= 0.0 || realm == oa || realm == ob) {
+                          continue;
+                      }
+                      float s = 0.0;
+                      for (int j = 0; j < 4; j++) {
+                          float d = float(texels[j].y) / SCALE;
+                          s += weights[j] * (origins[j] == realm ? d : -d);
+                      }
+                      if (s > soa) {
+                          ob = oa;
+                          sob = soa;
+                          hb = ha;
+                          oa = realm;
+                          soa = s;
+                          ha = texels[k].x;
+                      } else if (s > sob) {
+                          ob = realm;
+                          sob = s;
+                          hb = texels[k].x;
+                      }
+                  }
+                  if (oa > 0 && ob > 0 && ha == hb) {
+                      float apart = (soa - sob) * 0.5 / (1.0 - u_blend) / lightYears;
+                      float old = (1.0 - smoothstep(0.6, 1.5, apart)) * (1.0 - u_blend);
+                      result = mix(result, vec4(colour(oa) * 1.4 + 0.05, 0.9 * strength(oa)), old);
+                  }
+              }
               result.a *= u_alpha;
               if (result.a < 0.002) {
                   discard;

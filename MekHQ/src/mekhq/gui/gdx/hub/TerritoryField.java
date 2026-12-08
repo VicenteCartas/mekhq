@@ -62,6 +62,12 @@ final class TerritoryField implements Disposable {
     private ShaderProgram shader;
     private @Nullable Texture palette;
     private int paletteRealms;
+    /**
+     * For each realm, by number as in the palette, whether it held ground on {@link #from}'s date but none on
+     * {@link #to}'s (red), and the other way about (green): ground passing from the one to the other changes hands in
+     * place, its colour turning, rather than one border sweeping across it.
+     */
+    private @Nullable Texture succession;
     /** Where a land is staged on its way to the GPU, kept for the next. */
     private @Nullable ShortBuffer staging;
     /** The date shown, or turned into; null until one is. */
@@ -111,6 +117,25 @@ final class TerritoryField implements Disposable {
             progress = 0;
         }
         to = next;
+        succession(from.borders, next.borders);
+    }
+
+    /** Marks the realms holding ground on {@code before}'s date but not {@code after}'s, and those the other way. */
+    private void succession(Borders before, Borders after) {
+        int count = Math.max(1, Math.max(before.realms().size(), after.realms().size()));
+        Pixmap marks = new Pixmap(Math.min(count, 256), (count + 255) / 256, Pixmap.Format.RGBA8888);
+        marks.setBlending(Pixmap.Blending.None);
+        for (int i = 0; i < count; i++) {
+            boolean was = before.holding(i) != null;
+            boolean is = after.holding(i) != null;
+            marks.drawPixel(i % 256, i / 256, (was && !is ? 0xFF000000 : 0) | (is && !was ? 0xFF0000 : 0) | 0xFF);
+        }
+        if (succession != null) {
+            succession.dispose();
+        }
+        succession = new Texture(marks);
+        succession.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        marks.dispose();
     }
 
     /**
@@ -155,6 +180,7 @@ final class TerritoryField implements Disposable {
         shader.bind();
         shader.setUniformMatrix("u_projView", projView);
         palette.bind(2);
+        (succession == null ? palette : succession).bind(5);
         source.bind(0, 3);
         target.bind(1, 4);
         Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
@@ -163,6 +189,7 @@ final class TerritoryField implements Disposable {
         shader.setUniformi("u_palette", 2);
         shader.setUniformi("u_divA", 3);
         shader.setUniformi("u_divB", 4);
+        shader.setUniformi("u_succession", 5);
         shader.setUniformf("u_admin", admin);
         source.uniforms(shader, "A");
         target.uniforms(shader, "B");
@@ -212,7 +239,7 @@ final class TerritoryField implements Disposable {
 
     @Override
     public void dispose() {
-        for (Disposable resource : new Disposable[] { shader, palette, to, from }) {
+        for (Disposable resource : new Disposable[] { shader, palette, succession, to, from }) {
             if (resource != null) {
                 resource.dispose();
             }

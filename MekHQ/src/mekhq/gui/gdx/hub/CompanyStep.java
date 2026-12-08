@@ -151,7 +151,7 @@ final class CompanyStep extends Group {
     /** How many pictures are read together. */
     private static final int BATCH = 10;
     /** How far the 'Mek starts turned, how far a drag turns it per stage unit, and how fast a spin dies away. */
-    private static final float START_TURN = -25;
+    private static final float START_TURN = 0;
     private static final float DRAG_TURN = 0.45f;
     private static final float SPIN_DECAY = 3.5f;
     /** The colours a company starts in. */
@@ -216,6 +216,14 @@ final class CompanyStep extends Group {
     private Tab tab = Tab.PATTERNS;
     private @Nullable Swatch colours;
     private @Nullable StandardFormationIcon flown;
+    /**
+     * The insignia rolled for the company when it was first offered, offered first and flown until the player chooses
+     * another; it is saved as a picture only once the campaign is made with it.
+     */
+    private @Nullable InsigniaDesign rolled;
+    private boolean rolledFlown;
+    /** Whether the insignia being built started from the rolled one. */
+    private boolean buildingRolled;
     private @Nullable Faction faction;
     private int year;
     /** Whether a picture is being asked for or taken in. */
@@ -300,6 +308,11 @@ final class CompanyStep extends Group {
             offerInsignia();
             locker.offer();
         }
+        if (rolled == null && !rolledFlown && flown == null && made.isEmpty()) {
+            rolled = InsigniaDesign.random(dice);
+            rolledFlown = true;
+            paintedPicture(rolled, THUMB);
+        }
         if (colours == null) {
             colours = first();
         }
@@ -383,8 +396,21 @@ final class CompanyStep extends Group {
         return colours == null ? null : colours.camouflage();
     }
 
-    /** The insignia chosen, or null for none. */
+    /** The insignia chosen, or null for none; the one rolled is saved among the units' insignia first. */
     @Nullable StandardFormationIcon icon() {
+        if (rolledFlown && rolled != null) {
+            InsigniaDesign kept = rolled;
+            StandardFormationIcon icon = CompanyChoices.save(InsigniaPainter.paint(kept, SHOWN), name());
+            if (icon == null) {
+                return null;
+            }
+            designed.put(icon, kept);
+            made.remove(icon);
+            made.add(0, icon);
+            rolled = null;
+            offerInsignia();
+            fly(icon);
+        }
         return flown;
     }
 
@@ -436,7 +462,8 @@ final class CompanyStep extends Group {
         if (building) {
             return;
         }
-        InsigniaDesign before = flown == null ? null : designed.get(flown);
+        buildingRolled = rolledFlown && rolled != null;
+        InsigniaDesign before = buildingRolled ? rolled : flown == null ? null : designed.get(flown);
         building = true;
         part = Part.SHAPE;
         design(before == null ? InsigniaDesign.random(dice) : before);
@@ -455,6 +482,7 @@ final class CompanyStep extends Group {
             return;
         }
         saving = true;
+        boolean fromRolled = buildingRolled;
         String named = name();
         CompletableFuture.supplyAsync(() -> CompanyChoices.save(InsigniaPainter.paint(built, SHOWN), named))
               .whenComplete((icon, failure) -> Gdx.app.postRunnable(() -> {
@@ -465,6 +493,9 @@ final class CompanyStep extends Group {
                       designed.put(icon, built);
                       made.remove(icon);
                       made.add(0, icon);
+                      if (fromRolled) {
+                          rolled = null;
+                      }
                       offerInsignia();
                       fly(icon);
                   }
@@ -539,6 +570,7 @@ final class CompanyStep extends Group {
 
     private void fly(@Nullable StandardFormationIcon chosen) {
         flown = chosen;
+        rolledFlown = false;
         if (chosen != null) {
             read(List.of(chosen), THUMB, false);
         }
@@ -889,22 +921,14 @@ final class CompanyStep extends Group {
             float y = getY();
             float width = getWidth();
             float height = getHeight();
-            if (building && design != null) {
-                paint.rect(batch, SetupColors.PLATE, parentAlpha, x, y, width, height);
-                paint.frame(batch, SetupColors.SUBTLE, parentAlpha, x, y, width, height, 1);
-                Texture texture = held.hold(paintedPicture(design, THUMB));
-                if (texture != null) {
-                    fitted(batch, texture, parentAlpha, x + 6, y + 6, width - 12, height - 12);
-                }
-                return;
-            }
-            if (flown == null) {
+            InsigniaDesign drawn = building ? design : rolledFlown ? rolled : null;
+            if (drawn == null && flown == null) {
                 paint.ticks(batch, SetupColors.SUBTLE, parentAlpha, x, y, width, height, 10, 1);
                 return;
             }
             paint.rect(batch, SetupColors.PLATE, parentAlpha, x, y, width, height);
             paint.frame(batch, SetupColors.SUBTLE, parentAlpha, x, y, width, height, 1);
-            Texture texture = picture(flown, THUMB);
+            Texture texture = drawn != null ? held.hold(paintedPicture(drawn, THUMB)) : picture(flown, THUMB);
             if (texture != null) {
                 fitted(batch, texture, parentAlpha, x + 6, y + 6, width - 12, height - 12);
             }
@@ -1018,9 +1042,9 @@ final class CompanyStep extends Group {
                   index -> !swatches.getOrDefault(Tab.values()[index], List.of()).isEmpty());
             colourGrid = new Grid(colourCells(), COLOUR_COLUMNS, 1, true);
             insigniaCaption = caption(getText("NewCampaign.company.insignia"));
-            fromFile = chip(getText("NewCampaign.company.fromFile"), "button-quiet");
+            fromFile = chip(getText("NewCampaign.company.fromFile"), "button-secondary", "folder");
             UiKit.onChange(fromFile, CompanyStep.this::fromFile);
-            builder = chip(getText("NewCampaign.company.build"), "button-quiet");
+            builder = chip(getText("NewCampaign.company.build"), "button-secondary", "edit");
             UiKit.onChange(builder, CompanyStep.this::startBuild);
             insigniaGrid = new Grid(insigniaCells(), BADGE_COLUMNS, INSIGNIA_ASPECT, false);
             picking = List.of(coloursCaption, colourTabs, colourGrid, insigniaCaption, fromFile, builder,
@@ -1078,9 +1102,9 @@ final class CompanyStep extends Group {
                 }
             });
             letGoOnEscape(monogram);
-            cancel = chip(getText("NewCampaign.company.cancel"), "button-quiet");
+            cancel = chip(getText("NewCampaign.company.cancel"), "button-quiet", null);
             UiKit.onChange(cancel, () -> build(false));
-            done = chip(getText("NewCampaign.company.done"), "button-primary");
+            done = chip(getText("NewCampaign.company.done"), "button-primary", null);
             UiKit.onChange(done, () -> build(true));
             List<Actor> all = new ArrayList<>(List.of(buildCaption, partTabs, monogramCaption, monogram, cancel,
                   done));
@@ -1121,8 +1145,8 @@ final class CompanyStep extends Group {
             }
         }
 
-        private UiButton chip(String text, String style) {
-            UiButton button = ui.button(style + UiTheme.COMPACT, null, ui.cased("button", text), null);
+        private UiButton chip(String text, String style, @Nullable String icon) {
+            UiButton button = ui.button(style + UiTheme.COMPACT, icon, ui.cased("button", text), null);
             UiKit.size(button.getLabel(), UiTheme.CAPS_FONT, 12);
             return button;
         }
@@ -1329,14 +1353,26 @@ final class CompanyStep extends Group {
 
     private Cells insigniaCells() {
         return new Cells() {
+            /** Where the insignia offered start: after none, and the rolled one while there is one. */
+            private int first() {
+                return rolled == null ? 1 : 2;
+            }
+
+            private boolean isRolled(int index) {
+                return rolled != null && index == 1;
+            }
+
             @Override
             public int count() {
-                return insignia.size() + 1;
+                return insignia.size() + first();
             }
 
             @Override
             public @Nullable Texture picture(int index) {
-                return index == 0 ? null : CompanyStep.this.picture(insignia.get(index - 1), THUMB);
+                if (isRolled(index)) {
+                    return paintedPicture(rolled, THUMB);
+                }
+                return index == 0 ? null : CompanyStep.this.picture(insignia.get(index - first()), THUMB);
             }
 
             @Override
@@ -1346,17 +1382,26 @@ final class CompanyStep extends Group {
 
             @Override
             public int chosen() {
-                return flown == null ? 0 : insignia.indexOf(flown) + 1;
+                if (rolledFlown && rolled != null) {
+                    return 1;
+                }
+                return flown == null ? 0 : insignia.indexOf(flown) + first();
             }
 
             @Override
             public void choose(int index) {
-                fly(index == 0 ? null : insignia.get(index - 1));
+                if (isRolled(index)) {
+                    fly(null);
+                    rolledFlown = true;
+                } else {
+                    fly(index == 0 ? null : insignia.get(index - first()));
+                }
             }
 
             @Override
             public void read(int from, int to) {
-                CompanyStep.this.read(insignia.subList(Math.max(0, from - 1), Math.max(0, to - 1)), THUMB, false);
+                CompanyStep.this.read(insignia.subList(Math.max(0, from - first()), Math.max(0, to - first())), THUMB,
+                      false);
             }
         };
     }
