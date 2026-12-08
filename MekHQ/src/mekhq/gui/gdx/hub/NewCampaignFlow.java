@@ -42,6 +42,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
@@ -50,6 +51,7 @@ import jakarta.annotation.Nullable;
 import megamek.client.ui.clientGUI.GUIPreferences;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuHost;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuSceneDialogs;
+import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.gdx.DisplayScale;
 import megamek.logging.MMLogger;
 import mekhq.CampaignPreset;
@@ -258,8 +260,10 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
         SwingUtilities.invokeLater(() -> {
             if (dialogs.blocked()) {
                 dialogs.frontModal();
-            } else if (!building) {
-                app.exit(true);
+            } else if (!building && TokenOptionPane.showConfirmDialog(anchor, getText("NewCampaign.quit"),
+                  getText("NewCampaign.quitTitle"), JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+                // Nothing is saved yet: the campaign is only built once the flow ends
+                app.exit(false);
             }
         });
     }

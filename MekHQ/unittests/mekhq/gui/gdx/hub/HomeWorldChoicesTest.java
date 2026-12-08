@@ -65,7 +65,7 @@ class HomeWorldChoicesTest {
     }
 
     @Test
-    void mercenariesAreOfferedTheNamedHiringHallsTheGreatestFirst() {
+    void mercenariesAreOfferedTheNamedHiringHallsFirstTheGreatestFirst() {
         List<World> worlds = HomeWorldChoices.suggested(null, stars, DATE);
         List<String> names = names(worlds);
         assertEquals(List.of("Outreach", "Galatea"), names.subList(0, 2), names.toString());
@@ -82,6 +82,14 @@ class HomeWorldChoicesTest {
         assertEquals("Luthien", worlds.get(0).name(), names(worlds).toString());
         assertEquals(3, worlds.get(0).capital());
         assertTrue(worlds.size() > 1, names(worlds).toString());
+    }
+
+    @Test
+    void aFactionIsOfferedTheHallsTheMapShowsInItsTerritory() {
+        List<World> worlds = HomeWorldChoices.suggested(Factions.getInstance().getFaction("TC"), stars, DATE);
+        List<String> names = names(worlds);
+        assertEquals("Taurus", names.get(0), names.toString());
+        assertTrue(names.contains("New Vandenburg"), names.toString());
     }
 
     @Test

@@ -36,9 +36,11 @@ import java.io.File;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -54,8 +56,9 @@ import mekhq.gui.model.view.StarMap;
 
 /**
  * The worlds a new campaign can start on, as the home world page shows them: what the page tells of each, and the
- * few it suggests. A mercenary company is offered the hiring halls the sources name, the greatest first; a faction's
- * force its realm's capital, then its regions' capitals and the hiring halls in its territory.
+ * few it suggests. A mercenary company is offered the hiring halls the map shows, those the sources name first, then
+ * the greatest; a faction's force its realm's capital, then its regions' capitals and the hiring halls in its
+ * territory.
  */
 final class HomeWorldChoices {
     /** The most worlds suggested. */
@@ -103,19 +106,25 @@ final class HomeWorldChoices {
 
     /**
      * The worlds suggested to a force serving {@code faction}, or a mercenary company for null, on {@code date},
-     * among the map's {@code stars}; at most {@link #MOST}. A faction holding no capital or hall is offered the
-     * mercenaries' halls.
+     * among the map's {@code stars}; at most {@link #MOST}. Hiring halls the sources name come before those only
+     * reckoned likely, the greatest first. A faction holding no capital or hall is offered the mercenaries' halls.
      */
     static List<World> suggested(@Nullable Faction faction, List<StarMap.Star> stars, LocalDate date) {
         Map<String, StarMap.Star> picked = new LinkedHashMap<>();
         Map<String, Integer> halls = new LinkedHashMap<>();
+        Set<String> named = new HashSet<>();
         for (StarMap.Star star : stars) {
-            int hall = namedHall(star.id(), date);
+            PlanetarySystem system = Systems.getInstance().getSystemById(star.id());
+            int hall = system == null ? 0 : hall(system.getHiringHallLevel(date));
             if (hall > 0) {
                 halls.put(star.id(), hall);
+                if (named(system, date)) {
+                    named.add(star.id());
+                }
             }
         }
-        Comparator<StarMap.Star> byHall = Comparator.<StarMap.Star>comparingInt(star -> -halls.get(star.id()))
+        Comparator<StarMap.Star> byHall = Comparator.<StarMap.Star, Boolean>comparing(star -> !named.contains(star.id()))
+              .thenComparingInt(star -> -halls.get(star.id()))
               .thenComparingDouble(star -> Math.hypot(star.x(), star.y()));
         if (faction != null) {
             String code = faction.getShortName();
@@ -156,13 +165,7 @@ final class HomeWorldChoices {
             return null;
         }
         Planet planet = system.getPrimaryPlanet();
-        int hall = switch (system.getHiringHallLevel(date)) {
-            case QUESTIONABLE -> 1;
-            case MINOR -> 2;
-            case STANDARD -> 3;
-            case GREAT -> 4;
-            default -> 0;
-        };
+        int hall = hall(system.getHiringHallLevel(date));
         Double gravity = planet == null ? null : planet.getGravity();
         SourceableValue<Integer> water = planet == null ? null : planet.getSourcedPercentWater(date);
         String description = planet == null || planet.getDescription() == null ? ""
@@ -188,19 +191,28 @@ final class HomeWorldChoices {
                                                                         Integer.parseInt(matcher.group(5)) });
     }
 
-    /** The hiring hall the sources name in the system {@code id} on {@code date}, as {@link World#hall}; 0 for none. */
-    private static int namedHall(String id, LocalDate date) {
-        PlanetarySystem system = Systems.getInstance().getSystemById(id);
-        if (system == null) {
-            return 0;
-        }
-        int best = 0;
+    /** Whether the sources name a hiring hall in {@code system} on {@code date}. */
+    private static boolean named(PlanetarySystem system, LocalDate date) {
         for (Planet planet : system.getPlanets()) {
-            SourceableValue<HiringHallLevel> named = planet.getSourcedHiringHallLevel(date);
-            if (named != null && named.getValue() != null) {
-                best = Math.max(best, named.getValue().ordinal());
+            SourceableValue<HiringHallLevel> hall = planet.getSourcedHiringHallLevel(date);
+            if (hall != null && hall.getValue() != null && !hall.getValue().isNone()) {
+                return true;
             }
         }
-        return best;
+        return false;
+    }
+
+    /**
+     * {@code level} as {@link World#hall}. It is the level the map shows: the one the sources name, or else the one
+     * the world's HPG and industry make likely.
+     */
+    private static int hall(HiringHallLevel level) {
+        return switch (level) {
+            case QUESTIONABLE -> 1;
+            case MINOR -> 2;
+            case STANDARD -> 3;
+            case GREAT -> 4;
+            default -> 0;
+        };
     }
 }

@@ -65,7 +65,8 @@ final class TerritoryField implements Disposable {
     /**
      * For each realm, by number as in the palette, whether it held ground on {@link #from}'s date but none on
      * {@link #to}'s (red): its ground passes to whoever holds it on {@link #to}'s date in place, its colour turning,
-     * rather than one border sweeping across it.
+     * rather than one border sweeping across it; and whether it held none on {@link #from}'s but some on {@link #to}'s
+     * (green): its ground grows in place out of whoever held it before.
      */
     private @Nullable Texture succession;
     /** Where a land is staged on its way to the GPU, kept for the next. */
@@ -120,14 +121,15 @@ final class TerritoryField implements Disposable {
         succession(from.borders, next.borders);
     }
 
-    /** Marks the realms holding ground on {@code before}'s date but not {@code after}'s. */
+    /** Marks the realms holding ground on {@code before}'s date but not {@code after}'s, and the other way round. */
     private void succession(Borders before, Borders after) {
         int count = Math.max(1, Math.max(before.realms().size(), after.realms().size()));
         Pixmap marks = new Pixmap(Math.min(count, 256), (count + 255) / 256, Pixmap.Format.RGBA8888);
         marks.setBlending(Pixmap.Blending.None);
         for (int i = 0; i < count; i++) {
-            boolean gone = before.holding(i) != null && after.holding(i) == null;
-            marks.drawPixel(i % 256, i / 256, (gone ? 0xFF000000 : 0) | 0xFF);
+            boolean held = before.holding(i) != null;
+            boolean holds = after.holding(i) != null;
+            marks.drawPixel(i % 256, i / 256, (held && !holds ? 0xFF000000 : 0) | (!held && holds ? 0xFF0000 : 0) | 0xFF);
         }
         if (succession != null) {
             succession.dispose();
