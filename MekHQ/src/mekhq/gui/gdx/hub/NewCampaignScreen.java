@@ -68,7 +68,9 @@ import jakarta.annotation.Nullable;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuMeeplePreview;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuMeepleTable;
 import megamek.client.ui.design.DesignTokens.Presentation;
+import megamek.client.ui.gdx.UiDialog;
 import megamek.client.ui.gdx.UiKit;
+import megamek.client.ui.gdx.UiModal;
 import megamek.client.ui.gdx.UiTheme;
 import megamek.common.Configuration;
 import mekhq.CampaignPreset;
@@ -216,7 +218,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private ForceStep force;
     private SupportStep support;
     private DropStep drop;
-    private QuitPrompt quitPrompt;
+    private UiDialog quitDialog;
     /** The campaign the drop step was last offered, so offers made for an earlier one are let go. */
     private int dropOffered;
     private GpuMeeplePreview meeple;
@@ -414,48 +416,52 @@ final class NewCampaignScreen extends ApplicationAdapter {
         stage.addActor(strip);
         curtain = new Curtain(ui);
         stage.addActor(curtain);
-        quitPrompt = new QuitPrompt(ui, paint, flow::quit);
-        stage.addActor(quitPrompt);
+        quitDialog = new UiDialog(ui, getText("NewCampaign.quitTitle"), () -> quitDialog.close()).width("dialog.sm");
+        Label lost = ui.typeLabel(getText("NewCampaign.quit"), "body", "text.primary");
+        lost.setWrap(true);
+        quitDialog.body().add(lost).growX().minWidth(0);
+        quitDialog.primary(getText("NewCampaign.quitLeave"), flow::quit);
+        quitDialog.cancelButton(getText("NewCampaign.quitStay"));
         Gdx.input.setInputProcessor(new InputMultiplexer(blocker(), stage, new InputAdapter() {
-            // While the quit prompt shows, it takes the keys, and nothing past the stage hears a thing
+            // While a dialog shows over the page, it takes the input, and nothing past the stage hears a thing
             @Override
             public boolean keyDown(int keycode) {
-                return quitPrompt.open() && quitPrompt.key(keycode);
+                return dialogShown();
             }
 
             @Override
             public boolean keyUp(int keycode) {
-                return quitPrompt.open();
+                return dialogShown();
             }
 
             @Override
             public boolean keyTyped(char character) {
-                return quitPrompt.open();
+                return dialogShown();
             }
 
             @Override
             public boolean touchDown(int screenX, int screenY, int pointer, int button) {
-                return quitPrompt.open();
+                return dialogShown();
             }
 
             @Override
             public boolean touchUp(int screenX, int screenY, int pointer, int button) {
-                return quitPrompt.open();
+                return dialogShown();
             }
 
             @Override
             public boolean touchDragged(int screenX, int screenY, int pointer) {
-                return quitPrompt.open();
+                return dialogShown();
             }
 
             @Override
             public boolean mouseMoved(int screenX, int screenY) {
-                return quitPrompt.open();
+                return dialogShown();
             }
 
             @Override
             public boolean scrolled(float amountX, float amountY) {
-                return quitPrompt.open();
+                return dialogShown();
             }
         }, new InputAdapter() {
             @Override
@@ -696,9 +702,14 @@ final class NewCampaignScreen extends ApplicationAdapter {
      * stays, as before.
      */
     void closeRequested() {
-        if (!building) {
-            quitPrompt.show();
+        if (!building && !quitDialog.isOpen()) {
+            quitDialog.show(stage, true);
         }
+    }
+
+    /** Whether a dialog shows over the page, holding the input. */
+    private boolean dialogShown() {
+        return UiModal.active(stage) != null;
     }
 
     /** Swallows every input while a dialog over the window holds it. */

@@ -41,11 +41,13 @@ import java.util.List;
 import jakarta.annotation.Nullable;
 import mekhq.campaign.AbstractLocation;
 import mekhq.campaign.Campaign;
+import mekhq.campaign.ForceHumanResources;
 import mekhq.campaign.JumpPath;
 import mekhq.campaign.mission.contract.AbstractContract;
 import mekhq.campaign.mission.contract.contractGeneration.ContractSearchType;
 import mekhq.campaign.mission.contract.utilities.ContractAcceptance;
 import mekhq.campaign.mission.utilities.ContractUtilities;
+import mekhq.campaign.personnel.Person;
 import mekhq.campaign.universe.PlanetarySystem;
 
 /**
@@ -80,6 +82,14 @@ public final class FirstContract {
             offers.addAll(generateOffers(campaign, count - offers.size(), false, type));
         }
         offers.forEach(offer -> campaign.getPlayerForce().getContractMarket().addContract(type, offer));
+        // Each offer is made by its employer's negotiator in person, who is given a face to make it with
+        ForceHumanResources humanResources = campaign.getPlayerForce().getHumanResources();
+        for (AbstractContract offer : offers) {
+            Person negotiator = offer.getEmployerNegotiator();
+            if (negotiator != null && negotiator.getPortrait().hasDefaultFilename()) {
+                humanResources.assignRandomPortraitFor(campaign.getCampaignOptions(), negotiator);
+            }
+        }
         return offers;
     }
 
