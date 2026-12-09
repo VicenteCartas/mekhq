@@ -65,7 +65,8 @@ import mekhq.gui.model.view.StarMap;
  * A developer's look at the new-campaign flow without building a campaign: opens it over the shipped systems in a
  * window, where BEGIN only prints the plan. With the argument {@code capture} it instead writes a shot of each year in
  * {@link #YEARS} to build/new-campaign and exits; with {@code build}, it builds the campaign BEGIN would, without a
- * window, and prints it. Run through the newCampaignDemo task.
+ * window, and prints it. With {@code loop}, it goes to the drop step in a window and begins the game over and over,
+ * the drop playing through each time, to watch it. Run through the newCampaignDemo task.
  */
 public final class NewCampaignDemo {
     private static final int WIDTH = 1440;
@@ -134,6 +135,9 @@ public final class NewCampaignDemo {
           new Shot("quit-3052", 3052, QUIT, null), new Shot("launch-3052", 3052, LAUNCH, null));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
+    /** In the loop, seconds from the end of the drop to the drop step coming back, and from there to the next begin. */
+    private static final float LOOP_AFTER = 1;
+    private static final float LOOP_HOLD = 1.5f;
     private static final int TIMEOUT = 2400;
 
     private NewCampaignDemo() {
@@ -145,7 +149,11 @@ public final class NewCampaignDemo {
             return;
         }
         // play runs the shots live, in a window at the screen's pace, saving nothing: how smoothly they play
-        boolean play = List.of(args).contains("play");
+        boolean loop = List.of(args).contains("loop");
+        if (loop) {
+            System.setProperty("mekhq.shots", "launch-3052");
+        }
+        boolean play = loop || List.of(args).contains("play");
         boolean capture = play || List.of(args).contains("capture");
         File out = new File(System.getProperty("mekhq.snapshots", "build/new-campaign"));
         out.mkdirs();
@@ -182,6 +190,8 @@ public final class NewCampaignDemo {
             /** Seconds since the game began on a launch shot, -1 before; and the next of its moments to catch. */
             private float launchedFor = -1;
             private int caught;
+            /** In the loop, seconds the drop step has waited since it came back; -1 while the drop plays. */
+            private float held = -1;
 
             @Override
             public void create() {
@@ -361,6 +371,17 @@ public final class NewCampaignDemo {
                 }
                 if (launchedFor >= 0) {
                     launchedFor += Math.min(Gdx.graphics.getDeltaTime(), 0.1f);
+                    if (loop) {
+                        if (held < 0 && launchedFor >= LAUNCH_AT[LAUNCH_AT.length - 1] + 0.5f + LOOP_AFTER) {
+                            screen.resetLaunch();
+                            held = 0;
+                        } else if (held >= 0 && (held += Gdx.graphics.getDeltaTime()) >= LOOP_HOLD) {
+                            held = -1;
+                            launchedFor = 0;
+                            screen.beginGame();
+                        }
+                        return;
+                    }
                     if (play) {
                         caught = launchedFor >= LAUNCH_AT[LAUNCH_AT.length - 1] + 2 ? LAUNCH_AT.length : 0;
                     } else if (launchedFor >= LAUNCH_AT[caught]) {

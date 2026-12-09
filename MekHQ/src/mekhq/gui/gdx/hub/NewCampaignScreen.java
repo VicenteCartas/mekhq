@@ -216,6 +216,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private @Nullable Consumer<Planetfall> opening;
     /** For captures: the planetfall plays through over this screen, with no campaign to land in. */
     private boolean landInPlace;
+    /** For the demo's loop: the DropShip read ahead for the next drop, as a drop takes the one it lands. */
+    private @Nullable CompletableFuture<GlbProp.Read> spareShip;
     /** Whether the drop went on to the campaign's screen, which lands and disposes it. */
     private boolean launched;
     private final Vector2 launchStar = new Vector2();
@@ -1302,6 +1304,24 @@ final class NewCampaignScreen extends ApplicationAdapter {
     /** For captures: the planetfall plays through over this screen instead of waiting for a campaign. */
     void landInPlace() {
         landInPlace = true;
+        if (spareShip == null) {
+            spareShip = Planetfall.readShip();
+        }
+    }
+
+    /** For the demo's loop: puts the drop step back as it was before the game began, for it to begin again. */
+    void resetLaunch() {
+        if (launch == null || launched || spareShip == null) {
+            return;
+        }
+        launch.dispose();
+        launch = null;
+        building = false;
+        map.surface();
+        stage.getRoot().clearActions();
+        stage.getRoot().getColor().a = 1;
+        shipRead = spareShip;
+        spareShip = Planetfall.readShip();
     }
 
     /** Hands the drop over to the campaign's screen, once there is one and the drop is locked. */
@@ -1499,6 +1519,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
         disposed = true;
         if (shipRead != null) {
             shipRead.thenAccept(GlbProp.Read::dispose);
+        }
+        if (spareShip != null) {
+            spareShip.thenAccept(GlbProp.Read::dispose);
         }
         if (launch != null && !launched) {
             launch.dispose();

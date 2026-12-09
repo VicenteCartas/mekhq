@@ -648,7 +648,7 @@ tasks.register('newCampaignDemo', JavaExec) {
     mainClass = 'mekhq.gui.gdx.hub.NewCampaignDemo'
     workingDir = layout.projectDirectory.asFile
     maxHeapSize = '4g'
-    args = (project.hasProperty('capture') ? ['capture'] : []) + (project.hasProperty('play') ? ['play'] : [])
+    args = (project.hasProperty('capture') ? ['capture'] : []) + (project.hasProperty('play') ? ['play'] : []) + (project.hasProperty('loop') ? ['loop'] : [])
           + (project.hasProperty('buildCampaign') ? ['build'] : [])
     if (project.hasProperty('shots')) {
         systemProperty 'mekhq.shots', project.property('shots')
