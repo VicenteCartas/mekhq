@@ -109,7 +109,8 @@ public final class NewCampaignDemo {
      * last, as the page stays building after it.
      */
     private static final int LAUNCH = 70;
-    private static final float[] LAUNCH_AT = { 0.4f, 1.4f, 2.8f, 3.8f, 5, 6.5f, 8, 9.6f, 10.3f, 11.5f, 13, 14.4f, 15.3f, 16, 16.9f };
+    private static final float[] LAUNCH_AT = { 0.4f, 1.4f, 2.2f, 2.9f, 3.6f, 4.0f, 4.4f, 5.0f, 6.5f, 8, 9.5f, 11.1f, 11.8f, 13,
+          14.4f, 15.0f, 15.8f, 16.8f, 17.5f, 18.4f };
     private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
           new Shot("era-3025", 3025, ERA, null),
           new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
