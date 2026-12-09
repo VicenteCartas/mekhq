@@ -76,9 +76,9 @@ import megamek.logging.MMLogger;
  * y up, the world's centre a radius under the origin. The DropShip is drawn in its own space, in metres round the
  * camera, so neither loses precision.</p>
  *
- * <p>The campaign is built while the ship holds in orbit: should it not be {@link #advance ready}, the fall slows to all
- * but a stop past {@link #LOCK}, the world still turning under it, so it can go on over the command post without a
- * hitch showing.</p>
+ * <p>The campaign is built while the world is first seen whole, its name up: should it not be {@link #advance ready},
+ * the fall slows to all but a stop past {@link #LOCK}, before the ship comes into view, so the rest plays through over
+ * the command post without a stop.</p>
  */
 final class Planetfall implements Disposable {
     private static final MMLogger LOGGER = MMLogger.create(Planetfall.class);
@@ -89,8 +89,8 @@ final class Planetfall implements Disposable {
     static final Path SHIP = Path.of("data", "models", "units", "modular", "bodies", "family-spheroid.glb");
 
     /** When the fall must wait for the campaign: past here it only sinks, ever slower, until it is ready. */
-    private static final float LOCK = 3.55f;
-    private static final float WAIT_LIMIT = 3.95f;
+    private static final float LOCK = 1.2f;
+    private static final float WAIT_LIMIT = 1.5f;
     private static final float WAIT_RATE = 2;
     private static final float PACE_RATE = 6;
     private static final float SETTLED = 0.25f;
@@ -831,7 +831,7 @@ final class Planetfall implements Disposable {
 
     /** The telemetry: the stage of the fall and the world, the altitude, and a ladder of altitudes the ship falls down. */
     private void drawReadout() {
-        float shown = smooth((clock - 1.2f) / 0.5f) * (1 - smooth((clock - REVEAL + 0.4f) / 0.6f));
+        float shown = smooth((clock - 0.85f) / 0.45f) * (1 - smooth((clock - REVEAL + 0.4f) / 0.6f));
         if (shown <= 0) {
             return;
         }
