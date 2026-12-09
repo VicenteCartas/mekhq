@@ -93,6 +93,29 @@ public final class ContractAcceptance {
             }
         }
 
+        commit(campaign, contract, bucket, useStratCon, mothball, travel);
+
+        // Brief the player on any special mechanics the contract brings to StratCon, now that they are set up.
+        ContractSpecialMechanicsNagDialog.showIfDue(campaign, contract);
+        StratConFacilityBriefingNagDialog.showIfDue(campaign, contract);
+
+        return true;
+    }
+
+    /**
+     * Accepts a market offer as {@link #accept} does, without asking the player to confirm it or briefing them on its
+     * special mechanics: for a flow that took the player's choice already, such as a new campaign's first contract.
+     *
+     * @param campaign    the current campaign
+     * @param contract    the offer being accepted
+     * @param bucket      the market bucket the offer is drawn from (so it can be removed from that pool)
+     * @param useStratCon whether the player wants StratCon for this contract (ignored when the campaign is not using
+     *                    StratCon)
+     * @param mothball    whether to GM-mothball eligible units on departure
+     * @param travel      whether to plot and charge the jump to the target system now
+     */
+    public static void commit(Campaign campaign, AbstractContract contract, ContractSearchType bucket,
+          boolean useStratCon, boolean mothball, boolean travel) {
         // Take the offer off the market and register it as a mission. addMission must come before StratCon setup so the
         // contract has its mission id when the tracks are seeded.
         campaign.getPlayerForce().getContractMarket().removeContract(bucket, contract);
@@ -146,11 +169,5 @@ public final class ContractAcceptance {
 
         // Announce the fully-initialized contract so listeners (e.g. the StratCon tab) pick it up.
         MekHQ.triggerEvent(new MissionChangedEvent(contract));
-
-        // Brief the player on any special mechanics the contract brings to StratCon, now that they are set up.
-        ContractSpecialMechanicsNagDialog.showIfDue(campaign, contract);
-        StratConFacilityBriefingNagDialog.showIfDue(campaign, contract);
-
-        return true;
     }
 }

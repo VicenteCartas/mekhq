@@ -193,8 +193,16 @@ public final class NewCampaignBuilder {
         boolean clan = campaign.getPlayerForce().isClanForce();
         campaign.setPartsAlmanac(buildAlmanacPartsData(campaign.getPartsStore(), clan));
         campaign.setUnitsAlmanac(buildAlmanacUnitsData());
-        new WarAndPeaceProcessor(campaign, true);
         return campaign;
+    }
+
+    /**
+     * Tells the player of the wars, rivalries and alliances their faction is in on the day {@code campaign} starts, as
+     * a campaign loaded from a file does. Swing thread, once the campaign is shown: the notices open as dialogs, which
+     * a screen hosting the campaign shows as transmissions.
+     */
+    public static void announce(Campaign campaign) {
+        new WarAndPeaceProcessor(campaign, true);
     }
 
     /**

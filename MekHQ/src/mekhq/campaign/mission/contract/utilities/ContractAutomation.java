@@ -131,7 +131,7 @@ public class ContractAutomation {
 
             campaign.getPlayerForce().getForceDetachment().getCurrentLocation().setJumpPath(jumpPath);
             campaign.getUnits().forEach(unit -> unit.setSite(Unit.SITE_FACILITY_BASIC));
-            campaign.getGUI().refreshAllTabs();
+            refreshTabs(campaign);
 
         Detachment detachment = playerForce.getForceDetachment();
         TransportCostCalculations costCalculations = new TransportCostCalculations(detachment.getHangar().getUnits(),
@@ -158,7 +158,14 @@ public class ContractAutomation {
             campaign.addReport(GENERAL, jumpReport);
         }
 
-        campaign.getGUI().refreshAllTabs();
+        refreshTabs(campaign);
+    }
+
+    /** Refreshes the campaign window's tabs, when there is one: a campaign being built has no window yet. */
+    private static void refreshTabs(Campaign campaign) {
+        if (campaign.getGUI() != null) {
+            campaign.getGUI().refreshAllTabs();
+        }
     }
 
     /**

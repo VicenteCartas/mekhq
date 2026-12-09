@@ -36,6 +36,8 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Disposable;
 
 /**
@@ -232,6 +234,33 @@ final class SetupPaint implements Disposable {
         color(batch, color, alpha);
         batch.draw(marker, x - size / 2, y - size / 2, size / 2, size / 2, size, size, 1, 1, degrees + 90, 0, 0,
               marker.getWidth(), marker.getHeight(), false, false);
+        batch.setColor(Color.WHITE);
+    }
+
+    /**
+     * A line {@code weight} wide from ({@code x1}, {@code y1}) to ({@code x2}, {@code y2}), broken into dashes
+     * {@code dash} long with {@code gap} between them, the first starting {@code phase} along; solid when {@code gap}
+     * is 0.
+     */
+    void dashes(Batch batch, Color color, float alpha, float x1, float y1, float x2, float y2, float weight, float dash,
+          float gap, float phase) {
+        float length = Vector2.dst(x1, y1, x2, y2);
+        if (length < 0.5f) {
+            return;
+        }
+        float degrees = MathUtils.atan2Deg360(y2 - y1, x2 - x1);
+        float cos = (x2 - x1) / length;
+        float sin = (y2 - y1) / length;
+        float period = gap <= 0 ? length : dash + gap;
+        color(batch, color, alpha);
+        for (float at = gap <= 0 ? 0 : phase % period - period; at < length; at += period) {
+            float from = Math.max(0, at);
+            float to = Math.min(length, gap <= 0 ? length : at + dash);
+            if (to > from) {
+                batch.draw(white, x1 + cos * from, y1 + sin * from - weight / 2, 0, weight / 2, to - from, weight, 1,
+                      1, degrees, 0, 0, 1, 1, false, false);
+            }
+        }
         batch.setColor(Color.WHITE);
     }
 

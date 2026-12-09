@@ -180,6 +180,14 @@ public final class CampaignHub implements GpuHost.Scene, HubScreen.Hub {
      * {@code anchor} is the start screen's hidden owner, disposed once the hidden campaign window keeps MekHQ running.
      */
     public static void open(MekHQ app, Campaign campaign, JFrame anchor) {
+        open(app, campaign, anchor, null);
+    }
+
+    /**
+     * EDT: shows {@code campaign} in the command post as {@link #open(MekHQ, Campaign, JFrame)} does, then runs
+     * {@code opened} on the EDT once the hub takes the campaign's dialogs as transmissions.
+     */
+    public static void open(MekHQ app, Campaign campaign, JFrame anchor, @Nullable Runnable opened) {
         String date = campaign.getLocalDate().toString();
         String system = currentSystem(campaign);
         float scale = DisplayScale.read(GUIPreferences.getInstance().getGUIScale(), contentScale());
@@ -204,6 +212,9 @@ public final class CampaignHub implements GpuHost.Scene, HubScreen.Hub {
                     hub.screens = shown;
                     hub.screen.screens(shown);
                 });
+                if (opened != null) {
+                    SwingUtilities.invokeLater(opened);
+                }
             });
         });
     }

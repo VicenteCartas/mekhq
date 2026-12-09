@@ -317,6 +317,15 @@ public final class ChaosContractMarketAvailability {
     }
 
     /**
+     * The search type the campaign's force primarily seeks where it stands: pirate work on an uninhabited world, else
+     * the line of work its faction draws.
+     */
+    public static ContractSearchType primarySearchType(final Campaign campaign) {
+        return isUninhabitedSystem(campaign) ? ContractSearchType.PIRATE
+                     : primarySearchType(campaign.getPlayerForce().getFaction());
+    }
+
+    /**
      * An uninhabited or abandoned system (zero population) has no legitimate contract market, so it draws only pirate
      * contracts.
      */

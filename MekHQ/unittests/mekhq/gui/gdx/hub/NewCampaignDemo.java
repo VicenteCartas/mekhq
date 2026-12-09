@@ -51,6 +51,7 @@ import megamek.common.loaders.MekSummaryCache;
 import megamek.common.units.UnitType;
 import mekhq.CampaignPreset;
 import mekhq.campaign.Campaign;
+import mekhq.campaign.setup.FirstContract;
 import mekhq.campaign.setup.NewCampaignBuilder;
 import mekhq.campaign.setup.NewCampaignPlan;
 import mekhq.campaign.universe.PlanetarySystem;
@@ -96,6 +97,8 @@ public final class NewCampaignDemo {
     private static final int SUPPORT = 40;
     /** The support step with its second page of spare parts turned to. */
     private static final int SUPPORT_MORE = 41;
+    /** The drop step, once its offers come; the page past it chooses the next offer, the one past that lands free. */
+    private static final int DROP = 50;
     private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
           new Shot("era-3025", 3025, ERA, null),
           new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
@@ -114,10 +117,12 @@ public final class NewCampaignDemo {
           new Shot("force-3052-zoom", 3052, FORCE + 1, null), new Shot("force-3025-cc", 3025, FORCE, "CC"),
           new Shot("force-3052-added", 3052, ADDED, null), new Shot("force-3052-cw", 3052, FORCE, "CW"),
           new Shot("force-3052-huge", 3052, HUGE, "FS"), new Shot("support-3052", 3052, SUPPORT, null),
-          new Shot("support-3025-fs", 3025, SUPPORT, "FS"), new Shot("support-3052-more", 3052, SUPPORT_MORE, null));
+          new Shot("support-3025-fs", 3025, SUPPORT, "FS"), new Shot("support-3052-more", 3052, SUPPORT_MORE, null),
+          new Shot("drop-3052", 3052, DROP, null), new Shot("drop-3052-next", 3052, DROP + 1, "FS"),
+          new Shot("drop-3052-free", 3052, DROP + 2, null), new Shot("drop-3025-dc", 3025, DROP, "DC"));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
-    private static final int TIMEOUT = 1200;
+    private static final int TIMEOUT = 2400;
 
     private NewCampaignDemo() {
     }
@@ -157,6 +162,8 @@ public final class NewCampaignDemo {
             private int frames;
             private int settled;
             private boolean zoomed;
+            private boolean dropped;
+            private boolean moved;
 
             @Override
             public void create() {
@@ -167,9 +174,27 @@ public final class NewCampaignDemo {
                     }
 
                     @Override
-                    public void begin(NewCampaignPlan plan) {
-                        System.out.println("Begin " + plan);
-                        Gdx.app.postRunnable(() -> screen.failed("The demo builds no campaign."));
+                    public void prepare(NewCampaignPlan plan, Consumer<DropStep.Briefing> offered) {
+                        Thread thread = new Thread(() -> {
+                            DropStep.Briefing briefing = null;
+                            try {
+                                Campaign campaign = NewCampaignBuilder.build(plan);
+                                briefing = NewCampaignFlow.briefing(campaign, FirstContract.offers(campaign,
+                                      DropStep.SLOTS - 1));
+                            } catch (Exception exception) {
+                                exception.printStackTrace();
+                            }
+                            DropStep.Briefing made = briefing;
+                            Gdx.app.postRunnable(() -> offered.accept(made));
+                        }, "Demo builder");
+                        thread.setDaemon(true);
+                        thread.start();
+                    }
+
+                    @Override
+                    public void begin(NewCampaignPlan plan, int offer, boolean setCourse) {
+                        System.out.println("Begin " + plan + " with offer " + offer + (setCourse ? ", course set" : ""));
+                        Gdx.app.postRunnable(() -> screen.failed("The demo opens no campaign."));
                     }
 
                     @Override
@@ -233,7 +258,17 @@ public final class NewCampaignDemo {
                         zoomed = true;
                         settled = 0;
                         screen.showSupport();
-                        screen.showSparesPage(taken.page() - SUPPORT);
+                        if (taken.page() < DROP) {
+                            screen.showSparesPage(taken.page() - SUPPORT);
+                        }
+                    } else if (taken.page() >= DROP && settled > 0 && zoomed && !dropped) {
+                        dropped = true;
+                        settled = 0;
+                        screen.showDrop();
+                    } else if (taken.page() > DROP && settled > 0 && dropped && !moved) {
+                        moved = true;
+                        settled = 0;
+                        screen.moveDrop(taken.page() == DROP + 1 ? 1 : -1);
                     } else if (taken.page() > FORCE && settled > 0 && !zoomed) {
                         zoomed = true;
                         settled = 0;
@@ -272,6 +307,8 @@ public final class NewCampaignDemo {
                     frames = 0;
                     settled = 0;
                     zoomed = false;
+                    dropped = false;
+                    moved = false;
                 }
             }
 

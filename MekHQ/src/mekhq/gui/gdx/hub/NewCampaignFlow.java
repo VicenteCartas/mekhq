@@ -32,15 +32,21 @@
  */
 package mekhq.gui.gdx.hub;
 
+import static mekhq.utilities.MHQInternationalization.getFormattedText;
 import static mekhq.utilities.MHQInternationalization.getText;
 
 import java.io.File;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -48,20 +54,32 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 
 import com.badlogic.gdx.ApplicationListener;
 import jakarta.annotation.Nullable;
+import megamek.client.ratgenerator.RATGenerator;
 import megamek.client.ui.clientGUI.GUIPreferences;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuHost;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuSceneDialogs;
 import megamek.client.ui.design.swing.TokenOptionPane;
 import megamek.client.ui.gdx.DisplayScale;
+import megamek.common.Configuration;
+import megamek.common.icons.Portrait;
 import megamek.logging.MMLogger;
 import mekhq.CampaignPreset;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
+import mekhq.campaign.campaignOptions.CampaignOption;
+import mekhq.campaign.campaignOptions.CampaignOptions;
+import mekhq.campaign.mission.contract.AbstractContract;
+import mekhq.campaign.mission.contract.contractData.ObfuscatableIntel;
+import mekhq.campaign.personnel.Person;
+import mekhq.campaign.setup.FirstContract;
 import mekhq.campaign.setup.NewCampaignBuilder;
 import mekhq.campaign.setup.NewCampaignPlan;
+import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.PlanetarySystem;
 import mekhq.campaign.universe.Systems;
 import mekhq.gui.campaignOptions.CampaignOptionsDialog;
+import mekhq.gui.dialog.markets.contractMarket.ContractContactStatement;
+import mekhq.gui.dialog.markets.contractMarket.ContractMarketFormatting;
 import mekhq.gui.model.view.Borders;
 import mekhq.gui.model.view.StarMap;
 
@@ -80,6 +98,18 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
     private final CompletableFuture<Universe> ready;
     private volatile boolean building;
     private volatile boolean ending;
+    /**
+     * Builds the campaign for the drop step, one at a time and in turn, so the campaign the player drops with is the
+     * one built last.
+     */
+    private final ExecutorService builder = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "New campaign builder");
+        thread.setDaemon(true);
+        return thread;
+    });
+    /** Counts the times the drop step asked for a campaign, so one built for an earlier ask is let go. */
+    private final AtomicInteger preparing = new AtomicInteger();
+    private volatile @Nullable Prepared prepared;
     /** The dialogs the flow opens over the window: the picture an insignia is taken from, and the rules. */
     private final GpuSceneDialogs dialogs = new GpuSceneDialogs(new GpuSceneDialogs.Host() {
         @Override
@@ -101,6 +131,16 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
     /** The backdrop's borders through the years, and its stars on the first year shown. */
     private record Universe(BorderHistory history, StarMap starMap) {
     }
+
+    /** A campaign built for the drop step's ask {@code generation}, and the offers made to it. */
+    private record Prepared(int generation, Campaign campaign, List<AbstractContract> offers,
+          DropStep.Briefing briefing) {
+    }
+
+    /** The date a contract's market name starts with. */
+    private static final Pattern DATED = Pattern.compile("^\\d{4}-\\d{2}-\\d{2} - ");
+    /** The word a codename opens with, which the drop step's cards already show above the name. */
+    private static final Pattern OPERATION = Pattern.compile("^(?i)operation\\s+");
 
     /** EDT: the flow over the start screen; {@code anchor} is the start screen's hidden owner. */
     public NewCampaignFlow(MekHQ app, JFrame anchor) {
@@ -233,17 +273,110 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
     }
 
     @Override
-    public void begin(NewCampaignPlan plan) {
+    public void prepare(NewCampaignPlan plan, Consumer<DropStep.Briefing> offered) {
+        int generation = preparing.incrementAndGet();
+        prepared = null;
+        ready.thenApplyAsync(universe -> {
+            Campaign campaign = build(plan);
+            List<AbstractContract> offers = FirstContract.offers(campaign, DropStep.SLOTS - 1);
+            return new Prepared(generation, campaign, offers, briefing(campaign, offers));
+        }, builder).whenComplete((made, failure) -> {
+            if (failure != null) {
+                LOGGER.error(failure, "The new campaign could not be built for its first contract");
+            } else if (generation == preparing.get()) {
+                prepared = made;
+            }
+            GpuHost.post(() -> offered.accept(made == null ? null : made.briefing()));
+        });
+    }
+
+    @Override
+    public void begin(NewCampaignPlan plan, int offer, boolean setCourse) {
         building = true;
-        ready.thenApplyAsync(universe -> build(plan)).whenComplete((campaign, failure) -> {
+        int generation = preparing.get();
+        CompletableFuture.supplyAsync(() -> {
+            Prepared made = prepared;
+            if (made == null || made.generation() != generation) {
+                return build(plan);
+            }
+            if (offer >= 0 && offer < made.offers().size()) {
+                FirstContract.accept(made.campaign(), made.offers().get(offer), setCourse);
+            }
+            return made.campaign();
+        }, builder).whenComplete((campaign, failure) -> {
             if (failure != null) {
                 building = false;
                 LOGGER.error(failure, "The new campaign could not be built");
                 GpuHost.post(() -> screen.failed(getText("NewCampaign.era.failed")));
             } else {
-                SwingUtilities.invokeLater(() -> CampaignHub.open(app, campaign, anchor));
+                SwingUtilities.invokeLater(() -> CampaignHub.open(app, campaign, anchor,
+                      () -> NewCampaignBuilder.announce(campaign)));
             }
         });
+    }
+
+    /** The offers made to {@code campaign}'s force, as the drop step shows them. */
+    static DropStep.Briefing briefing(Campaign campaign, List<AbstractContract> offers) {
+        CampaignOptions options = campaign.getCampaignOptions();
+        boolean hideType = options.get(CampaignOption.HIDE_CONTRACT_TYPE)
+                                 && options.get(CampaignOption.USE_OPERATION_CODENAMES);
+        LocalDate date = campaign.getLocalDate();
+        int year = date.getYear();
+        List<DropStep.Offer> shown = new ArrayList<>();
+        for (AbstractContract contract : offers) {
+            Faction employer = contract.getEmployerFaction();
+            String code = contract.getEmployerFactionCode();
+            PlanetarySystem target = contract.getTargetSystem();
+            FirstContract.Course course = FirstContract.course(campaign, contract);
+            Person negotiator = contract.getEmployerNegotiator();
+            String employerName = contract.getEmployerMarketDisplayName();
+            int difficulty = ContractMarketFormatting.assessmentDifficulty(contract);
+            shown.add(new DropStep.Offer(
+                  OPERATION.matcher(DATED.matcher(ContractMarketFormatting.marketName(contract)).replaceFirst(""))
+                        .replaceFirst(""),
+                  ContractMarketFormatting.objective(contract, hideType),
+                  employerName,
+                  employer == null ? 0x808080 : employer.getColor().getRGB() & 0xFFFFFF,
+                  RATGenerator.getFactionLogoFile(year, code),
+                  contract.isIntelObfuscated(ObfuscatableIntel.OPPOSITION) ? getText("NewCampaign.drop.enemyUnknown")
+                        : getFormattedText("NewCampaign.drop.against",
+                        contract.getEnemyDisplayNameIncludingFaction(year)),
+                  target == null ? "" : target.getId(),
+                  ContractMarketFormatting.destination(contract, date),
+                  contract.getLengthInMonths(),
+                  ContractMarketFormatting.compactMoney(contract.getMonthlyPayOut()),
+                  ContractMarketFormatting.asPercent(contract.getSupportMultiplier()),
+                  ContractMarketFormatting.asPercent(contract.getTransportMultiplier()),
+                  contract.isSalvageExchange() ? 0
+                        : ContractMarketFormatting.asPercent(contract.getSalvageRightsMultiplier()),
+                  ContractMarketFormatting.salvage(contract),
+                  contract.getCommandRights().ordinal() + 1,
+                  contract.getCommandRights().toString(),
+                  difficulty,
+                  ContractMarketFormatting.assessmentLabel(contract),
+                  ContractMarketFormatting.threat(contract),
+                  negotiator == null ? employerName : negotiator.getFullTitle(),
+                  negotiator == null ? "" : employerName,
+                  negotiator == null ? null : portrait(negotiator),
+                  ContractContactStatement.ask(campaign, contract),
+                  course == null ? List.of() : course.systemIds(),
+                  course == null ? 0 : course.jumps(),
+                  course == null ? 0 : course.days()));
+        }
+        return new DropStep.Briefing(shown, campaign.getUnits().size(),
+              campaign.getPlayerForce().getHumanResources().getActivePersonnel(false, false).size());
+    }
+
+    /** The file {@code person}'s portrait is drawn from, or null when they have none of their own. */
+    private static @Nullable File portrait(Person person) {
+        Portrait portrait = person.getPortrait();
+        if (portrait == null || portrait.hasDefaultFilename()) {
+            return null;
+        }
+        File folder = portrait.hasDefaultCategory() ? Configuration.portraitImagesDir()
+              : new File(Configuration.portraitImagesDir(), portrait.getCategory());
+        File file = new File(folder, portrait.getFilename());
+        return file.isFile() ? file : null;
     }
 
     private static Campaign build(NewCampaignPlan plan) {
@@ -274,6 +407,7 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
             LOGGER.error(failure, "The new campaign flow failed");
         }
         ending = true;
+        builder.shutdown();
         SwingUtilities.invokeLater(dialogs::uninstall);
         ready.thenAccept(universe -> universe.history().close());
     }

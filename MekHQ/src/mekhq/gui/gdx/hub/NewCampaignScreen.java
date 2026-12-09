@@ -53,6 +53,7 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Group;
@@ -90,8 +91,18 @@ final class NewCampaignScreen extends ApplicationAdapter {
         /** The player left the flow for the main menu. */
         void back();
 
-        /** The player finished the flow with {@code plan}. */
-        void begin(NewCampaignPlan plan);
+        /**
+         * Builds the campaign {@code plan} describes and rolls the first contracts offered to it; {@code offered} gets
+         * them on the GPU thread, or null when the campaign could not be built. Asked again, the campaign built
+         * before is let go.
+         */
+        void prepare(NewCampaignPlan plan, Consumer<DropStep.Briefing> offered);
+
+        /**
+         * The player finished the flow with {@code plan}, taking up the offer {@code offer} of those last prepared, or
+         * none when -1; with {@code setCourse}, the force sets off for its target as it lands.
+         */
+        void begin(NewCampaignPlan plan, int offer, boolean setCourse);
 
         /**
          * Asks the player for a picture of their own to fly as the company's insignia; {@code chosen} gets it on the
@@ -155,6 +166,14 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private static final int RULES = 4;
     private static final int FORCE = 5;
     private static final int SUPPORT = 6;
+    private static final int DROP = 7;
+    /** On the drop step: how light the map shows, and the closest the camera comes framing the courses. */
+    private static final float DROP_LIGHT = 0.56f;
+    private static final float DROP_HEIGHT = 260;
+    private static final float DROP_CLOSEST = 150;
+    /** The farthest the camera rises to frame the courses, the map's own limit, for a target across the Sphere. */
+    private static final float DROP_FARTHEST = 3200;
+    private static final double DROP_ROOM = 12;
     /** How much of its brightness the map keeps behind the company step's charter and 'Mek. */
     private static final float COMPANY_LIGHT = 0.6f;
     /** How much the map keeps from the force step on, so the borders it draws stay back behind the table. */
@@ -193,10 +212,13 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private RulesStep rules;
     private ForceStep force;
     private SupportStep support;
+    private DropStep drop;
+    /** The campaign the drop step was last offered, so offers made for an earlier one are let go. */
+    private int dropOffered;
     private GpuMeeplePreview meeple;
     /**
      * The step being taken: {@link #ERA}, {@link #ALLEGIANCE}, {@link #HOME}, {@link #COMPANY}, {@link #RULES},
-     * {@link #FORCE} or {@link #SUPPORT}.
+     * {@link #FORCE}, {@link #SUPPORT} or {@link #DROP}.
      */
     private int step = ERA;
     /** The year and allegiance the home worlds were offered for. */
@@ -206,6 +228,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
     /** How far the backdrop has eased toward the company step's darker one. */
     private float companyShade;
     private float forceShade;
+    private float dropLight;
     /** Where the camera is, how it is tilted and turned, and the realm it frames once pointed at long enough. */
     private double cameraX = MAP_X;
     private double cameraY = MAP_Y;
@@ -355,6 +378,29 @@ final class NewCampaignScreen extends ApplicationAdapter {
         support.setVisible(false);
         support.setTouchable(Touchable.disabled);
         stage.addActor(support);
+        drop = new DropStep(ui, paint, images, new DropStep.Listener() {
+            @Override
+            public boolean locate(String id, Vector2 out) {
+                if (!map.device(id, out)) {
+                    return false;
+                }
+                out.set((out.x + 1) / 2 * stage.getWidth(), (out.y + 1) / 2 * stage.getHeight());
+                return true;
+            }
+
+            @Override
+            public void chose() {
+                strip();
+            }
+
+            @Override
+            public void begin() {
+                start();
+            }
+        });
+        drop.setVisible(false);
+        drop.setTouchable(Touchable.disabled);
+        stage.addActor(drop);
         back = new SetupBack(ui, paint, this::back);
         stage.addActor(back);
         forward = new SetupForward(ui, paint, this::forward);
@@ -384,6 +430,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
                 switch (keycode) {
                     case Input.Keys.LEFT -> era.release(-1);
                     case Input.Keys.RIGHT -> era.release(1);
+                    case Input.Keys.SPACE -> drop.hold(false);
                     default -> {
                         return false;
                     }
@@ -496,6 +543,20 @@ final class NewCampaignScreen extends ApplicationAdapter {
         }
     }
 
+    /** Shows the drop step from the support step, for the snapshots. */
+    void showDrop() {
+        if (step == SUPPORT) {
+            go(DROP);
+        }
+    }
+
+    /** Chooses the drop step's offer {@code by} cards along, for the snapshots. */
+    void moveDrop(int by) {
+        if (step == DROP) {
+            drop.move(by);
+        }
+    }
+
     /** Turns the support step's spare parts to {@code page}, for the snapshots. */
     void showSparesPage(int page) {
         support.page(page);
@@ -550,6 +611,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
     /** Whether the backdrop, the page's pictures and the camera are all settled. */
     boolean settled() {
         LocalDate shown = map.shownDate();
+        if (step == DROP) {
+            return curtain.lifted() && images.idle() && map.still() && drop.idle() && !support.hasActions();
+        }
         if (step == SUPPORT) {
             return curtain.lifted() && images.idle() && map.still() && support.idle() && !support.hasActions()
                   && !force.hasActions();
@@ -669,10 +733,22 @@ final class NewCampaignScreen extends ApplicationAdapter {
             }
             return true;
         }
+        if (step == DROP) {
+            switch (keycode) {
+                case Input.Keys.ESCAPE -> go(SUPPORT);
+                case Input.Keys.LEFT -> drop.move(-1);
+                case Input.Keys.RIGHT -> drop.move(1);
+                case Input.Keys.SPACE -> drop.hold(true);
+                default -> {
+                    return false;
+                }
+            }
+            return true;
+        }
         if (step == SUPPORT) {
             switch (keycode) {
                 case Input.Keys.ESCAPE -> go(FORCE);
-                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> start();
+                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> go(DROP);
                 default -> {
                     return false;
                 }
@@ -756,7 +832,10 @@ final class NewCampaignScreen extends ApplicationAdapter {
             case COMPANY -> go(RULES);
             case RULES -> go(FORCE);
             case FORCE -> go(SUPPORT);
-            default -> start();
+            case SUPPORT -> go(DROP);
+            default -> {
+                // The drop step is left by holding its own button down
+            }
         }
     }
 
@@ -774,13 +853,18 @@ final class NewCampaignScreen extends ApplicationAdapter {
             case FORCE -> force.idle();
             // The spare parts start from what the rules chosen keep, read while the page shows
             case SUPPORT -> support.idle();
-            default -> true;
+            default -> false;
         };
     }
 
-    /** Says under the plate in the top right that the campaign could not be built, for {@code reason}. */
+    /** Says under the plate in the top right, or under the drop button, that the campaign could not be built. */
     private void tellFailure(String reason) {
-        forward.status(getFormattedText("NewCampaign.era.failed", reason), SetupColors.DANGER);
+        String text = getFormattedText("NewCampaign.era.failed", reason);
+        if (step == DROP) {
+            drop.status(text, SetupColors.DANGER);
+        } else {
+            forward.status(text, SetupColors.DANGER);
+        }
     }
 
     private void back() {
@@ -796,7 +880,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
     /** Takes step {@code next}, the one taken fading out as it fades in. */
     private void go(int next) {
-        if (building || next == step || next < ERA || next > SUPPORT) {
+        if (building || next == step || next < ERA || next > DROP) {
             return;
         }
         // The home worlds suggested depend on the allegiance, which needs the factions of the year offered
@@ -817,6 +901,13 @@ final class NewCampaignScreen extends ApplicationAdapter {
         // The staff are sized to the force, which the worker may still be rolling
         if (next == SUPPORT && (step < FORCE || !force.idle())) {
             return;
+        }
+        // The campaign is built for its first contract once the support it starts with is settled
+        if (next == DROP && (step != SUPPORT || !support.idle() || !force.idle())) {
+            return;
+        }
+        if (step == DROP) {
+            map.chosenRing(true);
         }
         if (step >= HOME && next < HOME) {
             leaveHome();
@@ -854,9 +945,78 @@ final class NewCampaignScreen extends ApplicationAdapter {
                   : choice.code()), rules.chosenTitle(), rules.chosenName(), rules.chosenRules(),
                   force.chosenNaming(), force.chain());
         }
+        if (next == DROP) {
+            enterDrop();
+        }
         back.label(getText(step == ERA ? "NewCampaign.back" : "NewCampaign.step." + SetupStrip.STEPS.get(step - 1)));
-        forward.label(getText("NewCampaign.step." + SetupStrip.STEPS.get(step + 1)));
+        forward.setVisible(step != DROP);
+        if (step + 1 < SetupStrip.STEPS.size()) {
+            forward.label(getText("NewCampaign.step." + SetupStrip.STEPS.get(step + 1)));
+        }
         strip();
+    }
+
+    /**
+     * Has the campaign built for its first contract, the camera over the world chosen until the offers come, then
+     * framing the courses to their targets.
+     */
+    private void enterDrop() {
+        World world = Objects.requireNonNull(home.chosen());
+        map.chosenRing(false);
+        map.realmsOnly(true);
+        map.glide(world.x(), world.y(), DROP_HEIGHT, 90);
+        int token = drop.offer(world, company.name());
+        dropOffered = token;
+        flow.prepare(plan(), briefing -> {
+            if (disposed || token != dropOffered) {
+                return;
+            }
+            drop.offered(token, briefing);
+            if (step == DROP) {
+                frameDrop();
+            }
+        });
+    }
+
+    /** Glides the camera, straight down, to frame the starting world and every course in the drop step's band. */
+    private void frameDrop() {
+        List<String> ids = drop.framed();
+        Rectangle band = drop.band();
+        float width = stage.getWidth();
+        float height = stage.getHeight();
+        float yaw = map.yaw();
+        float cos = MathUtils.cosDeg(yaw);
+        float sin = MathUtils.sinDeg(yaw);
+        double left = Double.MAX_VALUE;
+        double right = -Double.MAX_VALUE;
+        double bottom = Double.MAX_VALUE;
+        double top = -Double.MAX_VALUE;
+        for (String id : ids) {
+            StarMap.Star star = map.system(id);
+            if (star == null) {
+                continue;
+            }
+            // Across and up the screen, as the camera is turned
+            double across = star.x() * cos + star.y() * sin;
+            double up = -star.x() * sin + star.y() * cos;
+            left = Math.min(left, across);
+            right = Math.max(right, across);
+            bottom = Math.min(bottom, up);
+            top = Math.max(top, up);
+        }
+        if (left > right) {
+            return;
+        }
+        double tangent = Math.tan(Math.toRadians(HoloTableView.FIELD_OF_VIEW / 2));
+        double spanX = right - left + 2 * DROP_ROOM;
+        double spanY = top - bottom + 2 * DROP_ROOM;
+        double fitted = Math.max(spanY * height / (2 * tangent * band.height),
+              spanX * height / (2 * tangent * band.width));
+        float cameraHeight = MathUtils.clamp((float) fitted, DROP_CLOSEST, DROP_FARTHEST);
+        double perLightYear = (height / 2) / (cameraHeight * tangent);
+        double middleAcross = (left + right) / 2 - (band.x + band.width / 2 - width / 2) / perLightYear;
+        double middleUp = (bottom + top) / 2 - (band.y + band.height / 2 - height / 2) / perLightYear;
+        map.glide(middleAcross * cos - middleUp * sin, middleAcross * sin + middleUp * cos, cameraHeight, 90);
     }
 
     /**
@@ -929,6 +1089,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             case RULES -> rules;
             case FORCE -> force;
             case SUPPORT -> support;
+            case DROP -> drop;
             default -> era;
         };
     }
@@ -959,6 +1120,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (step >= SUPPORT) {
             chosen.add(support.name());
         }
+        if (step >= DROP) {
+            chosen.add(drop.name());
+        }
         back.place(40, stage.getHeight() - SetupStrip.MIDDLE_Y);
         forward.place(stage.getWidth() - 40, stage.getHeight() - SetupStrip.MIDDLE_Y);
         strip.show(step, chosen, 40 + back.getWidth() + 24, stage.getHeight());
@@ -966,13 +1130,11 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
     private void start() {
         World world = home.chosen();
-        if (building || step != SUPPORT || world == null || company.name().isEmpty() || !force.idle()
-              || !support.idle()) {
+        if (building || step != DROP || world == null || company.name().isEmpty() || !drop.ready()) {
             return;
         }
         building = true;
-        forward.status(getText("NewCampaign.era.building"), SetupColors.MUTED);
-        flow.begin(plan());
+        flow.begin(plan(), drop.chosenOffer(), drop.setCourse());
     }
 
     /** What the player chose so far, the rules chosen with any changes made to them, and the force on the table. */
@@ -982,7 +1144,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         return new NewCampaignPlan(date(era.year()), choice == null ? null : choice.code(),
               world == null ? null : world.id(), company.name(), rules.chosenTitle(), company.camouflage(),
               company.icon(), rules.chosenRules(), step >= FORCE ? force.chosenForce() : null,
-              step == SUPPORT ? support.chosenPlan() : null);
+              step >= SUPPORT ? support.chosenPlan() : null);
     }
 
     /** Offers the factions of the year shown, once the map shows it: their holdings are the map's. */
@@ -1062,7 +1224,11 @@ final class NewCampaignScreen extends ApplicationAdapter {
         rules.layout(stageWidth, stageHeight);
         force.layout(stageWidth, stageHeight);
         support.layout(stageWidth, stageHeight);
+        drop.layout(stageWidth, stageHeight);
         strip();
+        if (step == DROP && drop.ready()) {
+            frameDrop();
+        }
     }
 
     @Override
@@ -1072,6 +1238,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         homeLight = SetupColors.ease(homeLight, step >= HOME ? 1 : 0, delta);
         companyShade = SetupColors.ease(companyShade, step >= COMPANY ? 1 : 0, delta);
         forceShade = SetupColors.ease(forceShade, step >= FORCE ? 1 : 0, delta);
+        dropLight = SetupColors.ease(dropLight, step >= DROP ? 1 : 0, delta);
         if (map.loaded()) {
             offer();
             // On the home world step the player moves the camera
@@ -1106,6 +1273,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
                     company.mark(Float.NaN, Float.NaN);
                 }
                 labels.skip(chosen == null ? Set.of() : Set.of(chosen.id()));
+            } else if (step == DROP) {
+                drop.keepOut(keepOut);
+                labels.skip(drop.marked());
             } else if (step == SUPPORT) {
                 support.keepOut(keepOut);
                 labels.skip(Set.of());
@@ -1142,6 +1312,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         company.dispose();
         force.dispose();
         support.dispose();
+        drop.dispose();
         flow.disposed();
         meeple.dispose();
         stage.dispose();
@@ -1232,8 +1403,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
         public void draw(Batch batch, float parentAlpha) {
             float width = stage.getWidth();
             float height = stage.getHeight();
-            float light = MathUtils.lerp(MathUtils.lerp(MathUtils.lerp(MAP_LIGHT, HOME_LIGHT, homeLight),
-                  COMPANY_LIGHT, companyShade), FORCE_LIGHT, forceShade);
+            float light = MathUtils.lerp(MathUtils.lerp(MathUtils.lerp(MathUtils.lerp(MAP_LIGHT, HOME_LIGHT,
+                  homeLight), COMPANY_LIGHT, companyShade), FORCE_LIGHT, forceShade), DROP_LIGHT, dropLight);
             float bottom = MathUtils.lerp(BOTTOM_FADE, HOME_BOTTOM_FADE, homeLight);
             paint.rect(batch, SetupColors.BASE, 1 - light, 0, 0, width, height);
             paint.fade(batch, SetupColors.BASE, 0.94f, 0, height - TOP_FADE, width, TOP_FADE, false);
