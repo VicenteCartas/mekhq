@@ -52,6 +52,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
+import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
@@ -68,15 +69,16 @@ import megamek.logging.MMLogger;
 /**
  * A new campaign's planetfall, from its home world's star on the new-campaign screen's map down into the command post.
  * The star swells into a flare that resolves into the world, seen whole from far out; the camera closes on it to a
- * high orbit, where the company's DropShip slides past it and burns for the descent. The ship falls into the
- * atmosphere wrapped in plasma, the camera shaking behind it, breaks through the clouds over the landing zone, whose hex
- * grid locks onto the ground under it as it burns to land; then the command post shows from under it all.
+ * high orbit, where the company's DropShip slides past it and burns for the descent. The camera cuts to the ship's
+ * flank as it falls heat shield first through the atmosphere, its shield glowing and a sheath of plasma streaming off
+ * it; then to the ground of the landing zone, where it burns down out of the sky, its hex grid locking onto the ground
+ * and dust rolling out from under the ship as it sets down; then the command post shows from under it all.
  *
- * <p>The world is drawn whole in one pass, ray traced from the camera: noise continents and seas coloured by its
- * water and temperature, clouds, an atmosphere glowing at its rim, city lights on its night side, its detail following
- * the camera down from orbit to a kilometre over the ground. Its space is the landing zone's, in kilometres: x east,
- * y up, the world's centre a radius under the origin. The DropShip is drawn in its own space, in metres round the
- * camera, so neither loses precision.</p>
+ * <p>The world is drawn whole in one pass, ray traced from the camera: warped continents and seas coloured by its
+ * water and temperature, relief lit by the sun, clouds with their shadows, an atmosphere scattering its light, city
+ * lights on its night side, its detail following the camera from orbit down to the ground. Its space is the landing
+ * zone's, in kilometres: x east, y up, the world's centre a radius under the origin. The DropShip is drawn in its own
+ * space, in metres round the camera, so neither loses precision; its plasma, plume and dust are ray marched over it.</p>
  *
  * <p>The campaign is built while the world is first seen whole, its name up: should it not be {@link #advance ready},
  * the fall slows to all but a stop past {@link #LOCK}, before the ship comes into view, so the rest plays through over
@@ -98,28 +100,84 @@ final class Planetfall implements Disposable {
     private static final float WAIT_RATE = 2;
     private static final float PACE_RATE = 6;
     private static final float SETTLED = 0.25f;
-    /** When the ship meets the atmosphere, and when the landing zone takes the screen. */
-    private static final float ENTRY = 3.95f;
-    private static final float ZONE = 8.0f;
-    /** When the command post starts to show, and when the fall is over. */
-    private static final float REVEAL = 10.9f;
-    private static final float END = 11.9f;
+    /** The cuts: to the ship falling through the atmosphere, then to the ground it lands on. */
+    private static final float ENTRY = 4.2f;
+    private static final float ZONE = 10.9f;
+    /** When the ship sets down, when the command post starts to show, and when the fall is over. */
+    private static final float TOUCHDOWN = 15.4f;
+    private static final float REVEAL = 16.4f;
+    private static final float END = 17.4f;
     private static final float FIELD_OF_VIEW = 40;
     /** The cloud deck's height in km. */
     private static final float CLOUDS = 8;
 
-    /** The camera's path: clock, degrees from the landing zone, log altitude in km and pitch below level. */
-    private static final float[] KEY_TIME = { 0, 0.9f, 1.8f, 2.8f, 3.8f, 5.4f, 6.9f, 8.0f, 8.9f, 9.8f, 10.8f, 11.9f };
-    private static final float[] KEY_ARC = { 30, 27, 22, 18, 15.5f, 8, 2.4f, 0.5f, 0.08f, 0, 0, 0 };
-    private static final float[] KEY_HIGH = logs(26000, 16000, 5000, 1300, 480, 160, 48, 15, 5.5f, 2, 1.25f, 1);
-    private static final float[] KEY_PITCH = { 90, 86, 66, 40, 27, 33, 50, 70, 86, 90, 90, 90 };
-    /** The ship's place round the camera, in metres to its right, above it and ahead of it. */
-    private static final float[] SHIP_TIME = { 1.6f, 2.0f, 2.9f, 3.8f, 5.4f, 6.9f, 8.0f, 8.9f, 9.8f, 10.8f, 11.9f };
-    private static final float[] SHIP_X = { 170, 90, 26, 10, 4, 0, 0, 0, 0, 0, 0 };
-    private static final float[] SHIP_Y = { -120, -66, -32, -24, -20, -16, -10, -4, 0, 0, 0 };
-    private static final float[] SHIP_Z = { 10, 60, 170, 210, 225, 235, 270, 420, 760, 1000, 992 };
+    /** The orbit shot's camera: clock, degrees from the landing zone, log altitude in km and pitch below level. */
+    private static final float[] KEY_TIME = { 0, 0.9f, 1.8f, 2.8f, 3.8f, 4.6f };
+    private static final float[] KEY_ARC = { 30, 27, 22, 18, 15.5f, 14 };
+    private static final float[] KEY_HIGH = logs(26000, 16000, 5000, 1300, 480, 330);
+    private static final float[] KEY_PITCH = { 90, 86, 66, 40, 27, 25 };
+    /** The ship's place round that camera, in metres to its right, above it and ahead of it. */
+    private static final float[] SHIP_TIME = { 1.6f, 2.0f, 2.9f, 3.8f, 4.6f };
+    private static final float[] SHIP_X = { 170, 90, 26, 10, 6 };
+    private static final float[] SHIP_Y = { -120, -66, -32, -24, -22 };
+    private static final float[] SHIP_Z = { 10, 60, 170, 210, 220 };
+    /**
+     * The entry: the ship's log altitude and its range to the landing zone, in km. Keys past either cut keep it moving
+     * through them.
+     */
+    private static final float[] ENTRY_TIME = { 3.0f, ENTRY, 5.4f, 6.8f, 8.2f, 9.4f, 10.3f, ZONE, 12.0f };
+    private static final float[] ENTRY_HIGH = logs(150, 120, 95, 68, 40, 20, 9, 4.5f, 1.5f);
+    private static final float[] ENTRY_RANGE = { 450, 400, 360, 318, 280, 252, 236, 230, 222 };
+    /** The landing: the height of the ship's feet over the ground, and its place east and south of the zone, in km. */
+    private static final float[] LAND_TIME = { 9.6f, ZONE, 12.2f, 13.5f, 14.6f, TOUCHDOWN };
+    private static final float[] LAND_HIGH = { 2.7f, 1.7f, 0.85f, 0.32f, 0.08f, 0 };
+    private static final float[] LAND_EAST = { 0.95f, 0.62f, 0.3f, 0.09f, 0.012f, 0 };
+    private static final float[] LAND_SOUTH = { -1.3f, -0.85f, -0.42f, -0.13f, -0.015f, 0 };
+    /** Where the landing is watched from, in km east, up and south of the zone. */
+    private static final Vector3 WATCHER = new Vector3(-0.25f, 0.03f, 0.4f);
 
     private static final Vector3 SUN = new Vector3(-0.8f, 0.45f, -0.4f).nor();
+
+    /** Hashes and gradient noise, shared by the shaders that need them. */
+    private static final String NOISE = """
+          float hash(vec3 p) {
+              p = fract(p * 0.1031);
+              p += dot(p, p.zyx + 31.32);
+              return fract((p.x + p.y) * p.z);
+          }
+
+          vec3 hash3(vec3 p) {
+              p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+              p += dot(p, p.yxz + 33.33);
+              return fract((p.xxy + p.yxx) * p.zyx) * 2.0 - 1.0;
+          }
+
+          // Gradient noise: smooth, without the square cells value noise shows, about 0 and within about 1 of it
+          float gradient(vec3 x) {
+              vec3 i = floor(x);
+              vec3 f = fract(x);
+              vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+              return mix(mix(mix(dot(hash3(i), f), dot(hash3(i + vec3(1, 0, 0)), f - vec3(1, 0, 0)), u.x),
+                             mix(dot(hash3(i + vec3(0, 1, 0)), f - vec3(0, 1, 0)),
+                                 dot(hash3(i + vec3(1, 1, 0)), f - vec3(1, 1, 0)), u.x), u.y),
+                         mix(mix(dot(hash3(i + vec3(0, 0, 1)), f - vec3(0, 0, 1)),
+                                 dot(hash3(i + vec3(1, 0, 1)), f - vec3(1, 0, 1)), u.x),
+                             mix(dot(hash3(i + vec3(0, 1, 1)), f - vec3(0, 1, 1)),
+                                 dot(hash3(i + vec3(1, 1, 1)), f - vec3(1, 1, 1)), u.x), u.y), u.z);
+          }
+
+          float noise(vec3 x) {
+              return clamp(0.5 + 0.9 * gradient(x), 0.0, 1.0);
+          }
+          """;
+
+    /** Hot gas and metal by temperature, 0 to 1: dull red, orange, yellow, then near white. */
+    private static final String FIRE = """
+          vec3 fire(float t) {
+              return vec3(1.0, 0.24, 0.05) * smoothstep(0.0, 0.4, t) + vec3(0.0, 0.46, 0.2) * smoothstep(0.35, 0.75, t)
+                    + vec3(0.0, 0.25, 0.55) * smoothstep(0.7, 1.0, t);
+          }
+          """;
 
     private static final String SCREEN_VERTEX = """
           #version 330 core
@@ -131,7 +189,7 @@ final class Planetfall implements Disposable {
           }
           """;
 
-    /** The world and the space round it, ray traced from the camera; then the fall's own light over them. */
+    /** The world and the sky round it, ray traced from the camera. */
     private static final String WORLD_FRAGMENT = """
           #version 330 core
           in vec2 v_device;
@@ -151,35 +209,25 @@ final class Planetfall implements Disposable {
           uniform float u_time;
           uniform float u_alpha;
           uniform float u_fog;
-          uniform float u_streaks;
-          uniform float u_glow;
-          uniform vec2 u_focus;
           uniform float u_grid;
           uniform float u_front;
           uniform float u_ring;
+          uniform vec3 u_flame;
+          uniform float u_flamePower;
+          uniform vec3 u_shadow;
+          uniform float u_shadowSize;
           out vec4 fragColor;
+          """ + NOISE + """
 
           const float CLOUDS = 8.0;
+          const float SCALE_HEIGHT = 8.0;
+          // How steep the relief's light falls, in km of rise for each unit of height
+          const float RELIEF = 60.0;
           const mat3 TURN = mat3(0.00, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64);
           const vec3 SKY = vec3(0.28, 0.52, 1.0);
+          const vec3 HAZE = vec3(0.7, 0.79, 0.92);
           const vec3 GREEN = vec3(0.22, 1.0, 0.5);
           const vec3 AMBER = vec3(1.0, 0.72, 0.3);
-
-          float hash(vec3 p) {
-              p = fract(p * 0.1031);
-              p += dot(p, p.zyx + 31.32);
-              return fract((p.x + p.y) * p.z);
-          }
-
-          float noise(vec3 x) {
-              vec3 i = floor(x);
-              vec3 f = fract(x);
-              f = f * f * (3.0 - 2.0 * f);
-              return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x),
-                             mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-                         mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x),
-                             mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-          }
 
           // Noise in octaves from waves of big km down to those a pixel of foot km still shows, the rest at their mean
           float fbm(vec3 km, float big, float foot, int most, vec3 seed) {
@@ -194,7 +242,7 @@ final class Planetfall implements Disposable {
                   if (i >= most) {
                       break;
                   }
-                  float shown = smoothstep(foot * 1.2, foot * 3.0, wave);
+                  float shown = smoothstep(foot * 0.9, foot * 2.2, wave);
                   if (shown <= 0.0) {
                       break;
                   }
@@ -207,11 +255,98 @@ final class Planetfall implements Disposable {
               return (sum + 0.5 * (total - used)) / total;
           }
 
-          float height(vec3 at, float foot) {
-              float h = fbm(at, 3200.0, foot, 22, u_seed);
+          // Mountain crests: sharp where the noise crosses its mean, each octave strongest on the crests of the last
+          float ridges(vec3 km, float big, float foot, int most, vec3 seed) {
+              vec3 q = km / big;
+              float sum = 0.0;
+              float amp = 0.5;
+              float wave = big;
+              float weight = 1.0;
+              for (int i = 0; i < 12; i++) {
+                  if (i >= most) {
+                      break;
+                  }
+                  float shown = smoothstep(foot * 0.9, foot * 2.2, wave);
+                  if (shown <= 0.0) {
+                      break;
+                  }
+                  float crest = 1.0 - abs(gradient(q + seed) * 1.6);
+                  crest *= crest * weight;
+                  weight = clamp(crest * 1.6, 0.0, 1.0);
+                  sum += amp * crest * shown;
+                  amp *= 0.5;
+                  wave *= 0.5;
+                  q = TURN * q * 2.0;
+              }
+              return sum;
+          }
+
+          float seaLevel() {
+              return mix(0.386, 0.65, u_water);
+          }
+
+          // Where the continents' noise is read for a point: swirled, so coasts curl rather than blot
+          vec3 warped(vec3 at, float foot) {
+              vec3 swirl = vec3(fbm(at, 2400.0, foot, 4, u_seed + 11.0), fbm(at, 2400.0, foot, 4, u_seed + 23.0),
+                    fbm(at, 2400.0, foot, 4, u_seed + 37.0)) - 0.5;
+              return at + swirl * 1100.0;
+          }
+
+          // The height at at, p being where its noise is read
+          float height(vec3 p, vec3 at, float foot) {
+              float h = fbm(p, 3200.0, foot, 22, u_seed);
+              float sea = seaLevel();
+              float inland = smoothstep(sea + 0.01, sea + 0.12, h);
+              float range = smoothstep(0.35, 0.7, fbm(p, 1500.0, foot, 3, u_seed.zxy + 51.0));
+              h += inland * range * ridges(p, 420.0, foot, 9, u_seed.yzx + 7.0) * 0.16;
               // The landing zone stands on low plains a little above the sea
-              float sea = mix(0.36, 0.66, u_water);
-              return mix(h, sea + 0.05 + (h - 0.5) * 0.14, exp(-dot(at, at) / (700.0 * 700.0)));
+              return mix(h, sea + 0.04 + (h - 0.5) * 0.12, exp(-dot(at, at) / (700.0 * 700.0)));
+          }
+
+          // The deck's noise, as fbm over 1400 km, given up as clear once the octaves left could not lift it to cover
+          float deck(vec3 km, float foot, float cover) {
+              vec3 q = km / 1400.0;
+              vec3 seed = u_seed.yzx + 5.0;
+              float sum = 0.0;
+              float amp = 0.5;
+              float wave = 1400.0;
+              float total = 1.0 - pow(0.5, 12.0);
+              float used = 0.0;
+              for (int i = 0; i < 12; i++) {
+                  float shown = smoothstep(foot * 0.9, foot * 2.2, wave);
+                  if (shown <= 0.0) {
+                      break;
+                  }
+                  sum += amp * mix(0.5, noise(q + seed), shown);
+                  used += amp;
+                  // The octaves left seldom all peak together, so most of their reach is enough
+                  if (sum + (total - used) * 0.6 < cover * total) {
+                      return 0.0;
+                  }
+                  amp *= 0.5;
+                  wave *= 0.5;
+                  q = TURN * q * 2.0;
+              }
+              return (sum + 0.5 * (total - used)) / total;
+          }
+
+          // The cloud deck's cover at p, 0 to 1, drifting on the wind
+          float cloud(vec3 p, float foot) {
+              float cover = mix(0.6, 0.47, u_water);
+              vec3 q = p + vec3(u_time * 0.4, 0.0, 0.0);
+              vec3 swirl = vec3(fbm(q, 900.0, foot, 3, u_seed.yzx + 71.0), fbm(q, 900.0, foot, 3, u_seed.zxy + 83.0),
+                    0.5) - 0.5;
+              float c = deck(q + swirl * 600.0, foot, cover);
+              float dense = smoothstep(cover, cover + 0.14, c);
+              // Over the landing zone and the way in to it the deck breaks into heaps a few km across, clear between them
+              float away = length(p.xz);
+              // only where a pixel is small enough to show them
+              float broken = (1.0 - smoothstep(400.0, 1200.0, away)) * (1.0 - smoothstep(0.6, 2.5, foot));
+              if (broken > 0.0 && dense > 0.0) {
+                  float heaps = smoothstep(0.42, 0.68, fbm(q, 16.0, foot, 7, u_seed.zxy + 91.0));
+                  dense *= mix(1.0, heaps, broken);
+              }
+              return dense;
           }
 
           vec2 hexAt(vec2 p, float size) {
@@ -237,21 +372,23 @@ final class Planetfall implements Disposable {
               float d = max(abs(local.y), max(abs(dot(local, vec2(0.8660254, 0.5))),
                     abs(dot(local, vec2(0.8660254, -0.5)))));
               float w = max(length(fwidth(p)) / size * 0.75, 1e-5);
-              float line = 1.0 - smoothstep(0.4 * w, 1.4 * w, 0.8660254 - d);
+              // Lines closer than a few pixels apart, far off along the ground, fade rather than shimmer
+              float line = (1.0 - smoothstep(0.4 * w, 1.4 * w, 0.8660254 - d)) * (1.0 - smoothstep(0.25, 0.6, w));
               float away = length(p);
               float locked = 1.0 - smoothstep(u_front - 40.0, u_front, away);
               float front = exp(-pow((away - u_front) / 30.0, 2.0));
               float edge = 1.0 - smoothstep(520.0, 760.0, away);
-              vec3 colour = GREEN * (line * (0.45 * locked + 1.1 * front) + front * 0.04) * edge * u_grid;
+              vec3 colour = GREEN * (line * (0.16 * locked + 0.8 * front) + front * 0.03) * edge * u_grid;
               float pulse = fract(u_time * 0.6);
               float ring = exp(-pow((away - 66.0) / max(w * size, 1.2), 2.0))
                     + 0.6 * (1.0 - pulse) * exp(-pow((away - 66.0 * (1.0 + pulse * 1.6)) / max(w * size, 1.5), 2.0));
               return colour + AMBER * ring * u_ring;
           }
 
-          vec3 ground(vec3 at, vec3 n, vec3 ray, float foot, float t) {
-              float h = height(at, foot);
-              float sea = mix(0.36, 0.66, u_water);
+          vec3 ground(vec3 at, vec3 n, vec3 ray, float foot) {
+              vec3 p = warped(at, foot);
+              float h = height(p, at, foot);
+              float sea = seaLevel();
               vec3 climate = normalize(vec3(0.0, 0.5, 0.8660254));
               float lat = asin(clamp(dot(n, climate), -1.0, 1.0));
               float wet = fbm(at, 1800.0, foot, 6, u_seed.zxy + 17.0);
@@ -264,7 +401,6 @@ final class Planetfall implements Disposable {
                   colour = mix(vec3(0.03, 0.13, 0.17), vec3(0.008, 0.03, 0.07), deep);
                   colour = mix(colour, vec3(0.75, 0.8, 0.85), smoothstep(-6.0, -14.0, warmth));
               } else {
-                  vec3 grass = vec3(0.12, 0.17, 0.06);
                   vec3 forest = vec3(0.04, 0.08, 0.03);
                   vec3 scrub = vec3(0.24, 0.2, 0.1);
                   vec3 sand = vec3(0.42, 0.32, 0.19);
@@ -288,15 +424,50 @@ final class Planetfall implements Disposable {
                   colour *= 0.9 + 0.2 * noise(at / max(foot * 6.0, 0.004) + u_seed);
                   colour = mix(colour, sand * 1.2, (1.0 - smoothstep(0.0, 0.006, above)) * 0.6);
               }
+              // Up close: bare earth and grass in patches tens of metres across, tufts and stones metres across
+              float near = water < 0.5 ? 1.0 - smoothstep(0.003, 0.02, foot) : 0.0;
+              if (near > 0.0) {
+                  float patches = fbm(at, 0.09, foot, 7, u_seed.yzx + 5.0);
+                  float tufts = fbm(at, 0.006, foot, 4, u_seed.zxy + 9.0);
+                  vec3 close = mix(colour, vec3(0.2, 0.15, 0.1), smoothstep(0.5, 0.68, patches));
+                  close = mix(close, vec3(0.33, 0.3, 0.16), smoothstep(0.55, 0.75, tufts) * 0.5);
+                  colour = mix(colour, close * (0.7 + 0.6 * tufts), near);
+              }
+              // The relief, and up close the ground's own bumps metres high, tilt the light. Their slope comes from how
+              // the rise changes to the next pixel over, which costs far less than reading the height twice more.
+              float bumps = near > 0.0 ? fbm(at, 0.04, foot, 6, u_seed + 3.0) * 0.006 * near : 0.0;
+              float rise = h * RELIEF + bumps;
+              vec3 stepX = dFdx(at);
+              vec3 stepY = dFdy(at);
+              float riseX = dFdx(rise);
+              float riseY = dFdy(rise);
+              vec3 lean = n;
+              vec3 sideX = cross(stepY, n);
+              vec3 sideY = cross(n, stepX);
+              float spread = dot(stepX, sideX);
+              if (water < 0.5 && abs(spread) > 1e-14) {
+                  vec3 slope = sign(spread) * (riseX * sideX + riseY * sideY) / abs(spread);
+                  // Where a pixel's neighbour is sky, not ground, the slope is meaningless: it is held to a steep one
+                  float steep = length(slope);
+                  lean = normalize(n - slope * min(1.0, 4.0 / max(steep, 1e-6)));
+              }
               float light = dot(n, u_sun);
               float day = smoothstep(-0.06, 0.2, light);
-              // Hills lit from the sun's side: the height a little toward it against the height here
-              vec3 toward = normalize(u_sun - n * light);
-              float nudge = max(foot * 2.0, 0.004);
-              float slope = (height(at + toward * nudge, foot) - h) / nudge;
-              float shade = water > 0.5 ? 1.0 : clamp(1.0 + slope * 150.0, 0.4, 1.6);
-              vec3 lit = colour * (max(light, 0.0) * 1.6 * shade + 0.015);
+              float sun = max(dot(lean, u_sun), 0.0) * smoothstep(-0.04, 0.1, light);
+              // The clouds' shadows, where the sun's ray from here crosses their deck
+              sun *= 1.0 - 0.65 * cloud(at + u_sun * (CLOUDS / max(light, 0.2)), max(foot, 3.0));
+              // The DropShip's, stretched away from the low sun
+              if (u_shadowSize > 0.0) {
+                  vec2 off = (at - u_shadow).xz;
+                  vec2 away = normalize(u_sun.xz);
+                  vec2 squeezed = vec2(dot(off, away) * u_sun.y, dot(off, vec2(-away.y, away.x)));
+                  sun *= mix(0.22, 1.0, smoothstep(0.65, 1.05, length(squeezed) / u_shadowSize));
+              }
+              vec3 sky = vec3(0.5, 0.62, 0.85) * 0.14 * day * (0.5 + 0.5 * dot(lean, n));
+              vec3 lit = colour * (sun * 1.7 + sky + 0.012);
               if (water > 0.5) {
+                  float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(n, -ray), 0.0), 5.0);
+                  lit = mix(lit, HAZE * 0.55 * day, fresnel * 0.8);
                   float glint = pow(max(dot(reflect(ray, n), u_sun), 0.0), 180.0);
                   lit += vec3(1.0, 0.92, 0.75) * glint * 1.4 * day;
               }
@@ -305,7 +476,31 @@ final class Planetfall implements Disposable {
                         * smoothstep(0.55, 0.75, noise(at / 300.0 + u_seed));
                   lit += vec3(1.0, 0.62, 0.28) * cities * (1.0 - day) * 0.9 * u_lit;
               }
+              // The engines' fire on the ground under the ship
+              if (u_flamePower > 0.0) {
+                  vec3 to = u_flame - at;
+                  float d2 = dot(to, to);
+                  lit += colour * vec3(1.0, 0.58, 0.28) * u_flamePower * 0.02 / (d2 + 0.0006)
+                        * max(dot(lean, to * inversesqrt(d2 + 1e-9)), 0.0);
+              }
               return lit;
+          }
+
+          // The sky along a ray that misses the ground: blue overhead, white haze along the horizon, black from high up
+          vec3 skyGlow(vec3 oc, vec3 ray, float b, out float bright) {
+              float tc = max(-b, 0.0);
+              vec3 closest = oc + ray * tc;
+              float rc = length(closest);
+              vec3 up = closest / rc;
+              float air = exp(-max(rc - u_radius, 0.0) / SCALE_HEIGHT) * SCALE_HEIGHT
+                    / max(dot(up, ray), sqrt(SCALE_HEIGHT / (2.0 * u_radius)));
+              float sunOn = smoothstep(-0.3, 0.3, dot(up, u_sun));
+              float glow = 1.0 - exp(-air * 0.09);
+              vec3 tint = mix(SKY, HAZE, 1.0 - exp(-air * 0.012));
+              tint = mix(vec3(1.0, 0.45, 0.2), tint, smoothstep(-0.1, 0.35, dot(up, u_sun)));
+              float toward = max(dot(ray, u_sun), 0.0);
+              bright = glow * sunOn;
+              return (tint * 1.1 + vec3(1.0, 0.9, 0.75) * pow(toward, 10.0) * 0.5) * bright;
           }
 
           void main() {
@@ -315,69 +510,76 @@ final class Planetfall implements Disposable {
               float b = dot(oc, ray);
               float c = u_high * (2.0 * u_radius + u_high);
               float disc = b * b - c;
-              vec3 colour = vec3(0.0);
-              float glowAt = 0.0;
-              bool hit = disc > 0.0 && -b - sqrt(disc) > 0.0;
-              if (hit) {
+              vec3 colour;
+              if (disc > 0.0 && -b - sqrt(disc) > 0.0) {
                   float t = -b - sqrt(disc);
                   vec3 at = u_eye + ray * t;
                   vec3 n = normalize(at - centre);
                   float mu = max(dot(n, -ray), 0.02);
                   float foot = max(t * u_pixel / mu, 0.0006);
-                  colour = ground(at, n, ray, foot, t);
+                  colour = ground(at, n, ray, foot);
                   if (u_grid > 0.0 || u_ring > 0.0) {
                       colour += grid(at.xz * 1000.0);
                   }
                   if (u_high > CLOUDS) {
                       float tc = -b - sqrt(max(b * b - (u_high - CLOUDS) * (2.0 * u_radius + u_high + CLOUDS), 0.0));
                       vec3 cat = u_eye + ray * tc;
+                      vec3 cn = normalize(cat - centre);
                       float cloudFoot = max(tc * u_pixel / mu, 0.0006);
-                      float cover = mix(0.62, 0.48, u_water);
-                      float cloud = fbm(cat + vec3(u_time * 0.4, 0.0, 0.0), 1400.0, cloudFoot, 9, u_seed.yzx + 5.0);
-                      float dense = smoothstep(cover, cover + 0.2, cloud) * 0.92;
-                      float sunOn = max(dot(n, u_sun), 0.0);
-                      colour = mix(colour, vec3(0.9, 0.92, 0.95) * (sunOn * 1.5 + 0.02), dense);
+                      float dense = cloud(cat, cloudFoot);
+                      if (dense > 0.0) {
+                          float light = dot(cn, u_sun);
+                          // Where the deck runs thicker toward the sun, the cloud stands in its own shade
+                          vec3 toward = normalize(u_sun - cn * light + vec3(1e-5));
+                          float lee = cloud(cat + toward * 4.0, max(cloudFoot, 1.5));
+                          float shade = 1.0 - 0.5 * clamp(lee - dense * 0.4, 0.0, 1.0);
+                          vec3 lit = vec3(0.93, 0.94, 0.96) * (max(light, 0.0) * 1.55 * shade + 0.025)
+                                + vec3(0.5, 0.62, 0.85) * 0.12 * smoothstep(-0.06, 0.2, light);
+                          colour = mix(colour, lit, dense * 0.95);
+                      }
                   }
-                  float column = clamp(u_high / 90.0, 0.0, 1.0);
-                  float haze = 1.0 - exp(-0.22 * column / mu);
+                  // The air between, the more of it the longer and lower the ray runs through it
+                  float air = min(SCALE_HEIGHT * (1.0 - exp(-u_high / SCALE_HEIGHT)) / max(mu, 0.035), t);
                   float sunOn = smoothstep(-0.25, 0.4, dot(n, u_sun));
-                  colour = mix(colour, SKY * 0.7 * sunOn, haze);
-                  glowAt = (1.0 - mu) * (1.0 - mu);
-                  colour += SKY * pow(1.0 - mu, 6.0) * 0.5 * sunOn * column;
+                  colour = mix(colour, mix(SKY * 0.75, HAZE, 0.45) * sunOn, 1.0 - exp(-air * 0.024));
               } else {
-                  float tc = max(-b, 0.0);
-                  float miss = sqrt(max(dot(oc, oc) - tc * tc, 0.0)) - u_radius;
-                  vec3 closest = normalize(oc + ray * tc);
-                  float sunOn = smoothstep(-0.35, 0.35, dot(closest, u_sun));
-                  float rim = exp(-max(miss, 0.0) / 55.0);
-                  vec3 dusk = mix(vec3(1.0, 0.45, 0.2), SKY, smoothstep(-0.1, 0.35, dot(closest, u_sun)));
-                  colour = dusk * rim * 1.1 * sunOn;
+                  float bright;
+                  colour = skyGlow(oc, ray, b, bright);
+                  if (u_high < CLOUDS) {
+                      // The deck seen from under it, fading into the haze far off
+                      float rc = u_radius + CLOUDS;
+                      float tc = -b + sqrt(max(b * b - (dot(oc, oc) - rc * rc), 0.0));
+                      vec3 cat = u_eye + ray * tc;
+                      float dense = cloud(cat, max(tc * u_pixel, 0.0006)) * exp(-tc / 260.0);
+                      if (dense > 0.0) {
+                          float light = dot(normalize(cat - centre), u_sun);
+                          vec3 under = vec3(0.86, 0.88, 0.92) * (mix(1.7, 0.85, dense) * max(light, 0.0) + 0.16);
+                          colour = mix(colour, under, dense);
+                          bright = max(bright, dense);
+                      }
+                  }
+                  if (u_high < 1.0) {
+                      // Hills far off along the horizon, two ranges, the farther paler in the haze
+                      float rise = dot(ray, normalize(oc));
+                      float bearing = atan(ray.x, ray.z);
+                      for (int i = 0; i < 2; i++) {
+                          float far = 1.0 - float(i);
+                          float line = (0.006 + 0.018 * fbm(vec3(cos(bearing), sin(bearing), far * 3.0) * (3.0 - far),
+                                1.0, 0.001, 6, u_seed + far * 13.0)) * (1.0 - far * 0.45);
+                          if (rise < line) {
+                              vec3 hill = mix(vec3(0.09, 0.1, 0.08), HAZE * 0.62, 0.62 - far * 0.22);
+                              colour = mix(colour, hill * smoothstep(-0.25, 0.4, dot(normalize(oc), u_sun)),
+                                    smoothstep(line, line - 0.0015, rise));
+                          }
+                      }
+                  }
                   vec3 cell = ray * 420.0;
                   vec3 f = fract(cell) - 0.5;
                   float star = step(0.993, hash(floor(cell) + 7.0)) * exp(-dot(f, f) * 30.0);
-                  colour += vec3(0.85, 0.9, 1.0) * star * hash(floor(cell) + 3.0) * (1.0 - rim);
+                  colour += vec3(0.85, 0.9, 1.0) * star * hash(floor(cell) + 3.0) * (1.0 - clamp(bright * 3.0, 0.0, 1.0));
                   float s = max(dot(ray, u_sun), 0.0);
-                  colour += vec3(1.0, 0.95, 0.85) * (pow(s, 3000.0) * 12.0 + pow(s, 60.0) * 0.12);
+                  colour += vec3(1.0, 0.95, 0.85) * (pow(s, 3000.0) * 12.0 + pow(s, 60.0) * 0.12 * (1.0 - bright));
               }
-              // The plasma streaming past the camera from round the ship, and the heat at the screen's edges
-              if (u_streaks > 0.0) {
-                  vec2 from = (v_device - u_focus) * vec2(u_lens.x / u_lens.y, 1.0);
-                  float angle = atan(from.y, from.x);
-                  float lane = floor(angle * 46.0);
-                  float speed = 1.6 + hash(vec3(lane, 1.0, 2.0)) * 2.4;
-                  float r = length(from);
-                  float dash = fract(r * 0.9 - u_time * speed + hash(vec3(lane, 4.0, 1.0)));
-                  float across = abs(fract(angle * 46.0) - 0.5);
-                  float streak = smoothstep(0.9, 1.0, dash) * smoothstep(0.26, 0.0, across)
-                        * smoothstep(0.12, 0.6, r) * step(0.62, hash(vec3(lane, 9.0, u_seed.x)));
-                  vec3 plasma = mix(vec3(1.0, 0.42, 0.12), vec3(1.0, 0.86, 0.66), dash);
-                  colour += plasma * streak * u_streaks * 0.8;
-                  float edge = smoothstep(0.55, 1.45, length(v_device));
-                  colour += vec3(1.0, 0.38, 0.1) * edge * u_streaks * 0.35;
-                  colour += vec3(1.0, 0.5, 0.2) * exp(-r * 3.5) * u_streaks * 0.25;
-              }
-              colour += vec3(1.0, 0.55, 0.25) * u_glow * exp(-length((v_device - u_focus)
-                    * vec2(u_lens.x / u_lens.y, 1.0)) * 7.0);
               if (u_fog > 0.0) {
                   float wisps = noise(vec3(v_device * 3.0, u_time * 0.7)) * 0.6 + 0.4;
                   colour = mix(colour, vec3(0.8, 0.83, 0.86) * 0.85, clamp(u_fog * wisps * 1.25, 0.0, 1.0));
@@ -412,7 +614,7 @@ final class Planetfall implements Disposable {
           }
           """;
 
-    /** The DropShip: its painted plates in the sun and the world's light, plasma and engines below it. */
+    /** The DropShip: its painted plates in the sun and the world's light, its heat shield glowing, engines below. */
     private static final String SHIP_FRAGMENT = """
           #version 330 core
           in vec3 v_local;
@@ -428,14 +630,17 @@ final class Planetfall implements Disposable {
           uniform float u_roughness;
           uniform vec3 u_sun;
           uniform vec3 u_axis;
+          uniform vec3 u_travel;
           uniform vec3 u_bounce;
           uniform float u_plasma;
+          uniform float u_heat;
           uniform float u_engine;
           uniform float u_fog;
           uniform float u_alpha;
           uniform float u_time;
           uniform float u_low;
           out vec4 fragColor;
+          """ + FIRE + """
 
           // The normal map's tilt, in a frame built from how the surface and its texture change across the pixel
           vec3 relief(vec3 n) {
@@ -463,7 +668,8 @@ final class Planetfall implements Disposable {
               }
               n = relief(n);
               vec3 view = normalize(-v_world);
-              vec3 albedo = pow(texture(u_base, v_uv).rgb * u_baseFactor.rgb, vec3(2.2));
+              vec3 paint = texture(u_base, v_uv).rgb * u_baseFactor.rgb;
+              vec3 albedo = pow(paint, vec3(2.2));
               vec3 surface = texture(u_metalRough, v_uv).rgb;
               float metal = surface.b * u_metallic;
               float rough = clamp(surface.g * u_roughness, 0.12, 1.0);
@@ -481,11 +687,14 @@ final class Planetfall implements Disposable {
               vec3 mirrored = u_bounce * 4.0 * (0.25 + 0.75 * below) + vec3(0.02, 0.03, 0.05);
               colour += tint * gloss * sun * 0.5 + tint * mirrored * (1.0 - rough * 0.6);
               colour += vec3(0.3, 0.45, 0.7) * rim * 0.12 + u_emissive;
-              float around = atan(v_local.z, v_local.x) * 3.0;
-              float heat = smoothstep(-0.25, 0.85, dot(n, -u_axis));
-              float flicker = 0.85 + 0.15 * sin(u_time * 31.0 + v_local.y * 0.7 + around * 2.0);
-              vec3 plasma = mix(vec3(1.0, 0.3, 0.06), vec3(1.0, 0.82, 0.55), heat * heat);
-              colour += plasma * u_plasma * (heat * 1.6 + rim * 1.2) * flicker;
+              // The face turned into the air glows, dull red toward white, its plates and seams unevenly; the
+              // sheath's light washes over the rest
+              float facing = dot(n, u_travel);
+              float flicker = 0.85 + 0.15 * sin(u_time * 31.0 + v_local.y * 0.7 + atan(v_local.z, v_local.x) * 6.0);
+              float grain = 0.7 + 0.6 * dot(paint, vec3(0.33));
+              colour += fire(u_heat * smoothstep(0.15, 0.95, facing) * grain) * 2.4 * flicker;
+              vec3 sheath = vec3(1.0, 0.42, 0.16) * u_plasma * flicker;
+              colour += diffuse * sheath * (0.08 + 1.2 * max(facing, 0.0)) + sheath * rim * 0.4;
               float base = 1.0 - smoothstep(u_low, u_low + 9.0, v_local.y);
               colour += vec3(1.0, 0.7, 0.4) * base * u_engine * (0.6 + 0.4 * below);
               colour = mix(colour, vec3(0.65, 0.68, 0.7), u_fog);
@@ -495,35 +704,186 @@ final class Planetfall implements Disposable {
           }
           """;
 
-    private static final String GLOW_VERTEX = """
+    /**
+     * The air about the ship, marched through from the camera: the plasma sheath of the entry (a shock standing off
+     * the heat shield, a wake streaming back from it), the engines' plume, and the dust it raises off the ground. In
+     * the ship's space, metres round the camera; the hull and the ground stop the march.
+     */
+    private static final String AIR_FRAGMENT = """
           #version 330 core
-          in vec3 a_position;
-          uniform mat4 u_projView;
-          uniform vec3 u_centre;
+          in vec2 v_device;
           uniform vec3 u_right;
           uniform vec3 u_up;
-          uniform vec2 u_size;
-          out vec2 v_at;
+          uniform vec3 u_ahead;
+          uniform vec2 u_lens;
+          uniform vec3 u_centre;
+          uniform vec3 u_axis;
+          uniform vec3 u_travel;
+          uniform float u_size;
+          uniform float u_nozzle;
+          uniform float u_sheath;
+          uniform float u_thrust;
+          uniform float u_dust;
+          uniform float u_spread;
+          uniform vec3 u_ground;
+          uniform float u_floor;
+          uniform vec3 u_bounds;
+          uniform float u_reach;
+          uniform vec3 u_sun;
+          uniform float u_time;
+          uniform float u_alpha;
+          out vec4 fragColor;
+          """ + NOISE + FIRE + """
+
+          const int STEPS = 56;
+
+          // The shock before the heat shield, the hot layer behind it, and the wake cooling as it streams back
+          vec4 sheath(vec3 p) {
+              float r = u_size;
+              float z = dot(p, u_travel);
+              float across = length(p - u_travel * z);
+              if (z > r * 1.6 || -z > r * 14.0 || across > r * 3.4 + max(-z, 0.0) * 0.25) {
+                  return vec4(0.0);
+              }
+              vec3 flow = (p - u_travel * (z * 0.7 - u_time * 120.0)) / r;
+              float churn = gradient(flow * 1.6) + 0.5 * gradient(flow * 3.4 + 7.0);
+              float front = r * 1.2 - across * across / (r * 2.4) + churn * r * 0.06;
+              float behind = front - z;
+              float shell = exp(-pow(behind / (r * 0.11), 2.0));
+              float layer = smoothstep(-r * 0.02, r * 0.12, behind) * exp(-max(behind, 0.0) / (r * 0.3));
+              float back = exp(-max(-z, 0.0) / (r * 1.4)) * smoothstep(r * 3.2, r * 1.2, across);
+              float hot = layer * back;
+              float trail = max(-z, 0.0);
+              float width = r * (0.8 + 0.16 * trail / r);
+              // Round the travel, the wake runs in streaks peeling off the shield's rim
+              vec3 side = normalize(cross(u_travel, abs(u_travel.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+              vec3 rest = p - u_travel * z;
+              float around = atan(dot(rest, cross(u_travel, side)), dot(rest, side));
+              float lanes = gradient(vec3(cos(around) * 2.6, sin(around) * 2.6, trail / r * 0.5 - u_time * 3.0));
+              float streaks = smoothstep(-0.1, 0.45, lanes) * (0.4 + 0.6 * smoothstep(r * 0.3, r * 1.0, across));
+              float wake = exp(-pow(across / width, 2.0) * 2.2) * smoothstep(-r * 0.2, r * 0.6, -z)
+                    * exp(-trail / (r * 3.5)) * max(0.4 + 0.9 * churn, 0.0) * streaks;
+              // Hottest in the layer on the shield, a faint pink at the shock, cooling to red down the wake
+              vec3 light = fire(clamp(hot * 0.7, 0.0, 0.7)) * hot + vec3(1.0, 0.38, 0.5) * shell * back * 0.12
+                    + fire(0.28 + 0.3 * exp(-trail / (r * 1.5))) * wake * 0.6;
+              return vec4(light * 0.016, (hot + wake * 0.5) * 0.004) * u_sheath;
+          }
+
+          // The engines' plume: a blue-white core in shock diamonds inside an orange flame, below the nozzles
+          vec3 plume(vec3 p) {
+              float r = u_size;
+              float z = -dot(p, u_axis) - u_nozzle;
+              if (z < -r * 0.2) {
+                  return vec3(0.0);
+              }
+              float across = length(p - u_axis * dot(p, u_axis));
+              float down = max(z, 0.0);
+              if (across > r * 0.9 + down * 0.4 || down > r * 7.0) {
+                  return vec3(0.0);
+              }
+              float core = exp(-pow(across / (r * 0.12 + down * 0.03), 2.0)) * exp(-down / (r * 1.1));
+              float body = exp(-pow(across / (r * 0.26 + down * 0.12), 2.0)) * exp(-down / (r * 1.4));
+              float diamonds = 0.75 + 0.25 * cos(down / r * 14.0);
+              float flicker = 0.8 + 0.5 * gradient(p * 0.08 + u_axis * u_time * 9.0);
+              vec3 light = vec3(0.75, 0.85, 1.0) * core * diamonds * 3.0 + vec3(1.0, 0.5, 0.18) * body * flicker * 0.8;
+              return light * u_thrust * 0.07 * smoothstep(-r * 0.2, 0.0, z);
+          }
+
           void main() {
-              v_at = a_position.xy;
-              vec3 p = u_centre + u_right * a_position.x * u_size.x + u_up * a_position.y * u_size.y;
-              gl_Position = u_projView * vec4(p, 1.0);
+              vec3 ray = normalize(u_ahead + u_right * v_device.x * u_lens.x + u_up * v_device.y * u_lens.y);
+              float b = dot(u_bounds, ray);
+              float disc = b * b - dot(u_bounds, u_bounds) + u_reach * u_reach;
+              if (disc <= 0.0) {
+                  discard;
+              }
+              float t0 = max(b - sqrt(disc), 0.5);
+              float t1 = b + sqrt(disc);
+              // The hull, a squat spheroid, hides what's behind it
+              vec3 from = -u_centre;
+              float squash = 1.0 / 0.8 - 1.0;
+              vec3 o = from + u_axis * dot(from, u_axis) * squash;
+              vec3 d = ray + u_axis * dot(ray, u_axis) * squash;
+              float hb = dot(o, d);
+              float hd = hb * hb - dot(d, d) * (dot(o, o) - u_size * u_size * 0.81);
+              if (hd > 0.0) {
+                  float hit = (-hb - sqrt(hd)) / dot(d, d);
+                  if (hit > 0.0) {
+                      t1 = min(t1, hit);
+                  }
+              }
+              float fall = dot(ray, u_ground);
+              if (fall < 0.0) {
+                  t1 = min(t1, u_floor / fall);
+              }
+              if (t1 <= t0) {
+                  discard;
+              }
+              float dt = (t1 - t0) / float(STEPS);
+              float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+              vec3 under = u_centre - u_ground * (dot(u_centre, u_ground) - u_floor);
+              vec3 light = vec3(0.0);
+              vec3 dusty = vec3(0.0);
+              float clear = 1.0;
+              for (int i = 0; i < STEPS; i++) {
+                  vec3 q = ray * (t0 + (float(i) + jitter) * dt);
+                  vec3 p = q - u_centre;
+                  vec3 glow = vec3(0.0);
+                  float fade = 0.0;
+                  if (u_sheath > 0.0) {
+                      vec4 air = sheath(p);
+                      glow += air.rgb;
+                      fade += air.a;
+                  }
+                  if (u_thrust > 0.0) {
+                      glow += plume(p);
+                  }
+                  light += clear * glow * dt;
+                  clear *= exp(-fade * dt);
+                  if (u_dust > 0.0) {
+                      // Dust thrown off the ground, rolling out in a ring, lit by the sun and the engines
+                      float high = dot(q, u_ground) - u_floor;
+                      vec3 level = q - u_ground * dot(q, u_ground) - (under - u_ground * dot(under, u_ground));
+                      float outward = length(level);
+                      float front = (outward - u_spread) / (u_size * 0.9);
+                      float ring = exp(-front * front) + 0.35 * smoothstep(u_spread, u_spread * 0.4, outward);
+                      float tall = u_size * (0.18 + 0.45 * u_dust) * (0.5 + smoothstep(0.0, u_spread, outward));
+                      // Held within a few of its heights and widths, inside the bounds the march runs in
+                      float reach = u_dust * ring * exp(-max(high, 0.0) / tall) * smoothstep(tall * 3.5, tall * 2.0, high)
+                            * smoothstep(u_spread + u_size * 2.1, u_spread + u_size * 1.6, outward);
+                      if (reach < 0.003) {
+                          continue;
+                      }
+                      vec3 roll = q * 0.045 - normalize(level + vec3(1e-4)) * u_time * 0.9 - u_ground * u_time * 0.3;
+                      float puff = max(0.55 + 0.9 * gradient(roll) + 0.45 * gradient(q * 0.11 + 3.0), 0.0);
+                      float dense = reach * puff * 0.07;
+                      if (dense > 0.0) {
+                          float a = 1.0 - exp(-dense * dt);
+                          vec3 lit = vec3(0.55, 0.5, 0.42) * (0.75 * max(dot(u_ground, u_sun), 0.0) + 0.2)
+                                + vec3(1.0, 0.55, 0.25) * u_thrust * 2.0 * exp(-outward / (u_size * 1.5))
+                                * exp(-max(high, 0.0) / u_size);
+                          dusty += clear * a * lit;
+                          clear *= 1.0 - a;
+                      }
+                  }
+              }
+              // The glow adds its light; the dust covers what is behind it, so its colour is put in the screen's gamma
+              // before it is weighed by how much it covers, or thin dust would show as a pale haze
+              float covered = 1.0 - clear;
+              vec3 glow = pow(max(light / (1.0 + light * 0.35), 0.0), vec3(1.0 / 2.2));
+              vec3 dust = dusty / max(covered, 1e-4);
+              dust = pow(max(dust / (1.0 + dust * 0.35), 0.0), vec3(1.0 / 2.2)) * covered;
+              fragColor = vec4(glow + dust, covered) * u_alpha;
           }
           """;
 
-    /** A soft glow about the ship: the plasma's bow under it, or its engines' fire. */
-    private static final String GLOW_FRAGMENT = """
+    /** The air, drawn at a lower resolution, laid over the screen; its colour is premultiplied by its alpha. */
+    private static final String COMPOSE_FRAGMENT = """
           #version 330 core
-          in vec2 v_at;
-          uniform vec3 u_colour;
-          uniform float u_power;
-          uniform float u_time;
+          in vec2 v_device;
+          uniform sampler2D u_air;
           out vec4 fragColor;
           void main() {
-              float r = length(v_at);
-              float flicker = 0.9 + 0.1 * sin(u_time * 43.0 + atan(v_at.y, v_at.x) * 5.0);
-              float glow = exp(-r * r * 4.0) * flicker + exp(-r * 9.0) * 0.6;
-              fragColor = vec4(u_colour * glow * u_power, 1.0);
+              fragColor = texture(u_air, v_device * 0.5 + 0.5);
           }
           """;
 
@@ -555,12 +915,25 @@ final class Planetfall implements Disposable {
     private final Vector3 ahead = new Vector3();
     private final Vector3 radial = new Vector3();
     private final Vector3 shipAt = new Vector3();
+    /** The ship's top, its heading through the air, its place in the landing zone's km, and its turn about its top. */
+    private final Vector3 axis = new Vector3();
+    private final Vector3 travel = new Vector3();
+    private final Vector3 shipKm = new Vector3();
+    private float roll;
+    private float fov = FIELD_OF_VIEW;
+    /** The ship model's middle and scale to metres, and how far its feet are below its middle in metres. */
+    private final Vector3 middle = new Vector3();
+    private float shipScale = 1;
+    private float shipLow;
 
     private final Matrix4 model = new Matrix4();
     private final Matrix3 turn = new Matrix3();
     private ShaderProgram worldShader;
     private ShaderProgram shipShader;
-    private ShaderProgram glowShader;
+    private ShaderProgram airShader;
+    private ShaderProgram composeShader;
+    /** The air is drawn at half the screen's resolution, then laid over it. */
+    private FrameBuffer airBuffer;
     private ShaderProgram flareShader;
     private Mesh screen;
     private @Nullable GlbProp ship;
@@ -601,16 +974,32 @@ final class Planetfall implements Disposable {
         return CompletableFuture.supplyAsync(() -> GlbProp.read(SHIP));
     }
 
+    /**
+     * Compiles the fall's shaders and lets them go, so the driver has them cached when the fall starts: a first
+     * compile takes most of a second, which shows when the screen opens far less than when the fall starts.
+     */
+    static void warmShaders() {
+        for (String[] stages : new String[][] { { SCREEN_VERTEX, WORLD_FRAGMENT }, { SHIP_VERTEX, SHIP_FRAGMENT },
+                                                { SCREEN_VERTEX, AIR_FRAGMENT }, { SCREEN_VERTEX, COMPOSE_FRAGMENT },
+                                                { SCREEN_VERTEX, FLARE_FRAGMENT } }) {
+            HoloTableView.compile(stages[0], stages[1]).dispose();
+        }
+    }
+
     void create() {
         worldShader = HoloTableView.compile(SCREEN_VERTEX, WORLD_FRAGMENT);
         shipShader = HoloTableView.compile(SHIP_VERTEX, SHIP_FRAGMENT);
-        glowShader = HoloTableView.compile(GLOW_VERTEX, GLOW_FRAGMENT);
+        airShader = HoloTableView.compile(SCREEN_VERTEX, AIR_FRAGMENT);
+        composeShader = HoloTableView.compile(SCREEN_VERTEX, COMPOSE_FRAGMENT);
         flareShader = HoloTableView.compile(SCREEN_VERTEX, FLARE_FRAGMENT);
         screen = new Mesh(true, 4, 6, VertexAttribute.Position());
         screen.setVertices(new float[] { -1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0 });
         screen.setIndices(new short[] { 0, 1, 2, 2, 3, 0 });
         try {
             ship = GlbProp.load(shipRead.join());
+            middle.set(ship.min()).add(ship.max()).scl(0.5f);
+            shipScale = SHIP_BREADTH / Math.max(1e-3f, ship.max().x - ship.min().x);
+            shipLow = (middle.y - ship.min().y) * shipScale;
         } catch (RuntimeException e) {
             LOGGER.warn("No DropShip for the planetfall: {}", e.getMessage());
         }
@@ -628,6 +1017,17 @@ final class Planetfall implements Disposable {
         readoutFont = font(UiTheme.CONDENSED_SEMIBOLD, 17 * px, 0.08f, characters);
         tickFont = font(UiTheme.CONDENSED_MEDIUM, 10.5f * px, 0.08f, characters);
         resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        // The driver finishes a program on its first draw: the air's first comes mid-fall, so it's drawn once now
+        resizeAir();
+        airBuffer.begin();
+        Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);
+        Gdx.gl.glScissor(0, 0, 1, 1);
+        airShader.bind();
+        screen.render(airShader, GL20.GL_TRIANGLES);
+        composeShader.bind();
+        screen.render(composeShader, GL20.GL_TRIANGLES);
+        Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
+        airBuffer.end();
     }
 
     private static BitmapFont font(int instance, float size, float tracking, String characters) {
@@ -747,14 +1147,12 @@ final class Planetfall implements Disposable {
         Gdx.gl.glBlendFuncSeparate(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA, GL20.GL_ZERO, GL20.GL_ONE);
         float alpha = sceneAlpha();
         boolean shipShows = ship != null && clock > SHIP_TIME[0];
-        if (shipShows) {
-            placeShip();
-        }
         if (alpha > 0) {
-            drawWorld(alpha, shipShows);
+            drawWorld(alpha);
         }
         if (shipShows && alpha > 0) {
             drawShip(alpha);
+            drawAir(alpha);
         }
         Gdx.gl.glBlendFuncSeparate(GL20.GL_ONE, GL20.GL_ONE, GL20.GL_ZERO, GL20.GL_ONE);
         float flare = smooth(clock / 0.3f) * (1 - smooth((clock - 0.45f) / 0.55f));
@@ -777,40 +1175,41 @@ final class Planetfall implements Disposable {
         frames.drawEnds();
     }
 
-    private void drawWorld(float alpha, boolean shipShows) {
-        float aspect = width / Math.max(1, height);
-        float lensY = MathUtils.tanDeg(FIELD_OF_VIEW / 2);
-        float plasma = plasma();
-        float fog = (float) Math.exp(-Math.pow((high - CLOUDS) / 1.4f, 2));
-        Vector2 at = new Vector2();
-        if (shipShows) {
-            Vector3 projected = shipCamera.project(new Vector3(shipAt), 0, 0, width, height);
-            at.set(projected.x / width * 2 - 1, projected.y / height * 2 - 1);
-        }
+    /** The camera's basis and lens, shared by the shaders that trace rays from it. */
+    private void setLens(ShaderProgram shader) {
+        float lensY = MathUtils.tanDeg(fov / 2);
+        set(shader, "u_right", right.x, right.y, right.z);
+        set(shader, "u_up", up.x, up.y, up.z);
+        set(shader, "u_ahead", ahead.x, ahead.y, ahead.z);
+        set(shader, "u_lens", lensY * width / Math.max(1, height), lensY);
+        set(shader, "u_sun", SUN.x, SUN.y, SUN.z);
+        set(shader, "u_time", time);
+    }
+
+    private void drawWorld(float alpha) {
+        boolean landing = clock >= ZONE;
         worldShader.bind();
+        setLens(worldShader);
         set(worldShader, "u_eye", eye.x, eye.y, eye.z);
-        set(worldShader, "u_right", right.x, right.y, right.z);
-        set(worldShader, "u_up", up.x, up.y, up.z);
-        set(worldShader, "u_ahead", ahead.x, ahead.y, ahead.z);
-        set(worldShader, "u_lens", lensY * aspect, lensY);
-        set(worldShader, "u_pixel", 2 * lensY / Math.max(1, Gdx.graphics.getBackBufferHeight()));
+        set(worldShader, "u_pixel", 2 * MathUtils.tanDeg(fov / 2) / Math.max(1, Gdx.graphics.getBackBufferHeight()));
         set(worldShader, "u_high", high);
         set(worldShader, "u_radius", ground.radius());
-        set(worldShader, "u_sun", SUN.x, SUN.y, SUN.z);
         long seed = ground.seed();
         set(worldShader, "u_seed", (seed & 0xFF) / 2.7f, ((seed >> 8) & 0xFF) / 2.7f, ((seed >> 16) & 0xFF) / 2.7f);
         set(worldShader, "u_water", MathUtils.clamp(ground.water() / 100, 0, 1));
         set(worldShader, "u_heat", ground.temperature());
         set(worldShader, "u_lit", ground.lit() ? 1 : 0);
-        set(worldShader, "u_time", time);
         set(worldShader, "u_alpha", alpha);
-        set(worldShader, "u_fog", fog);
-        set(worldShader, "u_streaks", plasma * smooth((clock - 4.7f) / 0.8f));
-        set(worldShader, "u_glow", plasma * 0.6f);
-        set(worldShader, "u_focus", at.x, at.y);
-        set(worldShader, "u_grid", smooth((clock - 9.1f) / 0.4f));
-        set(worldShader, "u_front", Math.max(0, (clock - 9.2f) * 640));
-        set(worldShader, "u_ring", smooth((clock - 8.9f) / 0.5f));
+        set(worldShader, "u_fog", fog());
+        set(worldShader, "u_grid", landing ? smooth((clock - 12.6f) / 0.5f) : 0);
+        set(worldShader, "u_front", Math.max(0, (clock - 12.7f) * 520));
+        set(worldShader, "u_ring", landing ? smooth((clock - 12.4f) / 0.5f) : 0);
+        float feet = shipKm.y - shipLow / 1000;
+        set(worldShader, "u_flame", shipKm.x, feet, shipKm.z);
+        set(worldShader, "u_flamePower", landing ? thrust() * (float) Math.exp(-feet / 0.12f) : 0);
+        // The ship's shadow falls along the sun's ray from it to the ground
+        set(worldShader, "u_shadow", shipKm.x - SUN.x * shipKm.y / SUN.y, 0, shipKm.z - SUN.z * shipKm.y / SUN.y);
+        set(worldShader, "u_shadowSize", landing ? SHIP_BREADTH / 2 / 1000 * 0.85f : 0);
         screen.render(worldShader, GL20.GL_TRIANGLES);
     }
 
@@ -819,11 +1218,6 @@ final class Planetfall implements Disposable {
         if (drawn == null) {
             return;
         }
-        float fog = (float) Math.exp(-Math.pow((high - CLOUDS) / 1.4f, 2)) * 0.8f;
-        float plasma = plasma();
-        float engine = 0.7f * bell(clock, 2.55f, 3.45f) + smooth((clock - 8.3f) / 0.7f);
-        Vector3 middle = new Vector3(drawn.min()).add(drawn.max()).scl(0.5f);
-        float shipScale = SHIP_BREADTH / Math.max(1e-3f, drawn.max().x - drawn.min().x);
         Gdx.gl.glDepthMask(true);
         Gdx.gl.glClear(GL20.GL_DEPTH_BUFFER_BIT);
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
@@ -835,41 +1229,93 @@ final class Planetfall implements Disposable {
         set(shipShader, "u_scale", shipScale);
         set(shipShader, "u_sun", SUN.x, SUN.y, SUN.z);
         set(shipShader, "u_axis", radial.x, radial.y, radial.z);
+        set(shipShader, "u_travel", travel.x, travel.y, travel.z);
         set(shipShader, "u_bounce", 0.05f, 0.08f, 0.12f);
-        set(shipShader, "u_plasma", plasma);
-        set(shipShader, "u_engine", engine);
-        set(shipShader, "u_fog", fog);
+        set(shipShader, "u_plasma", sheath());
+        set(shipShader, "u_heat", hullHeat());
+        set(shipShader, "u_engine", thrust());
+        set(shipShader, "u_fog", fog() * 0.8f);
         set(shipShader, "u_alpha", alpha);
         set(shipShader, "u_time", time);
-        set(shipShader, "u_low", (drawn.min().y - middle.y) * shipScale);
+        set(shipShader, "u_low", -shipLow);
         drawn.draw(shipShader, Map.of());
         Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
         Gdx.gl.glDepthMask(false);
-        Gdx.gl.glBlendFuncSeparate(GL20.GL_ONE, GL20.GL_ONE, GL20.GL_ZERO, GL20.GL_ONE);
-        float size = SHIP_BREADTH;
-        if (plasma > 0) {
-            glow(new Vector3(radial).scl(-size * 0.42f).add(shipAt), size * 1.05f, size * 0.8f,
-                  new Vector3(1.0f, 0.5f, 0.2f), plasma * alpha * (1 - fog));
-        }
-        if (engine > 0) {
-            glow(new Vector3(radial).scl(-size * 0.55f).add(shipAt), size * 0.75f, size * 0.75f,
-                  new Vector3(1.0f, 0.72f, 0.45f), engine * alpha * (1 - fog));
-        }
-        Gdx.gl.glBlendFuncSeparate(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA, GL20.GL_ZERO, GL20.GL_ONE);
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
     }
 
-    private void glow(Vector3 centre, float across, float tall, Vector3 colour, float power) {
-        glowShader.bind();
-        glowShader.setUniformMatrix("u_projView", shipCamera.combined);
-        set(glowShader, "u_centre", centre.x, centre.y, centre.z);
-        set(glowShader, "u_right", right.x, right.y, right.z);
-        set(glowShader, "u_up", up.x, up.y, up.z);
-        set(glowShader, "u_size", across, tall);
-        set(glowShader, "u_colour", colour.x, colour.y, colour.z);
-        set(glowShader, "u_power", power);
-        set(glowShader, "u_time", time);
-        screen.render(glowShader, GL20.GL_TRIANGLES);
+    /** The plasma, the plume and the dust about the ship, over it and the world, light added and dust laid over. */
+    private void drawAir(float alpha) {
+        float sheath = sheath();
+        float thrust = thrust();
+        float dust = dust();
+        if (sheath <= 0 && thrust <= 0 && dust <= 0) {
+            return;
+        }
+        float size = SHIP_BREADTH / 2;
+        float floor = -high * 1000;
+        Vector3 under = new Vector3(shipAt).mulAdd(radial, floor - shipAt.dot(radial));
+        float feet = shipAt.dot(radial) - floor - shipLow;
+        Vector3 bounds = new Vector3();
+        float reach;
+        if (sheath > 0) {
+            bounds.set(shipAt).mulAdd(travel, -size * 1.6f);
+            reach = size * 5.4f;
+        } else if (clock >= ZONE && feet < size * 5) {
+            // Low over the ground: the ship, its plume and the dust round where it sets down
+            bounds.set(shipAt).add(under).scl(0.5f);
+            // The dust stands in a squat cylinder round where it sets down: as wide as it has spread, a few of its
+            // heights tall
+            float wide = spread() + size * 2.1f;
+            float tall = size * 0.63f * 1.5f * 3.5f;
+            reach = shipAt.dst(under) / 2 + Math.max(size * 2.6f, (float) Math.sqrt(wide * wide + tall * tall));
+        } else {
+            bounds.set(shipAt).mulAdd(axis, -(shipLow + size * 2.2f));
+            reach = size * 4.2f;
+        }
+        resizeAir();
+        airBuffer.begin();
+        Gdx.gl.glClearColor(0, 0, 0, 0);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+        airShader.bind();
+        setLens(airShader);
+        set(airShader, "u_centre", shipAt.x, shipAt.y, shipAt.z);
+        set(airShader, "u_axis", axis.x, axis.y, axis.z);
+        set(airShader, "u_travel", travel.x, travel.y, travel.z);
+        set(airShader, "u_size", size);
+        set(airShader, "u_nozzle", shipLow * 0.85f);
+        set(airShader, "u_sheath", sheath);
+        set(airShader, "u_thrust", thrust);
+        set(airShader, "u_dust", dust);
+        set(airShader, "u_spread", spread());
+        set(airShader, "u_ground", radial.x, radial.y, radial.z);
+        set(airShader, "u_floor", floor);
+        set(airShader, "u_bounds", bounds.x, bounds.y, bounds.z);
+        set(airShader, "u_reach", reach);
+        set(airShader, "u_alpha", alpha * (1 - fog() * 0.8f));
+        screen.render(airShader, GL20.GL_TRIANGLES);
+        airBuffer.end();
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFuncSeparate(GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA, GL20.GL_ZERO, GL20.GL_ONE);
+        composeShader.bind();
+        airBuffer.getColorBufferTexture().bind(0);
+        composeShader.setUniformi("u_air", 0);
+        screen.render(composeShader, GL20.GL_TRIANGLES);
+        Gdx.gl.glBlendFuncSeparate(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA, GL20.GL_ZERO, GL20.GL_ONE);
+    }
+
+    /** Fits the air's buffer to half the screen. */
+    private void resizeAir() {
+        int across = Math.max(1, Gdx.graphics.getBackBufferWidth() / 2);
+        int tall = Math.max(1, Gdx.graphics.getBackBufferHeight() / 2);
+        if (airBuffer == null || airBuffer.getWidth() != across || airBuffer.getHeight() != tall) {
+            if (airBuffer != null) {
+                airBuffer.dispose();
+            }
+            airBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, across, tall, false);
+            airBuffer.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        }
     }
 
     /** The telemetry: the stage of the fall and the world, the altitude, and a ladder of altitudes the ship falls down. */
@@ -948,15 +1394,80 @@ final class Planetfall implements Disposable {
         return smooth((clock - 0.45f) / 0.45f) * (1 - smooth((clock - REVEAL) / (END - REVEAL)));
     }
 
-    private float plasma() {
-        return smooth((clock - 4.3f) / 1.0f) * (1 - smooth((clock - 7.3f) / 0.9f));
+    /** The plasma sheath round the ship, 0 to 1. */
+    private float sheath() {
+        return smooth((clock - 4.5f) / 1.3f) * (1 - smooth((clock - 9.1f) / 1.1f));
+    }
+
+    /** How hot the heat shield glows: it lags the sheath, and cools after it. */
+    private float hullHeat() {
+        return smooth((clock - 4.9f) / 1.6f) * (1 - smooth((clock - 9.6f) / 1.5f));
+    }
+
+    /** The engines: the deorbit burn in orbit, then the landing burn all the way down, cut once it's down. */
+    private float thrust() {
+        if (clock < ENTRY) {
+            return 0.7f * bell(clock, 2.55f, 3.45f);
+        }
+        if (clock < ZONE) {
+            return 0;
+        }
+        return (0.85f + 0.15f * smooth((clock - 13) / 1.5f)) * (1 - smooth((clock - TOUCHDOWN - 0.1f) / 0.6f));
+    }
+
+    /** The dust the landing burn raises, and how far it has rolled out from under the ship, in metres. */
+    private float dust() {
+        return smooth((clock - 14.2f) / 0.8f) * (1 - smooth((clock - 16.0f) / 1.4f));
+    }
+
+    private float spread() {
+        return SHIP_BREADTH / 2 * (1.2f + 4 * smooth((clock - 14.2f) / 2.6f));
+    }
+
+    /** How deep in the cloud deck the camera is. */
+    private float fog() {
+        return (float) Math.exp(-Math.pow((high - CLOUDS) / 1.4f, 2));
     }
 
     /**
-     * Puts the camera on its path: from far out over the world down to a high orbit, behind the ship down through the
-     * atmosphere, then straight down over the landing zone; shaking in the thick of the entry.
+     * Puts the camera and the ship where the clock has them: the orbit shot, from far out over the world down to a
+     * high orbit as the ship slides past; the entry, flying beside the ship as it falls through the atmosphere; the
+     * landing, watching from the ground as it burns down onto the zone. The camera shakes in the thick of the entry
+     * and as the ship sets down.
      */
     private void aim() {
+        if (clock < ENTRY) {
+            orbitShot();
+        } else if (clock < ZONE) {
+            entryShot();
+        } else {
+            landingShot();
+        }
+        float shake = 0.007f * sheath() + 0.004f * fog() + 0.003f * bell(clock, TOUCHDOWN - 0.6f, TOUCHDOWN + 0.8f);
+        if (shake > 0) {
+            float sx = MathUtils.sin(time * 23.0f) * 0.6f + MathUtils.sin(time * 37.0f + 1.3f) * 0.4f;
+            float sy = MathUtils.sin(time * 29.0f + 0.7f) * 0.6f + MathUtils.sin(time * 41.0f + 2.1f) * 0.4f;
+            right.set(ahead).crs(up).nor();
+            ahead.mulAdd(right, sx * shake).mulAdd(up, sy * shake).nor();
+        }
+        right.set(ahead).crs(up).nor();
+        up.set(right).crs(ahead).nor();
+        if (clock < ENTRY) {
+            orbitShip();
+        }
+        shipCamera.viewportWidth = width;
+        shipCamera.viewportHeight = height;
+        shipCamera.fieldOfView = fov;
+        shipCamera.position.setZero();
+        shipCamera.direction.set(ahead);
+        shipCamera.up.set(up);
+        shipCamera.near = 2;
+        shipCamera.far = 6000;
+        shipCamera.update();
+        placeShip();
+    }
+
+    private void orbitShot() {
         double arc = Math.toRadians(spline(KEY_TIME, KEY_ARC, clock));
         high = (float) Math.exp(spline(KEY_TIME, KEY_HIGH, clock));
         float pitch = spline(KEY_TIME, KEY_PITCH, clock);
@@ -970,53 +1481,116 @@ final class Planetfall implements Disposable {
         float sin = MathUtils.sinDeg(pitch);
         ahead.set(toward).scl(cos).mulAdd(radial, -sin);
         up.set(toward).scl(sin).mulAdd(radial, cos);
-        float shake = 0.011f * bell(clock, 4.9f, 7.6f) + 0.004f * (float) Math.exp(-Math.pow((high - CLOUDS) / 1.5f,
-              2));
-        if (shake > 0) {
-            float sx = MathUtils.sin(time * 23.0f) * 0.6f + MathUtils.sin(time * 37.0f + 1.3f) * 0.4f;
-            float sy = MathUtils.sin(time * 29.0f + 0.7f) * 0.6f + MathUtils.sin(time * 41.0f + 2.1f) * 0.4f;
-            right.set(ahead).crs(up).nor();
-            ahead.mulAdd(right, sx * shake).mulAdd(up, sy * shake).nor();
-        }
-        right.set(ahead).crs(up).nor();
-        up.set(right).crs(ahead).nor();
-        shipCamera.viewportWidth = width;
-        shipCamera.viewportHeight = height;
-        shipCamera.position.setZero();
-        shipCamera.direction.set(ahead);
-        shipCamera.up.set(up);
-        shipCamera.near = 2;
-        shipCamera.far = 6000;
-        shipCamera.update();
+        fov = FIELD_OF_VIEW;
     }
 
-    /** Places the ship round the camera, its base to the world and turning slowly about its axis. */
-    private void placeShip() {
+    /** In orbit the ship is placed round the camera, its base to the world. */
+    private void orbitShip() {
         float x = spline(SHIP_TIME, SHIP_X, clock);
         float y = spline(SHIP_TIME, SHIP_Y, clock);
         float z = spline(SHIP_TIME, SHIP_Z, clock);
         shipAt.set(right).scl(x).mulAdd(up, y).mulAdd(ahead, z);
         shipHigh = Math.max(0, high + shipAt.dot(radial) / 1000);
-        Vector3 east = new Vector3(1, 0, 0);
-        Vector3 north = new Vector3(radial).crs(east).nor();
+        axis.set(radial);
+        travel.set(radial).scl(-1);
+        roll = time * 4;
+    }
+
+    /**
+     * The camera flies beside the ship as it falls heat shield first, swinging from behind it round to its flank and
+     * rising a little over it, the horizon level.
+     */
+    private void entryShot() {
+        double[] at = entryAt(clock);
+        double[] next = entryAt(clock + 0.02f);
+        double[] last = entryAt(clock - 0.02f);
+        travel.set((float) (next[0] - last[0]), (float) (next[1] - last[1]), (float) (next[2] - last[2])).nor();
+        double radius = ground.radius();
+        Vector3 local = new Vector3((float) at[0], (float) (at[1] + radius), (float) at[2]).nor();
+        Vector3 side = new Vector3(travel).crs(local).nor();
+        float along = (clock - ENTRY) / (ZONE - ENTRY);
+        float swing = MathUtils.degRad * MathUtils.lerp(-50, 20, smooth(along));
+        float reach = MathUtils.lerp(200, 165, along);
+        float lift = MathUtils.lerp(70, 95, along);
+        Vector3 offset = new Vector3(side).scl(-reach * MathUtils.cos(swing)).mulAdd(travel,
+              reach * MathUtils.sin(swing)).mulAdd(local, lift);
+        double ex = at[0] + offset.x / 1000.0;
+        double ey = at[1] + offset.y / 1000.0;
+        double ez = at[2] + offset.z / 1000.0;
+        eye.set((float) ex, (float) ey, (float) ez);
+        high = (float) (Math.sqrt(ex * ex + (ey + radius) * (ey + radius) + ez * ez) - radius);
+        radial.set((float) ex, (float) (ey + radius), (float) ez).nor();
+        shipAt.set(offset).scl(-1);
+        shipHigh = (float) Math.exp(spline(ENTRY_TIME, ENTRY_HIGH, clock));
+        ahead.set(shipAt).mulAdd(travel, -38).nor();
+        up.set(radial);
+        fov = FIELD_OF_VIEW;
+        // Heat shield first, buffeted in the thick of it
+        float buffet = 0.03f * sheath();
+        axis.set(travel).scl(-1).mulAdd(side, buffet * MathUtils.sin(time * 7.3f))
+              .mulAdd(local, buffet * MathUtils.sin(time * 5.1f + 1.7f)).nor();
+        roll = time * 6;
+    }
+
+    /** The ship's place on its way in at {@code when}, in the landing zone's km, kept precise far from the zone. */
+    private double[] entryAt(float when) {
+        double radius = ground.radius();
+        double high = Math.exp(spline(ENTRY_TIME, ENTRY_HIGH, when));
+        double theta = spline(ENTRY_TIME, ENTRY_RANGE, when) / radius;
+        double half = Math.sin(theta / 2);
+        return new double[] { 0, high * Math.cos(theta) - 2 * radius * half * half, (radius + high) * Math.sin(theta) };
+    }
+
+    /**
+     * Watched from the ground south-west of the zone, the ship burns down out of the sky onto it, leaning back against
+     * its way as it brakes; the camera tilts after it and draws in as it nears.
+     */
+    private void landingShot() {
+        float feet = spline(LAND_TIME, LAND_HIGH, clock);
+        float east = spline(LAND_TIME, LAND_EAST, clock);
+        float south = spline(LAND_TIME, LAND_SOUTH, clock);
+        shipKm.set(east, feet + shipLow / 1000, south);
+        eye.set(WATCHER).add(0.0015f * MathUtils.sin(time * 0.6f), 0.0008f * MathUtils.sin(time * 0.9f + 1), 0);
+        double radius = ground.radius();
+        high = (float) (Math.sqrt(eye.x * eye.x + (eye.y + radius) * (eye.y + radius) + eye.z * eye.z) - radius);
+        radial.set(eye.x, (float) (eye.y + radius), eye.z).nor();
+        shipAt.set(shipKm).sub(eye).scl(1000);
+        shipHigh = feet;
+        ahead.set(shipAt).mulAdd(radial, -Math.min(feet * 1000 * 0.25f, 60)).nor();
+        up.set(radial);
+        fov = MathUtils.lerp(13, 28, smooth((clock - ZONE) / (TOUCHDOWN - ZONE)));
+        float eastward = (spline(LAND_TIME, LAND_EAST, clock + 0.05f) - spline(LAND_TIME, LAND_EAST, clock - 0.05f)) * 10;
+        float southward = (spline(LAND_TIME, LAND_SOUTH, clock + 0.05f) - spline(LAND_TIME, LAND_SOUTH, clock - 0.05f))
+              * 10;
+        float downward = (spline(LAND_TIME, LAND_HIGH, clock + 0.05f) - spline(LAND_TIME, LAND_HIGH, clock - 0.05f)) * 10;
+        travel.set(eastward, downward, southward).nor();
+        axis.set(-eastward * 0.45f, 1, -southward * 0.45f).nor();
+        roll = time * 3;
+    }
+
+    /** Puts the ship's model where the shot has it, its top along {@link #axis}, turned {@link #roll} about it. */
+    private void placeShip() {
+        Vector3 x = new Vector3(Math.abs(axis.x) < 0.9f ? Vector3.X : Vector3.Z);
+        x.mulAdd(axis, -x.dot(axis)).nor();
+        Vector3 z = new Vector3(x).crs(axis).nor();
         model.idt();
-        model.val[Matrix4.M00] = east.x;
-        model.val[Matrix4.M10] = east.y;
-        model.val[Matrix4.M20] = east.z;
-        model.val[Matrix4.M01] = radial.x;
-        model.val[Matrix4.M11] = radial.y;
-        model.val[Matrix4.M21] = radial.z;
-        model.val[Matrix4.M02] = -north.x;
-        model.val[Matrix4.M12] = -north.y;
-        model.val[Matrix4.M22] = -north.z;
-        model.rotate(Vector3.Y, time * 4);
+        model.val[Matrix4.M00] = x.x;
+        model.val[Matrix4.M10] = x.y;
+        model.val[Matrix4.M20] = x.z;
+        model.val[Matrix4.M01] = axis.x;
+        model.val[Matrix4.M11] = axis.y;
+        model.val[Matrix4.M21] = axis.z;
+        model.val[Matrix4.M02] = z.x;
+        model.val[Matrix4.M12] = z.y;
+        model.val[Matrix4.M22] = z.z;
+        model.rotate(Vector3.Y, roll);
         model.setTranslation(shipAt);
         turn.set(model);
     }
 
     @Override
     public void dispose() {
-        for (Disposable disposable : new Disposable[] { worldShader, shipShader, glowShader, flareShader, screen,
+        for (Disposable disposable : new Disposable[] { worldShader, shipShader, airShader, composeShader, airBuffer, flareShader, screen,
                                                         ship, batch, white, captionFont, nameFont, readoutFont,
                                                         tickFont }) {
             if (disposable != null) {

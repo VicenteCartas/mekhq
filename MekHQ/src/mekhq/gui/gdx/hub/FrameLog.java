@@ -34,6 +34,7 @@ package mekhq.gui.gdx.hub;
 
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
+import java.util.Arrays;
 import java.util.Locale;
 
 /**
@@ -45,8 +46,12 @@ final class FrameLog {
     private static final float HITCH = 1 / 40f;
     /** The most hitches listed. */
     private static final int LISTED = 30;
+    /** The animation's seconds whose frame rates are listed. */
+    private static final int SECONDS = 32;
 
     private final StringBuilder hitches = new StringBuilder();
+    private final int[] secondFrames = new int[SECONDS];
+    private final float[] secondTime = new float[SECONDS];
     private int frames;
     private int slow;
     private float seconds;
@@ -64,6 +69,8 @@ final class FrameLog {
         slowest = 0;
         drawNanos = 0;
         pausesBefore = pauses();
+        Arrays.fill(secondFrames, 0);
+        Arrays.fill(secondTime, 0);
     }
 
     /** A frame came {@code delta} seconds after the last, at {@code moment} in the animation. */
@@ -71,6 +78,11 @@ final class FrameLog {
         frames++;
         seconds += delta;
         slowest = Math.max(slowest, delta);
+        int second = (int) moment;
+        if (second >= 0 && second < SECONDS) {
+            secondFrames[second]++;
+            secondTime[second] += delta;
+        }
         if (delta > HITCH) {
             slow++;
             if (slow <= LISTED) {
@@ -90,9 +102,17 @@ final class FrameLog {
 
     /** What it came to, for the log. */
     String summary() {
+        StringBuilder rates = new StringBuilder();
+        for (int second = 0; second < SECONDS; second++) {
+            if (secondFrames[second] > 0) {
+                rates.append(String.format(Locale.ROOT, " %d:%.0f", second, secondFrames[second]
+                      / Math.max(secondTime[second], 1e-3f)));
+            }
+        }
         return String.format(Locale.ROOT, "%d frames in %.2f s (%.0f fps), slowest %d ms, %d over %d ms, %d ms of GC "
-              + "pauses;%s", frames, seconds, frames / Math.max(seconds, 1e-3f), Math.round(slowest * 1000), slow,
-              Math.round(HITCH * 1000), pauses() - pausesBefore, hitches.isEmpty() ? " no hitches" : hitches);
+              + "pauses;%s; fps each second:%s", frames, seconds, frames / Math.max(seconds, 1e-3f),
+              Math.round(slowest * 1000), slow, Math.round(HITCH * 1000), pauses() - pausesBefore,
+              hitches.isEmpty() ? " no hitches" : hitches, rates);
     }
 
     /** The collectors' pauses so far in ms: ZGC's pause beans where it runs, every collector's time otherwise. */

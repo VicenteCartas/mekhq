@@ -289,6 +289,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
     @Override
     public void create() {
         shipRead = Planetfall.readShip();
+        Planetfall.warmShaders();
         map = new StarMapView(new StarMapView.Listener() {
             @Override
             public void hovered(@Nullable StarMap.Star star) {
