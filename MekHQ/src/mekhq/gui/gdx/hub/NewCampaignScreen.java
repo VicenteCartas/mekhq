@@ -78,6 +78,10 @@ import mekhq.CampaignPreset;
 import mekhq.campaign.setup.NewCampaignPlan;
 import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.Factions;
+import mekhq.campaign.universe.Planet;
+import mekhq.campaign.universe.PlanetarySystem;
+import mekhq.campaign.universe.SourceableValue;
+import mekhq.campaign.universe.Systems;
 import mekhq.gui.gdx.hub.AllegianceChoices.Choice;
 import mekhq.gui.gdx.hub.HomeWorldChoices.World;
 import mekhq.gui.model.view.StarMap;
@@ -204,9 +208,11 @@ final class NewCampaignScreen extends ApplicationAdapter {
     /** Where the world chosen shows on the screen, from -1 to 1 across and up. */
     private final Vector2 worldAt = new Vector2();
     /** The drop from the home world's star the campaign begins with, falling while it opens; null before it begins. */
-    private @Nullable OrbitalDrop launch;
+    private @Nullable Planetfall launch;
     /** Opens the built campaign under the drop once the drop is locked; null until the campaign is built. */
-    private @Nullable Consumer<OrbitalDrop> opening;
+    private @Nullable Consumer<Planetfall> opening;
+    /** For captures: the planetfall plays through over this screen, with no campaign to land in. */
+    private boolean landInPlace;
     /** Whether the drop went on to the campaign's screen, which lands and disposes it. */
     private boolean launched;
     private final Vector2 launchStar = new Vector2();
@@ -1257,9 +1263,17 @@ final class NewCampaignScreen extends ApplicationAdapter {
         flow.begin(plan(), drop.chosenOffer(), drop.setCourse());
     }
 
-    /** Starts the drop from {@code world}'s star: the camera dives onto it as the page fades and the globe rises. */
+    /** Starts the planetfall from {@code world}'s star: the camera dives onto it as the page fades. */
     private void launch(World world) {
-        launch = new OrbitalDrop();
+        Integer heat = null;
+        PlanetarySystem system = Systems.getInstance().getSystemById(world.id());
+        Planet planet = system == null ? null : system.getPrimaryPlanet();
+        if (planet != null) {
+            SourceableValue<Integer> sourced = planet.getSourcedTemperature(date(era.year()));
+            heat = sourced == null ? null : sourced.getValue();
+        }
+        launch = new Planetfall(Planetfall.ground(world.name(), world.gravity(), world.water(), heat, world.people(),
+              world.id()), scale);
         launch.create();
         launch.drop();
         StarMap.Star star = map.system(world.id());
@@ -1273,16 +1287,21 @@ final class NewCampaignScreen extends ApplicationAdapter {
      * GPU thread: the campaign is built; {@code open} opens it under the drop as soon as the drop is locked, or at
      * once without a drop.
      */
-    void launched(Consumer<OrbitalDrop> open) {
+    void launched(Consumer<Planetfall> open) {
         if (!disposed) {
             opening = open;
             handOff();
         }
     }
 
+    /** For captures: the planetfall plays through over this screen instead of waiting for a campaign. */
+    void landInPlace() {
+        landInPlace = true;
+    }
+
     /** Hands the drop over to the campaign's screen, once there is one and the drop is locked. */
     private void handOff() {
-        Consumer<OrbitalDrop> open = opening;
+        Consumer<Planetfall> open = opening;
         if (open == null || launch != null && !launch.locked()) {
             return;
         }
@@ -1406,7 +1425,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             if (launch != null) {
                 World chosen = home.chosen();
                 launch.star(chosen != null && map.device(chosen.id(), launchStar) ? launchStar : null);
-                launch.advance(delta, false);
+                launch.advance(delta, landInPlace);
                 handOff();
             }
             map.render(mapFade * (launch == null ? 1 : launch.mapLight()), true);

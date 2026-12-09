@@ -108,7 +108,7 @@ public final class NewCampaignDemo {
      * last, as the page stays building after it.
      */
     private static final int LAUNCH = 70;
-    private static final float[] LAUNCH_AT = { 0.25f, 0.5f, 0.9f, 1.5f, 4 };
+    private static final float[] LAUNCH_AT = { 0.4f, 1.4f, 2.8f, 3.6f, 5, 6.5f, 8, 8.9f, 9.8f, 10.6f, 11.4f };
     private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
           new Shot("era-3025", 3025, ERA, null),
           new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
@@ -315,6 +315,7 @@ public final class NewCampaignDemo {
                         screen.showDrop();
                     } else if (taken.page() == LAUNCH && settled > 0 && dropped && launchedFor < 0) {
                         launchedFor = 0;
+                        screen.landInPlace();
                         screen.beginGame();
                     } else if (taken.page() > DROP && taken.page() < QUIT && settled > 0 && dropped && !moved) {
                         moved = true;

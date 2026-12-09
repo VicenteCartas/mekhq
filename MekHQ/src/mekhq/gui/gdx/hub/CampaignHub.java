@@ -193,10 +193,10 @@ public final class CampaignHub implements GpuHost.Scene, HubScreen.Hub {
 
     /**
      * EDT: shows {@code campaign} as {@link #open(MekHQ, Campaign, JFrame, Runnable)} does, the command post opening
-     * under {@code arrival}, a new campaign's drop {@linkplain OrbitalDrop#locked locked} over the screen before, which
+     * under {@code arrival}, a new campaign's drop {@linkplain Planetfall#locked locked} over the screen before, which
      * lands in it before {@code opened} runs; with no arrival, it opens at once.
      */
-    static void open(MekHQ app, Campaign campaign, JFrame anchor, @Nullable OrbitalDrop arrival,
+    static void open(MekHQ app, Campaign campaign, JFrame anchor, @Nullable Planetfall arrival,
           @Nullable Runnable opened) {
         String date = campaign.getLocalDate().toString();
         String system = currentSystem(campaign);

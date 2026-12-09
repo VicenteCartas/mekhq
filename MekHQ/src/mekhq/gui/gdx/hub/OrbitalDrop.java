@@ -60,8 +60,7 @@ import jakarta.annotation.Nullable;
  *
  * <p>Its space is the war table's: y up, the marker landing on the middle of the table's top.</p>
  *
- * <p>A new campaign falls the same way from its home world's star on the new-campaign screen's map, and lands in the
- * command post: the hub takes the drop over once it is {@link #locked}, the screen under it veiled.</p>
+ * <p>A new campaign lands in the command post with a {@link Planetfall} instead.</p>
  */
 final class OrbitalDrop implements Disposable {
     /** The globe's radius; it opens out into a plane its meridians and parallels keep their lengths on. */

@@ -320,7 +320,7 @@ final class HubScreen extends ApplicationAdapter {
     /** The drop from the star map down onto the war table, and the climb back out. */
     private final OrbitalDrop drop = new OrbitalDrop();
     /** The new campaign's drop from its home world, landing in the command post; null once it has landed. */
-    private @Nullable OrbitalDrop arrival;
+    private @Nullable Planetfall arrival;
     /** GPU thread: runs as the arrival lands. */
     private @Nullable Runnable landed;
     /** Whether the campaign's window is built behind the hub, the heaviest work after it opens. */
@@ -494,11 +494,11 @@ final class HubScreen extends ApplicationAdapter {
     }
 
     /**
-     * Before the hub shows: it opens under {@code falling}, a new campaign's drop {@link OrbitalDrop#locked locked}
+     * Before the hub shows: it opens under {@code falling}, a new campaign's drop {@link Planetfall#locked locked}
      * over the screen before, which it takes over and lands in the command post; then {@code then} runs on the GPU
      * thread.
      */
-    void arrive(OrbitalDrop falling, Runnable then) {
+    void arrive(Planetfall falling, Runnable then) {
         arrival = falling;
         landed = then;
     }
