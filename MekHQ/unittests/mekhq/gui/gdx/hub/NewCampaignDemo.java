@@ -101,6 +101,12 @@ public final class NewCampaignDemo {
     private static final int DROP = 50;
     /** The rules step with the window's close asked, under the quit prompt. */
     private static final int QUIT = 60;
+    /**
+     * The game begun from the drop step, the drop from the home world caught at each of {@link #LAUNCH_AT} seconds in;
+     * last, as the page stays building after it.
+     */
+    private static final int LAUNCH = 70;
+    private static final float[] LAUNCH_AT = { 0.25f, 0.5f, 0.9f, 1.5f, 4 };
     private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
           new Shot("era-3025", 3025, ERA, null),
           new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
@@ -122,7 +128,7 @@ public final class NewCampaignDemo {
           new Shot("support-3025-fs", 3025, SUPPORT, "FS"), new Shot("support-3052-more", 3052, SUPPORT_MORE, null),
           new Shot("drop-3052", 3052, DROP, null), new Shot("drop-3052-next", 3052, DROP + 1, "FS"),
           new Shot("drop-3052-free", 3052, DROP + 2, null), new Shot("drop-3025-dc", 3025, DROP, "DC"),
-          new Shot("quit-3052", 3052, QUIT, null));
+          new Shot("quit-3052", 3052, QUIT, null), new Shot("launch-3052", 3052, LAUNCH, null));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
     private static final int TIMEOUT = 2400;
@@ -167,6 +173,9 @@ public final class NewCampaignDemo {
             private boolean zoomed;
             private boolean dropped;
             private boolean moved;
+            /** Seconds since the game began on a launch shot, -1 before; and the next of its moments to catch. */
+            private float launchedFor = -1;
+            private int caught;
 
             @Override
             public void create() {
@@ -202,7 +211,10 @@ public final class NewCampaignDemo {
                     @Override
                     public void begin(NewCampaignPlan plan, int offer, boolean setCourse) {
                         System.out.println("Begin " + plan + " with offer " + offer + (setCourse ? ", course set" : ""));
-                        Gdx.app.postRunnable(() -> screen.failed("The demo opens no campaign."));
+                        // A launch shot holds the drop where it waits for the campaign
+                        if (launchedFor < 0) {
+                            Gdx.app.postRunnable(() -> screen.failed("The demo opens no campaign."));
+                        }
                     }
 
                     @Override
@@ -280,7 +292,10 @@ public final class NewCampaignDemo {
                         dropped = true;
                         settled = 0;
                         screen.showDrop();
-                    } else if (taken.page() > DROP && settled > 0 && dropped && !moved) {
+                    } else if (taken.page() == LAUNCH && settled > 0 && dropped && launchedFor < 0) {
+                        launchedFor = 0;
+                        screen.beginGame();
+                    } else if (taken.page() > DROP && taken.page() < QUIT && settled > 0 && dropped && !moved) {
                         moved = true;
                         settled = 0;
                         screen.moveDrop(taken.page() == DROP + 1 ? 1 : -1);
@@ -314,6 +329,20 @@ public final class NewCampaignDemo {
                 frames++;
                 if (screen.settled()) {
                     settled++;
+                }
+                if (launchedFor >= 0) {
+                    launchedFor += Math.min(Gdx.graphics.getDeltaTime(), 0.1f);
+                    if (launchedFor >= LAUNCH_AT[caught]) {
+                        String name = taken.name() + "-" + (caught + 1);
+                        capture(new File(out, name + ".png"));
+                        System.out.println("Snapshot " + name + " at " + launchedFor + " s");
+                        caught++;
+                    }
+                    if (caught < LAUNCH_AT.length) {
+                        return;
+                    }
+                    shot = SHOTS.size();
+                    return;
                 }
                 if (settled >= SETTLE || frames >= TIMEOUT) {
                     capture(new File(out, taken.name() + ".png"));

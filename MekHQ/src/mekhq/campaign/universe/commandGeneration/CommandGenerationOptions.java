@@ -72,6 +72,9 @@ public class CommandGenerationOptions {
      */
     public static final long DEFAULT_MINIMUM_STARTING_CASH = 10_000_000L;
 
+    /** How forces are named by default. */
+    public static final ForceNamingMethod DEFAULT_FORCE_NAMING = ForceNamingMethod.ICAO_1956;
+
     /**
      * Support roles seeded with default coverage percentages and skill levels: the four tech roles,
      * doctor, and administrators - matches the People page's support staff table.
@@ -229,7 +232,7 @@ public class CommandGenerationOptions {
         setRandomOriginOptions(origin);
 
         // Force naming and formation icons
-        setForceNamingMethod(ForceNamingMethod.ICAO_1956);
+        setForceNamingMethod(DEFAULT_FORCE_NAMING);
         // On by default: numbered regiments ("1st Mek Regiment") are the form players expect,
         // and the naming alphabet still drives every echelon below regiment level.
         setAlwaysNumberRegiments(true);

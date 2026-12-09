@@ -82,12 +82,14 @@ public final class FirstContract {
             offers.addAll(generateOffers(campaign, count - offers.size(), false, type));
         }
         offers.forEach(offer -> campaign.getPlayerForce().getContractMarket().addContract(type, offer));
-        // Each offer is made by its employer's negotiator in person, who is given a face to make it with
+        // Each offer is made by its employer's negotiator in person, and its liaison greets the force that takes it up;
+        // both are given faces to do it with
         ForceHumanResources humanResources = campaign.getPlayerForce().getHumanResources();
         for (AbstractContract offer : offers) {
-            Person negotiator = offer.getEmployerNegotiator();
-            if (negotiator != null && negotiator.getPortrait().hasDefaultFilename()) {
-                humanResources.assignRandomPortraitFor(campaign.getCampaignOptions(), negotiator);
+            for (Person contact : new Person[] { offer.getEmployerNegotiator(), offer.getEmployerLiaison() }) {
+                if (contact != null && contact.getPortrait().hasDefaultFilename()) {
+                    humanResources.assignRandomPortraitFor(campaign.getCampaignOptions(), contact);
+                }
             }
         }
         return offers;

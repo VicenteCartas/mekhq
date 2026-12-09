@@ -218,7 +218,7 @@ final class ForceStep extends Group {
     private @Nullable Integer weight;
     private int experience = ForceChoices.REGULAR;
     private boolean attachments = true;
-    private ForceNamingMethod naming = new CommandGenerationOptions().getForceNamingMethod();
+    private ForceNamingMethod naming = CommandGenerationOptions.DEFAULT_FORCE_NAMING;
     private @Nullable ForceChoices.Order rolled;
     private @Nullable ForceRoster roster;
     private Map<ForceDescriptor, GpuMeeplePreview.Token> tokens = Map.of();
@@ -416,7 +416,7 @@ final class ForceStep extends Group {
         private @Nullable ForceDescriptor root;
         private @Nullable ForceDescriptor added;
         private String name = "";
-        private ForceNamingMethod naming = new CommandGenerationOptions().getForceNamingMethod();
+        private ForceNamingMethod naming = CommandGenerationOptions.DEFAULT_FORCE_NAMING;
         private @Nullable Camouflage camouflage;
         /** Each design's piece in the paint offered, by chassis and model; empty where it could not be drawn. */
         private final Map<String, Optional<GpuMeeplePreview.Token>> drawnPieces = new HashMap<>();

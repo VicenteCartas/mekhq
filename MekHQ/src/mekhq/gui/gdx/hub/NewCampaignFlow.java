@@ -75,6 +75,7 @@ import mekhq.campaign.setup.NewCampaignPlan;
 import mekhq.campaign.universe.Faction;
 import mekhq.campaign.universe.PlanetarySystem;
 import mekhq.campaign.universe.Systems;
+import mekhq.gui.baseComponents.immersiveDialogs.ImmersiveDialogSimple;
 import mekhq.gui.campaignOptions.CampaignOptionsDialog;
 import mekhq.gui.dialog.markets.contractMarket.ContractContactStatement;
 import mekhq.gui.dialog.markets.contractMarket.ContractMarketFormatting;
@@ -292,13 +293,15 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
     public void begin(NewCampaignPlan plan, int offer, boolean setCourse) {
         building = true;
         int generation = preparing.get();
+        AbstractContract[] taken = new AbstractContract[1];
         CompletableFuture.supplyAsync(() -> {
             Prepared made = prepared;
             if (made == null || made.generation() != generation) {
                 return build(plan);
             }
             if (offer >= 0 && offer < made.offers().size()) {
-                FirstContract.accept(made.campaign(), made.offers().get(offer), setCourse);
+                taken[0] = made.offers().get(offer);
+                FirstContract.accept(made.campaign(), taken[0], setCourse);
             }
             return made.campaign();
         }, builder).whenComplete((campaign, failure) -> {
@@ -307,10 +310,37 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
                 LOGGER.error(failure, "The new campaign could not be built");
                 GpuHost.post(() -> screen.failed(getText("NewCampaign.era.failed")));
             } else {
-                SwingUtilities.invokeLater(() -> CampaignHub.open(app, campaign, anchor,
-                      () -> NewCampaignBuilder.announce(campaign)));
+                Runnable opened = () -> {
+                    if (taken[0] != null) {
+                        welcome(campaign, taken[0], setCourse);
+                    }
+                    NewCampaignBuilder.announce(campaign);
+                };
+                GpuHost.post(() -> screen.launched(arrival -> SwingUtilities.invokeLater(
+                      () -> CampaignHub.open(app, campaign, anchor, arrival, opened))));
             }
         });
+    }
+
+    /**
+     * EDT: the employer's liaison greets the force as it lands, its contract signed: where it is bound, and the course
+     * there when {@code setCourse} plotted one.
+     */
+    private static void welcome(Campaign campaign, AbstractContract contract, boolean setCourse) {
+        Person liaison = contract.getEmployerLiaison();
+        Person speaker = liaison != null ? liaison : contract.getEmployerNegotiator();
+        String where = ContractMarketFormatting.destination(contract, campaign.getLocalDate());
+        FirstContract.Course course = setCourse ? FirstContract.course(campaign, contract) : null;
+        String message;
+        if (course != null && course.jumps() > 0) {
+            message = getFormattedText("NewCampaign.welcome.course", where, course.jumps(), course.days());
+        } else if (setCourse) {
+            message = getFormattedText("NewCampaign.welcome.here", where);
+        } else {
+            message = getFormattedText("NewCampaign.welcome.expected", where,
+                  MekHQ.getMHQOptions().getDisplayFormattedDate(contract.getStartDate()));
+        }
+        new ImmersiveDialogSimple(campaign, speaker, message, null, null);
     }
 
     /** The offers made to {@code campaign}'s force, as the drop step shows them. */

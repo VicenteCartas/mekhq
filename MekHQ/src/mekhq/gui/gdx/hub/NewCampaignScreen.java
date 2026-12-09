@@ -65,6 +65,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import jakarta.annotation.Nullable;
+import megamek.client.ui.clientGUI.GUIPreferences;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuMeeplePreview;
 import megamek.client.ui.clientGUI.boardview.gpu.GpuMeepleTable;
 import megamek.client.ui.design.DesignTokens.Presentation;
@@ -179,6 +180,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
     /** The farthest the camera rises to frame the courses, the map's own limit, for a target across the Sphere. */
     private static final float DROP_FARTHEST = 3200;
     private static final double DROP_ROOM = 12;
+    /** Seconds the page takes to fade as the campaign begins and the drop starts. */
+    private static final float LAUNCH_FADE = 0.35f;
     /** How much of its brightness the map keeps behind the company step's charter and 'Mek. */
     private static final float COMPANY_LIGHT = 0.6f;
     /** How much the map keeps from the force step on, so the borders it draws stay back behind the table. */
@@ -194,6 +197,13 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private static final float COMPANY_HEIGHT = 420;
     /** Where the world chosen shows on the screen, from -1 to 1 across and up. */
     private final Vector2 worldAt = new Vector2();
+    /** The drop from the home world's star the campaign begins with, falling while it opens; null before it begins. */
+    private @Nullable OrbitalDrop launch;
+    /** Opens the built campaign under the drop once the drop is locked; null until the campaign is built. */
+    private @Nullable Consumer<OrbitalDrop> opening;
+    /** Whether the drop went on to the campaign's screen, which lands and disposes it. */
+    private boolean launched;
+    private final Vector2 launchStar = new Vector2();
     private static final float COMPANY_WORLD_RIGHT = 250;
     private static final float COMPANY_WORLD_TOP = 150;
 
@@ -516,6 +526,14 @@ final class NewCampaignScreen extends ApplicationAdapter {
     /** GPU thread: the campaign could not be built, for {@code reason}. */
     void failed(String reason) {
         building = false;
+        opening = null;
+        if (launch != null && !launched) {
+            launch.dispose();
+            launch = null;
+            map.surface();
+            stage.getRoot().clearActions();
+            stage.getRoot().getColor().a = 1;
+        }
         if (era == null) {
             early = reason;
         } else if (!disposed) {
@@ -608,6 +626,11 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (step == DROP) {
             drop.move(by);
         }
+    }
+
+    /** Begins the game from the drop step, as holding its button does, for the snapshots. */
+    void beginGame() {
+        start();
     }
 
     /** Turns the support step's spare parts to {@code page}, for the snapshots. */
@@ -717,42 +740,42 @@ final class NewCampaignScreen extends ApplicationAdapter {
         return new InputAdapter() {
             @Override
             public boolean keyDown(int keycode) {
-                return blocked;
+                return blocked || launch != null;
             }
 
             @Override
             public boolean keyUp(int keycode) {
-                return blocked;
+                return blocked || launch != null;
             }
 
             @Override
             public boolean keyTyped(char character) {
-                return blocked;
+                return blocked || launch != null;
             }
 
             @Override
             public boolean touchDown(int screenX, int screenY, int pointer, int button) {
-                return blocked;
+                return blocked || launch != null;
             }
 
             @Override
             public boolean touchUp(int screenX, int screenY, int pointer, int button) {
-                return blocked;
+                return blocked || launch != null;
             }
 
             @Override
             public boolean touchDragged(int screenX, int screenY, int pointer) {
-                return blocked;
+                return blocked || launch != null;
             }
 
             @Override
             public boolean mouseMoved(int screenX, int screenY) {
-                return blocked;
+                return blocked || launch != null;
             }
 
             @Override
             public boolean scrolled(float amountX, float amountY) {
-                return blocked;
+                return blocked || launch != null;
             }
         };
     }
@@ -1203,7 +1226,44 @@ final class NewCampaignScreen extends ApplicationAdapter {
             return;
         }
         building = true;
+        if (!GUIPreferences.getInstance().getReduceMotion()) {
+            launch(world);
+        }
         flow.begin(plan(), drop.chosenOffer(), drop.setCourse());
+    }
+
+    /** Starts the drop from {@code world}'s star: the camera dives onto it as the page fades and the globe rises. */
+    private void launch(World world) {
+        launch = new OrbitalDrop();
+        launch.create();
+        launch.drop();
+        StarMap.Star star = map.system(world.id());
+        if (star != null) {
+            map.dive(star);
+        }
+        stage.getRoot().addAction(Actions.fadeOut(LAUNCH_FADE, Interpolation.fade));
+    }
+
+    /**
+     * GPU thread: the campaign is built; {@code open} opens it under the drop as soon as the drop is locked, or at
+     * once without a drop.
+     */
+    void launched(Consumer<OrbitalDrop> open) {
+        if (!disposed) {
+            opening = open;
+            handOff();
+        }
+    }
+
+    /** Hands the drop over to the campaign's screen, once there is one and the drop is locked. */
+    private void handOff() {
+        Consumer<OrbitalDrop> open = opening;
+        if (open == null || launch != null && !launch.locked()) {
+            return;
+        }
+        opening = null;
+        launched = launch != null;
+        open.accept(launch);
     }
 
     /** What the player chose so far, the rules chosen with any changes made to them, and the force on the table. */
@@ -1281,6 +1341,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
             return;
         }
         map.resize(width, height);
+        if (launch != null) {
+            launch.resize(width, height);
+        }
         ((ScreenViewport) stage.getViewport()).setUnitsPerPixel(1 / scale);
         stage.getViewport().update(width, height, true);
         float stageWidth = stage.getWidth();
@@ -1315,7 +1378,13 @@ final class NewCampaignScreen extends ApplicationAdapter {
                 aim(delta);
                 map.look(cameraX, cameraY, cameraHeight, cameraTilt, cameraTurn);
             }
-            map.render(mapFade, true);
+            if (launch != null) {
+                World chosen = home.chosen();
+                launch.star(chosen != null && map.device(chosen.id(), launchStar) ? launchStar : null);
+                launch.advance(delta, false);
+                handOff();
+            }
+            map.render(mapFade * (launch == null ? 1 : launch.mapLight()), true);
             mapFade = map.shownDate() == null ? 0 : Math.min(1, mapFade + delta * 1.5f);
             if (mapFade >= 1 && images.idle()) {
                 curtain.lift();
@@ -1332,7 +1401,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         company.renderPreview(scale);
         force.renderTable(scale);
         stage.getViewport().apply(true);
-        if (mapFade > 0) {
+        if (mapFade > 0 && launch == null) {
             if (step == COMPANY) {
                 company.keepOut(keepOut);
                 World chosen = home.chosen();
@@ -1371,11 +1440,17 @@ final class NewCampaignScreen extends ApplicationAdapter {
         forward.disabled(!canGoOn());
         stage.act(delta);
         stage.draw();
+        if (launch != null) {
+            launch.render();
+        }
     }
 
     @Override
     public void dispose() {
         disposed = true;
+        if (launch != null && !launched) {
+            launch.dispose();
+        }
         map.dispose();
         labels.dispose();
         company.dispose();

@@ -313,6 +313,10 @@ final class HubScreen extends ApplicationAdapter {
     private final TransmissionView transmissions = new TransmissionView();
     /** The drop from the star map down onto the war table, and the climb back out. */
     private final OrbitalDrop drop = new OrbitalDrop();
+    /** The new campaign's drop from its home world, landing in the command post; null once it has landed. */
+    private @Nullable OrbitalDrop arrival;
+    /** GPU thread: runs as the arrival lands. */
+    private @Nullable Runnable landed;
     /** The system the drop falls from, once the operations come, or fell from; null for none. */
     private @Nullable String dropStar;
     /** Whether the table showing was dropped onto from the star map, so leaving it climbs back out. */
@@ -473,6 +477,30 @@ final class HubScreen extends ApplicationAdapter {
     /** Any thread: whether a modal Swing dialog holds the input. */
     void blocked(boolean blocked) {
         this.blocked = blocked;
+    }
+
+    /**
+     * Before the hub shows: it opens under {@code falling}, a new campaign's drop {@link OrbitalDrop#locked locked}
+     * over the screen before, which it takes over and lands in the command post; then {@code then} runs on the GPU
+     * thread.
+     */
+    void arrive(OrbitalDrop falling, Runnable then) {
+        arrival = falling;
+        landed = then;
+    }
+
+    /** Whether a drop plays, taking every input. */
+    private boolean falling() {
+        return drop.active() || arrival != null;
+    }
+
+    /** Ends the drop playing at once. */
+    private void skipDrop() {
+        if (arrival != null) {
+            arrival.skip();
+        } else {
+            drop.skip();
+        }
     }
 
     @Override
@@ -640,49 +668,49 @@ final class HubScreen extends ApplicationAdapter {
         return new InputAdapter() {
             @Override
             public boolean keyDown(int keycode) {
-                if (drop.active() && (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.SPACE
+                if (falling() && (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.SPACE
                       || keycode == Input.Keys.ENTER)) {
-                    drop.skip();
+                    skipDrop();
                 }
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean keyUp(int keycode) {
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean keyTyped(char character) {
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean touchDown(int screenX, int screenY, int pointer, int button) {
-                if (drop.active()) {
-                    drop.skip();
+                if (falling()) {
+                    skipDrop();
                 }
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean touchUp(int screenX, int screenY, int pointer, int button) {
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean touchDragged(int screenX, int screenY, int pointer) {
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean mouseMoved(int screenX, int screenY) {
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean scrolled(float amountX, float amountY) {
-                return drop.active();
+                return falling();
             }
         };
     }
@@ -2404,6 +2432,9 @@ final class HubScreen extends ApplicationAdapter {
         warTable.resize(width, height);
         toe.resize(width, height);
         drop.resize(width, height);
+        if (arrival != null) {
+            arrival.resize(width, height);
+        }
         meter.resize(width, height);
     }
 
@@ -2416,6 +2447,10 @@ final class HubScreen extends ApplicationAdapter {
             pending = null;
         }
         advance(delta);
+        if (arrival != null) {
+            arrival.star(null);
+            arrival.advance(delta, true);
+        }
         if (drop.active()) {
             drop.star(dropStar != null && map.device(dropStar, starDevice) ? starDevice : null);
             drop.advance(delta, warTable.shown());
@@ -2469,8 +2504,26 @@ final class HubScreen extends ApplicationAdapter {
         stage.act(delta);
         stage.draw();
         drop.render();
+        land();
         transmissions.render(delta);
         meter.end(Gdx.graphics.getDeltaTime());
+    }
+
+    /** Draws the new campaign's drop over the command post, until it lands; then lets the campaign go on. */
+    private void land() {
+        if (arrival == null) {
+            return;
+        }
+        arrival.render();
+        if (!arrival.active()) {
+            arrival.dispose();
+            arrival = null;
+            Runnable then = landed;
+            landed = null;
+            if (then != null) {
+                then.run();
+            }
+        }
     }
 
     @Override
@@ -2479,6 +2532,9 @@ final class HubScreen extends ApplicationAdapter {
         warTable.dispose();
         toe.dispose();
         drop.dispose();
+        if (arrival != null) {
+            arrival.dispose();
+        }
         meter.dispose();
         hub.disposed();
         holo.dispose();
