@@ -36,6 +36,7 @@ import java.io.File;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 import com.badlogic.gdx.ApplicationAdapter;
@@ -51,6 +52,7 @@ import megamek.common.loaders.MekSummaryCache;
 import megamek.common.units.UnitType;
 import mekhq.CampaignPreset;
 import mekhq.campaign.Campaign;
+import mekhq.campaign.mission.contract.AbstractContract;
 import mekhq.campaign.setup.FirstContract;
 import mekhq.campaign.setup.NewCampaignBuilder;
 import mekhq.campaign.setup.NewCampaignPlan;
@@ -127,7 +129,8 @@ public final class NewCampaignDemo {
           new Shot("force-3052-huge", 3052, HUGE, "FS"), new Shot("support-3052", 3052, SUPPORT, null),
           new Shot("support-3025-fs", 3025, SUPPORT, "FS"), new Shot("support-3052-more", 3052, SUPPORT_MORE, null),
           new Shot("drop-3052", 3052, DROP, null), new Shot("drop-3052-next", 3052, DROP + 1, "FS"),
-          new Shot("drop-3052-free", 3052, DROP + 2, null), new Shot("drop-3025-dc", 3025, DROP, "DC"),
+          new Shot("drop-3052-free", 3052, DROP + 2, null), new Shot("drop-3052-new", 3052, DROP + 3, null),
+          new Shot("drop-3025-dc", 3025, DROP, "DC"),
           new Shot("quit-3052", 3052, QUIT, null), new Shot("launch-3052", 3052, LAUNCH, null));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
@@ -190,19 +193,37 @@ public final class NewCampaignDemo {
                         Gdx.app.exit();
                     }
 
+                    /** The campaign last built for the drop step, and the offers made to it. */
+                    private volatile Campaign built;
+                    private volatile List<AbstractContract> made = List.of();
+
                     @Override
                     public void prepare(NewCampaignPlan plan, Consumer<DropStep.Briefing> offered) {
+                        roll(offered, () -> NewCampaignBuilder.build(plan));
+                    }
+
+                    @Override
+                    public void reroll(Consumer<DropStep.Briefing> offered) {
+                        roll(offered, () -> {
+                            FirstContract.withdraw(built, made);
+                            return built;
+                        });
+                    }
+
+                    private void roll(Consumer<DropStep.Briefing> offered, Callable<Campaign> campaignFor) {
                         Thread thread = new Thread(() -> {
                             DropStep.Briefing briefing = null;
                             try {
-                                Campaign campaign = NewCampaignBuilder.build(plan);
-                                briefing = NewCampaignFlow.briefing(campaign, FirstContract.offers(campaign,
-                                      DropStep.SLOTS - 1));
+                                Campaign campaign = campaignFor.call();
+                                List<AbstractContract> offers = FirstContract.offers(campaign, DropStep.SLOTS - 1);
+                                built = campaign;
+                                made = offers;
+                                briefing = NewCampaignFlow.briefing(campaign, offers);
                             } catch (Exception exception) {
                                 exception.printStackTrace();
                             }
-                            DropStep.Briefing made = briefing;
-                            Gdx.app.postRunnable(() -> offered.accept(made));
+                            DropStep.Briefing rolled = briefing;
+                            Gdx.app.postRunnable(() -> offered.accept(rolled));
                         }, "Demo builder");
                         thread.setDaemon(true);
                         thread.start();
@@ -298,7 +319,11 @@ public final class NewCampaignDemo {
                     } else if (taken.page() > DROP && taken.page() < QUIT && settled > 0 && dropped && !moved) {
                         moved = true;
                         settled = 0;
-                        screen.moveDrop(taken.page() == DROP + 1 ? 1 : -1);
+                        if (taken.page() == DROP + 3) {
+                            screen.rerollDrop();
+                        } else {
+                            screen.moveDrop(taken.page() == DROP + 1 ? 1 : -1);
+                        }
                     } else if (taken.page() > FORCE && settled > 0 && !zoomed) {
                         zoomed = true;
                         settled = 0;

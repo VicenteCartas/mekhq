@@ -105,6 +105,12 @@ final class NewCampaignScreen extends ApplicationAdapter {
         void prepare(NewCampaignPlan plan, Consumer<DropStep.Briefing> offered);
 
         /**
+         * Takes the offers last prepared off the market and rolls new ones for the same campaign; {@code offered} gets
+         * them on the GPU thread, or null when there is no campaign prepared to roll them for.
+         */
+        void reroll(Consumer<DropStep.Briefing> offered);
+
+        /**
          * The player finished the flow with {@code plan}, taking up the offer {@code offer} of those last prepared, or
          * none when -1; with {@code setCourse}, the force sets off for its target as it lands.
          */
@@ -410,6 +416,11 @@ final class NewCampaignScreen extends ApplicationAdapter {
             }
 
             @Override
+            public void reroll() {
+                rerollDrop();
+            }
+
+            @Override
             public void begin() {
                 start();
             }
@@ -625,6 +636,15 @@ final class NewCampaignScreen extends ApplicationAdapter {
     void moveDrop(int by) {
         if (step == DROP) {
             drop.move(by);
+        }
+    }
+
+    /** Passes over the drop step's offers for new ones, as its button does; for the snapshots too. */
+    void rerollDrop() {
+        if (step == DROP && drop.ready()) {
+            int token = drop.reoffer();
+            dropOffered = token;
+            flow.reroll(offersFor(token));
         }
     }
 
@@ -1059,7 +1079,12 @@ final class NewCampaignScreen extends ApplicationAdapter {
         map.glide(world.x(), world.y(), DROP_HEIGHT, 90);
         int token = drop.offer(world, company.name());
         dropOffered = token;
-        flow.prepare(plan(), briefing -> {
+        flow.prepare(plan(), offersFor(token));
+    }
+
+    /** Hands the drop step the offers made for its ask {@code token}, and frames their courses. */
+    private Consumer<DropStep.Briefing> offersFor(int token) {
+        return briefing -> {
             if (disposed || token != dropOffered) {
                 return;
             }
@@ -1067,7 +1092,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             if (step == DROP) {
                 frameDrop();
             }
-        });
+        };
     }
 
     /** Glides the camera, straight down, to frame the starting world and every course in the drop step's band. */

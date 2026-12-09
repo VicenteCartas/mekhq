@@ -33,6 +33,7 @@
 package mekhq.campaign.setup;
 
 import static mekhq.campaign.mission.contract.contractGeneration.ChaosContractMarketAvailability.generateOffers;
+import static mekhq.campaign.mission.contract.contractGeneration.ChaosContractMarketAvailability.generateProvingGroundOffer;
 import static mekhq.campaign.mission.contract.contractGeneration.ChaosContractMarketAvailability.primarySearchType;
 
 import java.util.ArrayList;
@@ -43,6 +44,7 @@ import mekhq.campaign.AbstractLocation;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.ForceHumanResources;
 import mekhq.campaign.JumpPath;
+import mekhq.campaign.campaignOptions.CampaignOption;
 import mekhq.campaign.mission.contract.AbstractContract;
 import mekhq.campaign.mission.contract.contractGeneration.ContractSearchType;
 import mekhq.campaign.mission.contract.utilities.ContractAcceptance;
@@ -67,17 +69,28 @@ public final class FirstContract {
     /** Rolls past the few the market cannot place before the offers come up short. */
     private static final int TRIES = 3;
 
+
     private FirstContract() {
     }
 
     /**
      * Rolls up to {@code count} offers for {@code campaign}'s force where it stands and puts them on its contract
-     * market, so a later look at the market still shows the ones the player passed over. Fewer come back when the
-     * market cannot place them, none when it can place none.
+     * market, so a later look at the market still shows the ones the player passed over. A force with no contracts
+     * behind it is owed the market's pity, so while the campaign's options grant any, the first offer is a Proving
+     * Ground: a veteran employer against a green enemy. Fewer come back when the market cannot place them, none when
+     * it can place none.
      */
     public static List<AbstractContract> offers(Campaign campaign, int count) {
         ContractSearchType type = primarySearchType(campaign);
         List<AbstractContract> offers = new ArrayList<>();
+        if (count > 0 && campaign.getCampaignOptions().get(CampaignOption.PITY_CONTRACTS) > 0) {
+            for (int tries = 0; tries < TRIES && offers.isEmpty(); tries++) {
+                AbstractContract provingGround = generateProvingGroundOffer(campaign, type);
+                if (provingGround != null) {
+                    offers.add(provingGround);
+                }
+            }
+        }
         for (int tries = 0; tries < TRIES && offers.size() < count; tries++) {
             offers.addAll(generateOffers(campaign, count - offers.size(), false, type));
         }
@@ -94,6 +107,13 @@ public final class FirstContract {
         }
         return offers;
     }
+
+    /** Takes {@code offers}, made by {@link #offers} and passed over, back off {@code campaign}'s contract market. */
+    public static void withdraw(Campaign campaign, List<AbstractContract> offers) {
+        ContractSearchType type = primarySearchType(campaign);
+        offers.forEach(offer -> campaign.getPlayerForce().getContractMarket().removeContract(type, offer));
+    }
+
 
     /** The course from where {@code campaign}'s force stands to {@code offer}'s target, or null when it has none. */
     public static @Nullable Course course(Campaign campaign, AbstractContract offer) {

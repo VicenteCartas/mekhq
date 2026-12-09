@@ -290,6 +290,28 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
     }
 
     @Override
+    public void reroll(Consumer<DropStep.Briefing> offered) {
+        int generation = preparing.get();
+        CompletableFuture.supplyAsync(() -> {
+            Prepared made = prepared;
+            if (made == null || made.generation() != generation) {
+                return null;
+            }
+            Campaign campaign = made.campaign();
+            FirstContract.withdraw(campaign, made.offers());
+            List<AbstractContract> offers = FirstContract.offers(campaign, DropStep.SLOTS - 1);
+            return new Prepared(generation, campaign, offers, briefing(campaign, offers));
+        }, builder).whenComplete((made, failure) -> {
+            if (failure != null) {
+                LOGGER.error(failure, "New first contracts could not be rolled");
+            } else if (made != null && generation == preparing.get()) {
+                prepared = made;
+            }
+            GpuHost.post(() -> offered.accept(made == null ? null : made.briefing()));
+        });
+    }
+
+    @Override
     public void begin(NewCampaignPlan plan, int offer, boolean setCourse) {
         building = true;
         int generation = preparing.get();

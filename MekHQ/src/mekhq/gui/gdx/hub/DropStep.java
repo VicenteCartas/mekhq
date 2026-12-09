@@ -41,6 +41,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import com.badlogic.gdx.graphics.Color;
@@ -60,6 +61,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.FloatArray;
 import jakarta.annotation.Nullable;
+import megamek.client.ui.gdx.UiButton;
 import megamek.client.ui.gdx.UiKit;
 import megamek.client.ui.gdx.UiTheme;
 import mekhq.gui.gdx.hub.HomeWorldChoices.World;
@@ -101,6 +103,9 @@ final class DropStep extends Group {
         /** The player chose another offer, or none. */
         void chose();
 
+        /** The player passed over every offer made, and asks for new ones. */
+        void reroll();
+
         /** The player held the drop button down to its end. */
         void begin();
     }
@@ -133,6 +138,9 @@ final class DropStep extends Group {
     private static final int COMMAND_SEGMENTS = 4;
     private static final float SWITCH_ROW = 28;
     private static final float BUTTON_HEIGHT = 64;
+    private static final float REROLL_HEIGHT = 34;
+    /** The new offers button's gap over the cards. */
+    private static final float REROLL_ABOVE = 8;
     private static final float SECTION_LEAST = 10;
     private static final float SECTION_MOST = 26;
     /** How long the drop button is held down before the force drops, and how fast it lets go when released. */
@@ -216,6 +224,7 @@ final class DropStep extends Group {
     private final Label waitText;
     private final Label manifest;
     private final DropButton button;
+    private final UiButton reroll;
     private final Label status;
     /** Where the briefing's statement may run, the room left for it once the rest is laid out. */
     private float saysWidth;
@@ -291,6 +300,15 @@ final class DropStep extends Group {
         manifest.setEllipsis(true);
         button = new DropButton();
         addActor(button);
+        reroll = ui.button("button-secondary" + UiTheme.COMPACT, "die", ui.cased("button",
+              getText("NewCampaign.drop.reroll")), null);
+        UiKit.size(reroll.getLabel(), UiTheme.CAPS_FONT, 12);
+        UiKit.onChange(reroll, () -> {
+            if (rerollable()) {
+                listener.reroll();
+            }
+        });
+        addActor(reroll);
         status = label("", "hud-body", 13, SetupColors.DANGER);
         status.setWrap(true);
         for (int i = 0; i < SLOTS; i++) {
@@ -331,6 +349,7 @@ final class DropStep extends Group {
         held = 0;
         begun = false;
         status.setText("");
+        waitText.setText(getText("NewCampaign.drop.rolling"));
         for (int i = 0; i < emblems.length; i++) {
             release(emblems, i);
             release(portraits, i);
@@ -348,6 +367,16 @@ final class DropStep extends Group {
         refresh();
         place();
         return asked;
+    }
+
+    /**
+     * Asks again for the offers on the campaign offered last, the ones made passed over; returns what to hand
+     * {@link #offered} with the new ones.
+     */
+    int reoffer() {
+        int token = offer(Objects.requireNonNull(home), company);
+        waitText.setText(getText("NewCampaign.drop.rerolling"));
+        return token;
     }
 
     private void release(Texture[] textures, int i) {
@@ -416,6 +445,11 @@ final class DropStep extends Group {
 
     private List<Offer> offers() {
         return briefing == null ? List.of() : briefing.offers().subList(0, Math.min(FREE, briefing.offers().size()));
+    }
+
+    /** Whether the player may pass over the offers made for new ones: they have come, and the force has not dropped. */
+    private boolean rerollable() {
+        return briefing != null && !begun;
     }
 
     /** Whether the offers have come, or could not be rolled. */
@@ -544,6 +578,7 @@ final class DropStep extends Group {
         incomingCaption.setText(UiTheme.upper(getText(waiting ? "NewCampaign.drop.incomingAll"
               : "NewCampaign.drop.incoming")));
         manifest.setVisible(briefing != null);
+        reroll.setDisabled(!rerollable());
         boolean courseKnown = offer != null && !offer.course().isEmpty();
         boolean here = offer != null && onSite(offer);
         noCourse.setVisible(offer != null && !courseKnown);
@@ -609,6 +644,9 @@ final class DropStep extends Group {
         for (int i = 0; i < SLOTS; i++) {
             cards[i].place(MARGIN + i * (cardWidth + CARD_GAP), MARGIN, cardWidth, CARD_HEIGHT);
         }
+        float offersRight = MARGIN + FREE * (cardWidth + CARD_GAP) - CARD_GAP;
+        float rerollWidth = MathUtils.ceil(reroll.getPrefWidth());
+        reroll.setBounds(offersRight - rerollWidth, MARGIN + CARD_HEIGHT + REROLL_ABOVE, rerollWidth, REROLL_HEIGHT);
         float bandBottom = MARGIN + CARD_HEIGHT + BAND_ABOVE_CARDS;
         band.set(MARGIN, bandBottom, cardsRight - MARGIN, Math.max(80, height - BAND_TOP - bandBottom));
         float roomBottom = MARGIN + CARD_HEIGHT + 10;
@@ -791,6 +829,7 @@ final class DropStep extends Group {
         boxes.addAll(sideBox.x - pad, sideBox.y - pad, sideBox.x + sideBox.width + pad,
               sideBox.y + sideBox.height + pad);
         boxes.addAll(MARGIN - pad, MARGIN - pad, sideBox.x, MARGIN + CARD_HEIGHT + pad);
+        boxes.addAll(reroll.getX() - pad, reroll.getY() - pad, reroll.getRight() + pad, reroll.getTop() + pad);
         for (Pin pin : pins.values()) {
             pin.keepOut(boxes);
         }
@@ -854,6 +893,7 @@ final class DropStep extends Group {
             }
         }
         taken.addAll(heading.getX() - 8, heading.getY() - 8, heading.getRight() + 8, heading.getTop() + 8);
+        taken.addAll(reroll.getX() - 8, reroll.getY() - 8, reroll.getRight() + 8, reroll.getTop() + 8);
         for (Pin pin : order) {
             pin.arrange(taken, legs);
         }
