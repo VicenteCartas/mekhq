@@ -91,6 +91,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
         /** The player left the flow for the main menu. */
         void back();
 
+        /** The player closed the window and said they meant to quit MekHQ. */
+        void quit();
+
         /**
          * Builds the campaign {@code plan} describes and rolls the first contracts offered to it; {@code offered} gets
          * them on the GPU thread, or null when the campaign could not be built. Asked again, the campaign built
@@ -213,6 +216,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private ForceStep force;
     private SupportStep support;
     private DropStep drop;
+    private QuitPrompt quitPrompt;
     /** The campaign the drop step was last offered, so offers made for an earlier one are let go. */
     private int dropOffered;
     private GpuMeeplePreview meeple;
@@ -410,7 +414,50 @@ final class NewCampaignScreen extends ApplicationAdapter {
         stage.addActor(strip);
         curtain = new Curtain(ui);
         stage.addActor(curtain);
+        quitPrompt = new QuitPrompt(ui, paint, flow::quit);
+        stage.addActor(quitPrompt);
         Gdx.input.setInputProcessor(new InputMultiplexer(blocker(), stage, new InputAdapter() {
+            // While the quit prompt shows, it takes the keys, and nothing past the stage hears a thing
+            @Override
+            public boolean keyDown(int keycode) {
+                return quitPrompt.open() && quitPrompt.key(keycode);
+            }
+
+            @Override
+            public boolean keyUp(int keycode) {
+                return quitPrompt.open();
+            }
+
+            @Override
+            public boolean keyTyped(char character) {
+                return quitPrompt.open();
+            }
+
+            @Override
+            public boolean touchDown(int screenX, int screenY, int pointer, int button) {
+                return quitPrompt.open();
+            }
+
+            @Override
+            public boolean touchUp(int screenX, int screenY, int pointer, int button) {
+                return quitPrompt.open();
+            }
+
+            @Override
+            public boolean touchDragged(int screenX, int screenY, int pointer) {
+                return quitPrompt.open();
+            }
+
+            @Override
+            public boolean mouseMoved(int screenX, int screenY) {
+                return quitPrompt.open();
+            }
+
+            @Override
+            public boolean scrolled(float amountX, float amountY) {
+                return quitPrompt.open();
+            }
+        }, new InputAdapter() {
             @Override
             public boolean keyDown(int keycode) {
                 return key(keycode);
@@ -644,6 +691,16 @@ final class NewCampaignScreen extends ApplicationAdapter {
         blocked = holding;
     }
 
+    /**
+     * Asks whether the player means to quit MekHQ, as they closed the window; while the campaign builds the window
+     * stays, as before.
+     */
+    void closeRequested() {
+        if (!building) {
+            quitPrompt.show();
+        }
+    }
+
     /** Swallows every input while a dialog over the window holds it. */
     private InputAdapter blocker() {
         return new InputAdapter() {
@@ -849,6 +906,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             case ALLEGIANCE -> allegiance.year() == era.year() && map.shownDate() != null;
             case HOME -> home.chosen() != null;
             case COMPANY -> !company.name().isEmpty();
+            case RULES -> true;
             // The force is the worker's while it rolls, and the campaign takes it as it lies
             case FORCE -> force.idle();
             // The spare parts start from what the rules chosen keep, read while the page shows

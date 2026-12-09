@@ -99,6 +99,8 @@ public final class NewCampaignDemo {
     private static final int SUPPORT_MORE = 41;
     /** The drop step, once its offers come; the page past it chooses the next offer, the one past that lands free. */
     private static final int DROP = 50;
+    /** The rules step with the window's close asked, under the quit prompt. */
+    private static final int QUIT = 60;
     private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
           new Shot("era-3025", 3025, ERA, null),
           new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
@@ -119,7 +121,8 @@ public final class NewCampaignDemo {
           new Shot("force-3052-huge", 3052, HUGE, "FS"), new Shot("support-3052", 3052, SUPPORT, null),
           new Shot("support-3025-fs", 3025, SUPPORT, "FS"), new Shot("support-3052-more", 3052, SUPPORT_MORE, null),
           new Shot("drop-3052", 3052, DROP, null), new Shot("drop-3052-next", 3052, DROP + 1, "FS"),
-          new Shot("drop-3052-free", 3052, DROP + 2, null), new Shot("drop-3025-dc", 3025, DROP, "DC"));
+          new Shot("drop-3052-free", 3052, DROP + 2, null), new Shot("drop-3025-dc", 3025, DROP, "DC"),
+          new Shot("quit-3052", 3052, QUIT, null));
     /** Frames to let the pictures, the borders and the crossfades settle once the year is shown. */
     private static final int SETTLE = 50;
     private static final int TIMEOUT = 2400;
@@ -170,6 +173,11 @@ public final class NewCampaignDemo {
                 screen = new NewCampaignScreen(1, new NewCampaignScreen.Flow() {
                     @Override
                     public void back() {
+                        Gdx.app.exit();
+                    }
+
+                    @Override
+                    public void quit() {
                         Gdx.app.exit();
                     }
 
@@ -248,6 +256,13 @@ public final class NewCampaignDemo {
                     screen.showHome(taken.faction());
                     if (taken.world() != null && settled > 0) {
                         screen.pointHome(taken.world());
+                    }
+                } else if (taken.page() == QUIT && frames >= 2) {
+                    screen.showHome(taken.faction());
+                    screen.showCompany();
+                    screen.showRules(null);
+                    if (frames == 3) {
+                        screen.closeRequested();
                     }
                 } else if (taken.page() >= FORCE && frames >= 2) {
                     screen.showHome(taken.faction());
