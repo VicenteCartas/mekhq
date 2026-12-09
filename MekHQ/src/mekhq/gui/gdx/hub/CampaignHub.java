@@ -229,6 +229,7 @@ public final class CampaignHub implements GpuHost.Scene, HubScreen.Hub {
                     hub.screens = shown;
                     hub.screen.screens(shown);
                 });
+                hub.screen.activated();
                 if (opened != null && arrival == null) {
                     SwingUtilities.invokeLater(opened);
                 }

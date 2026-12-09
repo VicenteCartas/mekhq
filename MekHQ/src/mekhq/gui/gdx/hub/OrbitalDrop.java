@@ -72,9 +72,16 @@ final class OrbitalDrop implements Disposable {
     private static final float LOCK = 1.35f;
     /** When the table shows, the drop fading off it. */
     private static final float HANDOFF = 1.8f;
-    /** How near the table showing the drop sinks waiting for it, and how fast, per second. */
+    /**
+     * How near the table showing the drop sinks waiting for it, and how fast it closes in on there: its pace eases off
+     * from this far out.
+     */
     private static final float WAIT_LIMIT = HANDOFF - 0.08f;
-    private static final float WAIT_RATE = 0.7f;
+    private static final float WAIT_RATE = 2;
+    /** How fast the drop's pace follows what it should be, per second: it never lurches, slowing or speeding up. */
+    private static final float PACE_RATE = 6;
+    /** How slow a waiting drop falls once it may go on over another screen, whose first frames may hitch. */
+    private static final float SETTLED = 0.25f;
     private static final float END = 2.4f;
     /** How many times as fast the climb out runs as the drop. */
     private static final float CLIMB_SPEED = 1.6f;
@@ -273,6 +280,8 @@ final class OrbitalDrop implements Disposable {
     private boolean starSeen;
     /** Whether the drop was skipped: it ends as soon as the table's ready. */
     private boolean hurried;
+    /** How fast the drop's clock runs, 1 at full speed. */
+    private float pace;
     private float time;
 
     void create() {
@@ -307,6 +316,7 @@ final class OrbitalDrop implements Disposable {
         heading = 1;
         starSeen = false;
         hurried = false;
+        pace = 1;
     }
 
     /** Starts the climb from the war table back out to the star map. */
@@ -319,6 +329,7 @@ final class OrbitalDrop implements Disposable {
     void skip() {
         if (heading > 0) {
             clock = Math.max(clock, LOCK);
+            pace = 0;
             hurried = true;
         } else {
             clock = 0;
@@ -331,11 +342,11 @@ final class OrbitalDrop implements Disposable {
     }
 
     /**
-     * Whether the drop has fallen as far as it goes without what it lands on: the screen under it is veiled, so the
-     * drop can go on over another screen.
+     * Whether the drop has fallen as far as it goes without what it lands on: the screen under it is veiled and the
+     * drop all but still, so it can go on over another screen without a hitch showing.
      */
     boolean locked() {
-        return heading > 0 && clock >= LOCK;
+        return heading > 0 && clock >= LOCK && pace <= SETTLED;
     }
 
     /** Whether the war table shows: before and after the drop, and as it lands. */
@@ -368,8 +379,8 @@ final class OrbitalDrop implements Disposable {
     }
 
     /**
-     * Moves the drop {@code delta} seconds on; dropping, it waits at {@link #LOCK} until the table it lands on is
-     * {@code ready}.
+     * Moves the drop {@code delta} seconds on; dropping, it slows to all but a stop short of the table showing until
+     * the table it lands on is {@code ready}, then picks up again.
      */
     void advance(float delta, boolean ready) {
         if (heading == 0) {
@@ -377,13 +388,15 @@ final class OrbitalDrop implements Disposable {
         }
         time += delta;
         if (heading > 0) {
-            if (ready || clock < LOCK) {
-                clock += delta;
-            } else {
-                clock += (WAIT_LIMIT - clock) * (1 - (float) Math.exp(-delta * WAIT_RATE));
+            float wanted = ready ? 1 : hurried ? 0 : MathUtils.clamp((WAIT_LIMIT - clock) * WAIT_RATE, 0, 1);
+            pace += (wanted - pace) * (1 - (float) Math.exp(-delta * PACE_RATE));
+            clock += delta * pace;
+            if (!ready) {
+                clock = Math.min(clock, WAIT_LIMIT);
             }
             if (ready && hurried) {
                 clock = Math.max(clock, END - 0.25f);
+                pace = 1;
                 hurried = false;
             }
             if (clock >= END) {
