@@ -101,32 +101,39 @@ final class Planetfall implements Disposable {
     private static final float PACE_RATE = 6;
     private static final float SETTLED = 0.25f;
     /** The cuts: to the ship falling through the atmosphere, then to the ground it lands on. */
-    private static final float ENTRY = 5.7f;
-    private static final float ZONE = 12.4f;
+    private static final float ENTRY = 10.3f;
+    private static final float ZONE = ENTRY + 6.7f;
     /** When the ship sets down, when the command post starts to show, and when the fall is over. */
-    private static final float TOUCHDOWN = 16.9f;
-    private static final float REVEAL = 17.9f;
-    private static final float END = 18.9f;
+    private static final float TOUCHDOWN = ZONE + 4.5f;
+    private static final float REVEAL = TOUCHDOWN + 1;
+    private static final float END = REVEAL + 1;
     /**
      * In orbit the ship closes on the world nose first on a low burn, then turns over, heat shield to the world, before
      * the entry: when the turn starts and how long it takes.
      */
-    private static final float TURN = 3.3f;
-    private static final float TURN_TAKES = 1.4f;
+    private static final float TURN = 5.0f;
+    private static final float TURN_TAKES = 4.5f;
     /** When the legs swing down out of the hull on the way down to the zone, and how long they take. */
-    private static final float GEAR = 14.2f;
+    private static final float GEAR = ZONE + 1.8f;
     private static final float GEAR_TAKES = 1.3f;
+    /**
+     * The six engine bells under the ship, in the model's units: their axes stand round its own this far out, at every
+     * sixth of a turn from a twelfth, their mouths this wide and this low.
+     */
+    private static final float BELL_RING = 0.325f;
+    private static final float BELL_MOUTH = 0.115f;
+    private static final float BELL_LOW = -0.682f;
     private static final float FIELD_OF_VIEW = 40;
     /** The cloud deck's height in km. */
     private static final float CLOUDS = 8;
 
     /** The orbit shot's camera: clock, degrees from the landing zone, log altitude in km and pitch below level. */
-    private static final float[] KEY_TIME = { 0, 0.9f, 1.8f, 3.1f, 4.9f, 6.1f };
+    private static final float[] KEY_TIME = { 0, 0.9f, 1.8f, 4.6f, 8.5f, ENTRY + 0.4f };
     private static final float[] KEY_ARC = { 30, 27, 22, 18, 15.5f, 14 };
     private static final float[] KEY_HIGH = logs(26000, 16000, 5000, 1300, 480, 330);
     private static final float[] KEY_PITCH = { 90, 86, 66, 40, 27, 25 };
     /** The ship's place round that camera, in metres to its right, above it and ahead of it. */
-    private static final float[] SHIP_TIME = { 1.6f, 2.1f, 3.3f, 4.9f, 6.1f };
+    private static final float[] SHIP_TIME = { 1.6f, 2.4f, TURN, 8.5f, ENTRY + 0.4f };
     private static final float[] SHIP_X = { 170, 90, 26, 10, 6 };
     private static final float[] SHIP_Y = { -120, -66, -32, -24, -22 };
     private static final float[] SHIP_Z = { 10, 60, 170, 210, 220 };
@@ -134,11 +141,12 @@ final class Planetfall implements Disposable {
      * The entry: the ship's log altitude and its range to the landing zone, in km. Keys past either cut keep it moving
      * through them.
      */
-    private static final float[] ENTRY_TIME = { 4.5f, ENTRY, 6.9f, 8.3f, 9.7f, 10.9f, 11.8f, ZONE, 13.5f };
+    private static final float[] ENTRY_TIME = { ENTRY - 1.2f, ENTRY, ENTRY + 1.2f, ENTRY + 2.6f, ENTRY + 4,
+                                                    ENTRY + 5.2f, ENTRY + 6.1f, ZONE, ZONE + 1.1f };
     private static final float[] ENTRY_HIGH = logs(150, 120, 95, 68, 40, 20, 9, 4.5f, 1.5f);
     private static final float[] ENTRY_RANGE = { 450, 400, 360, 318, 280, 252, 236, 230, 222 };
     /** The landing: the height of the ship's feet over the ground, and its place east and south of the zone, in km. */
-    private static final float[] LAND_TIME = { 11.1f, ZONE, 13.7f, 15.0f, 16.1f, TOUCHDOWN };
+    private static final float[] LAND_TIME = { ZONE - 1.3f, ZONE, ZONE + 1.3f, ZONE + 2.6f, ZONE + 3.7f, TOUCHDOWN };
     private static final float[] LAND_HIGH = { 2.7f, 1.7f, 0.85f, 0.32f, 0.08f, 0 };
     private static final float[] LAND_EAST = { 0.95f, 0.62f, 0.3f, 0.09f, 0.012f, 0 };
     private static final float[] LAND_SOUTH = { -1.3f, -0.85f, -0.42f, -0.13f, -0.015f, 0 };
@@ -708,6 +716,8 @@ final class Planetfall implements Disposable {
           uniform float u_time;
           uniform float u_low;
           uniform float u_scale;
+          uniform float u_ring;
+          uniform float u_bell;
           out vec4 fragColor;
           """ + FIRE + """
 
@@ -764,10 +774,13 @@ final class Planetfall implements Disposable {
               colour += fire(u_heat * smoothstep(0.15, 0.95, facing) * grain) * 2.4 * flicker;
               vec3 sheath = vec3(1.0, 0.42, 0.16) * u_plasma * flicker;
               colour += diffuse * sheath * (0.08 + 1.2 * max(facing, 0.0)) + sheath * rim * 0.4;
-              // The nozzles' mouths glow, clustered round the axis under the belly, not the legs out past them
+              // The six bells' mouths glow under the belly, not the hub between them or the legs out past them
+              float slot = floor((atan(v_local.z, v_local.x) - 0.5236) / 1.0472 + 0.5) * 1.0472 + 0.5236;
+              float own = length(v_local.xz - vec2(cos(slot), sin(slot)) * u_ring);
               float base = (1.0 - smoothstep(u_low, u_low + 9.0, v_local.y))
-                    * (1.0 - smoothstep(u_scale * 0.42, u_scale * 0.55, length(v_local.xz)));
-              colour += vec3(1.0, 0.7, 0.4) * base * u_engine * (0.6 + 0.4 * below);
+                    * (1.0 - smoothstep(u_bell * 0.75, u_bell * 1.05, own));
+              float heart = 1.0 - smoothstep(0.0, u_bell, own);
+              colour += mix(vec3(1.0, 0.42, 0.14), vec3(1.0, 0.86, 0.62), heart) * base * u_engine * (1.0 + 2.0 * heart);
               colour = mix(colour, vec3(0.65, 0.68, 0.7), u_fog);
               colour = colour / (1.0 + colour * 0.35);
               colour = pow(max(colour, 0.0), vec3(1.0 / 2.2));
@@ -792,6 +805,10 @@ final class Planetfall implements Disposable {
           uniform vec3 u_travel;
           uniform float u_size;
           uniform float u_nozzle;
+          uniform vec3 u_engineX;
+          uniform vec3 u_engineZ;
+          uniform float u_ring;
+          uniform float u_bell;
           uniform float u_sheath;
           uniform float u_thrust;
           uniform float u_dust;
@@ -864,23 +881,31 @@ final class Planetfall implements Disposable {
               return fire(0.2 + 0.42 * heat) * vec3(1.0, 0.72, 0.6) * glow * tube * lanes * 0.015 * u_sheath;
           }
 
-          // The engines' plume: a blue-white core in shock diamonds inside an orange flame, below the nozzles
+          // The engines' plume: out of each of the six bells a blue-white core in shock diamonds inside an orange flame,
+          // the flames running together into one a little way down
           vec3 plume(vec3 p) {
               float r = u_size;
               float z = -dot(p, u_axis) - u_nozzle;
               if (z < -r * 0.2) {
                   return vec3(0.0);
               }
-              float across = length(p - u_axis * dot(p, u_axis));
+              vec3 level = p - u_axis * dot(p, u_axis);
+              float across = length(level);
               float down = max(z, 0.0);
               if (across > r * 0.9 + down * 0.4 || down > r * 7.0) {
                   return vec3(0.0);
               }
-              float core = exp(-pow(across / (r * 0.12 + down * 0.03), 2.0)) * exp(-down / (r * 1.1));
-              float body = exp(-pow(across / (r * 0.26 + down * 0.12), 2.0)) * exp(-down / (r * 1.4));
-              float diamonds = 0.75 + 0.25 * cos(down / r * 14.0);
+              // How far off the axis of the nearest bell
+              vec2 plan = vec2(dot(level, u_engineX), dot(level, u_engineZ));
+              float slot = floor((atan(plan.y, plan.x) - 0.5236) / 1.0472 + 0.5) * 1.0472 + 0.5236;
+              float own = length(plan - vec2(cos(slot), sin(slot)) * u_ring);
+              float core = exp(-pow(own / (u_bell * 0.6 + down * 0.025), 2.0)) * exp(-down / (r * 0.8));
+              float jet = exp(-pow(own / (u_bell * 1.1 + down * 0.12), 2.0));
+              float whole = exp(-pow(across / (u_ring * 0.85 + down * 0.07), 2.0));
+              float body = mix(jet, whole, smoothstep(r * 0.3, r * 2.5, down)) * exp(-down / (r * 1.3));
+              float diamonds = 0.75 + 0.25 * cos(down / u_bell * 1.6);
               float flicker = 0.8 + 0.5 * gradient(p * 0.08 + u_axis * u_time * 9.0);
-              vec3 light = vec3(0.75, 0.85, 1.0) * core * diamonds * 3.0 + vec3(1.0, 0.5, 0.18) * body * flicker * 0.8;
+              vec3 light = vec3(0.75, 0.85, 1.0) * core * diamonds * 3.0 + vec3(1.0, 0.5, 0.18) * body * flicker * 0.6;
               return light * u_thrust * 0.07 * smoothstep(-r * 0.2, 0.0, z);
           }
 
@@ -1298,9 +1323,9 @@ final class Planetfall implements Disposable {
         set(worldShader, "u_lit", ground.lit() ? 1 : 0);
         set(worldShader, "u_alpha", alpha);
         set(worldShader, "u_fog", fog());
-        set(worldShader, "u_grid", landing ? smooth((clock - 14.1f) / 0.5f) : 0);
-        set(worldShader, "u_front", Math.max(0, (clock - 14.2f) * 520));
-        set(worldShader, "u_ring", landing ? smooth((clock - 13.9f) / 0.5f) : 0);
+        set(worldShader, "u_grid", landing ? smooth((clock - ZONE - 1.7f) / 0.5f) : 0);
+        set(worldShader, "u_front", Math.max(0, (clock - ZONE - 1.8f) * 520));
+        set(worldShader, "u_ring", landing ? smooth((clock - ZONE - 1.5f) / 0.5f) : 0);
         float feet = shipKm.y - shipLow / 1000;
         set(worldShader, "u_flame", shipKm.x, feet, shipKm.z);
         set(worldShader, "u_flamePower", landing ? thrust() * (float) Math.exp(-feet / 0.12f) : 0);
@@ -1324,6 +1349,8 @@ final class Planetfall implements Disposable {
         shipShader.setUniformMatrix("u_turn", turn);
         set(shipShader, "u_middle", middle.x, middle.y, middle.z);
         set(shipShader, "u_scale", shipScale);
+        set(shipShader, "u_ring", BELL_RING * shipScale);
+        set(shipShader, "u_bell", BELL_MOUTH * shipScale);
         set(shipShader, "u_stowed", 1 - smooth((clock - GEAR) / GEAR_TAKES));
         set(shipShader, "u_sun", SUN.x, SUN.y, SUN.z);
         set(shipShader, "u_axis", radial.x, radial.y, radial.z);
@@ -1382,7 +1409,13 @@ final class Planetfall implements Disposable {
         set(airShader, "u_axis", axis.x, axis.y, axis.z);
         set(airShader, "u_travel", travel.x, travel.y, travel.z);
         set(airShader, "u_size", size);
-        set(airShader, "u_nozzle", shipLow * 0.85f);
+        set(airShader, "u_nozzle", (middle.y - BELL_LOW) * shipScale);
+        Vector3 engineX = new Vector3(Vector3.X).rot(model);
+        Vector3 engineZ = new Vector3(Vector3.Z).rot(model);
+        set(airShader, "u_engineX", engineX.x, engineX.y, engineX.z);
+        set(airShader, "u_engineZ", engineZ.x, engineZ.y, engineZ.z);
+        set(airShader, "u_ring", BELL_RING * shipScale);
+        set(airShader, "u_bell", BELL_MOUTH * shipScale);
         set(airShader, "u_sheath", sheath);
         set(airShader, "u_thrust", thrust);
         set(airShader, "u_dust", dust);
@@ -1494,12 +1527,12 @@ final class Planetfall implements Disposable {
 
     /** The plasma sheath round the ship, 0 to 1. */
     private float sheath() {
-        return smooth((clock - 6.0f) / 1.3f) * (1 - smooth((clock - 10.6f) / 1.1f));
+        return smooth((clock - ENTRY - 0.3f) / 1.3f) * (1 - smooth((clock - ENTRY - 4.9f) / 1.1f));
     }
 
     /** How hot the heat shield glows: it lags the sheath, and cools after it. */
     private float hullHeat() {
-        return smooth((clock - 6.4f) / 1.6f) * (1 - smooth((clock - 11.1f) / 1.5f));
+        return smooth((clock - ENTRY - 0.7f) / 1.6f) * (1 - smooth((clock - ENTRY - 5.4f) / 1.5f));
     }
 
     /** The engines: a low burn closing on the world, cut for the turn, then the landing burn all the way down. */
@@ -1510,16 +1543,16 @@ final class Planetfall implements Disposable {
         if (clock < ZONE) {
             return 0;
         }
-        return (0.85f + 0.15f * smooth((clock - 14.5f) / 1.5f)) * (1 - smooth((clock - TOUCHDOWN - 0.1f) / 0.6f));
+        return (0.85f + 0.15f * smooth((clock - ZONE - 2.1f) / 1.5f)) * (1 - smooth((clock - TOUCHDOWN - 0.1f) / 0.6f));
     }
 
     /** The dust the landing burn raises, and how far it has rolled out from under the ship, in metres. */
     private float dust() {
-        return smooth((clock - 15.7f) / 0.8f) * (1 - smooth((clock - 17.5f) / 1.4f));
+        return smooth((clock - ZONE - 3.3f) / 0.8f) * (1 - smooth((clock - ZONE - 5.1f) / 1.4f));
     }
 
     private float spread() {
-        return SHIP_BREADTH / 2 * (1.2f + 4 * smooth((clock - 15.7f) / 2.6f));
+        return SHIP_BREADTH / 2 * (1.2f + 4 * smooth((clock - ZONE - 3.3f) / 2.6f));
     }
 
     /** How deep in the cloud deck the camera is. */
