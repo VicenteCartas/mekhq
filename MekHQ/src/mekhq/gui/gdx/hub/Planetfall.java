@@ -38,6 +38,7 @@ import static mekhq.utilities.MHQInternationalization.getText;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -570,6 +571,8 @@ final class Planetfall implements Disposable {
     private BitmapFont readoutFont;
     private BitmapFont tickFont;
     private final GlyphLayout layout = new GlyphLayout();
+    private final FrameLog frames = new FrameLog();
+    private final CompletableFuture<GlbProp.Read> shipRead;
     private String name = "";
     private float width = 1;
     private float height = 1;
@@ -584,9 +587,18 @@ final class Planetfall implements Disposable {
     private float pace;
     private float time;
 
-    Planetfall(Ground ground, float scale) {
+    /**
+     * @param shipRead the DropShip being read, started early with {@link #readShip} so the drop does not wait on it
+     */
+    Planetfall(Ground ground, float scale, CompletableFuture<GlbProp.Read> shipRead) {
         this.ground = ground;
         this.scale = scale;
+        this.shipRead = shipRead;
+    }
+
+    /** Starts reading the DropShip in the background; its owner disposes the read if no drop takes it. */
+    static CompletableFuture<GlbProp.Read> readShip() {
+        return CompletableFuture.supplyAsync(() -> GlbProp.read(SHIP));
     }
 
     void create() {
@@ -598,7 +610,7 @@ final class Planetfall implements Disposable {
         screen.setVertices(new float[] { -1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0 });
         screen.setIndices(new short[] { 0, 1, 2, 2, 3, 0 });
         try {
-            ship = GlbProp.load(SHIP);
+            ship = GlbProp.load(shipRead.join());
         } catch (RuntimeException e) {
             LOGGER.warn("No DropShip for the planetfall: {}", e.getMessage());
         }
@@ -649,6 +661,7 @@ final class Planetfall implements Disposable {
         starSeen = false;
         hurried = false;
         pace = 1;
+        frames.start();
     }
 
     /** Ends the fall as soon as it may, the command post showing. */
@@ -697,6 +710,7 @@ final class Planetfall implements Disposable {
             return;
         }
         time += delta;
+        frames.frame(Gdx.graphics.getDeltaTime(), clock);
         float wanted = ready ? 1 : hurried ? 0 : MathUtils.clamp((WAIT_LIMIT - clock) * WAIT_RATE, 0, 1);
         pace += (wanted - pace) * (1 - (float) Math.exp(-delta * PACE_RATE));
         clock += delta * pace;
@@ -711,6 +725,8 @@ final class Planetfall implements Disposable {
         if (clock >= END) {
             clock = 0;
             heading = 0;
+            LOGGER.info("Planetfall played {}x{} on {}: {}", Gdx.graphics.getBackBufferWidth(),
+                  Gdx.graphics.getBackBufferHeight(), Gdx.gl.glGetString(GL20.GL_RENDERER), frames.summary());
         }
     }
 
@@ -720,6 +736,7 @@ final class Planetfall implements Disposable {
         if (heading == 0) {
             return;
         }
+        frames.drawStarts();
         aim();
         Gdx.gl.glViewport(0, 0, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
@@ -757,6 +774,7 @@ final class Planetfall implements Disposable {
         Gdx.gl.glDisable(GL20.GL_BLEND);
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
         Gdx.gl.glDepthMask(true);
+        frames.drawEnds();
     }
 
     private void drawWorld(float alpha, boolean shipShows) {

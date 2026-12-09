@@ -144,7 +144,9 @@ public final class NewCampaignDemo {
             build();
             return;
         }
-        boolean capture = List.of(args).contains("capture");
+        // play runs the shots live, in a window at the screen's pace, saving nothing: how smoothly they play
+        boolean play = List.of(args).contains("play");
+        boolean capture = play || List.of(args).contains("capture");
         File out = new File(System.getProperty("mekhq.snapshots", "build/new-campaign"));
         out.mkdirs();
         // The company step offers the camouflage and icons, names and 'Meks the campaign is built from
@@ -160,10 +162,11 @@ public final class NewCampaignDemo {
         Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
         configuration.setTitle("New campaign");
         configuration.setWindowedMode(WIDTH, HEIGHT);
-        configuration.setInitialVisible(!capture);
+        configuration.setInitialVisible(!capture || play);
         configuration.setResizable(!capture);
-        configuration.useVsync(!capture);
-        configuration.setForegroundFPS(60);
+        configuration.useVsync(!capture || play);
+        configuration.setForegroundFPS(play ? 0 : 60);
+        configuration.setMaximized(play);
         configuration.setIdleFPS(60);
         configuration.setBackBufferConfig(8, 8, 8, 8, 24, 8, 0);
         configuration.disableAudio(true);
@@ -358,7 +361,9 @@ public final class NewCampaignDemo {
                 }
                 if (launchedFor >= 0) {
                     launchedFor += Math.min(Gdx.graphics.getDeltaTime(), 0.1f);
-                    if (launchedFor >= LAUNCH_AT[caught]) {
+                    if (play) {
+                        caught = launchedFor >= LAUNCH_AT[LAUNCH_AT.length - 1] + 2 ? LAUNCH_AT.length : 0;
+                    } else if (launchedFor >= LAUNCH_AT[caught]) {
                         String name = taken.name() + "-" + (caught + 1);
                         capture(new File(out, name + ".png"));
                         System.out.println("Snapshot " + name + " at " + launchedFor + " s");

@@ -41,6 +41,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 import com.badlogic.gdx.ApplicationAdapter;
@@ -209,6 +210,8 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private final Vector2 worldAt = new Vector2();
     /** The drop from the home world's star the campaign begins with, falling while it opens; null before it begins. */
     private @Nullable Planetfall launch;
+    /** The drop's DropShip, read in the background from the start so the launch does not stall on it. */
+    private @Nullable CompletableFuture<GlbProp.Read> shipRead;
     /** Opens the built campaign under the drop once the drop is locked; null until the campaign is built. */
     private @Nullable Consumer<Planetfall> opening;
     /** For captures: the planetfall plays through over this screen, with no campaign to land in. */
@@ -285,6 +288,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
     @Override
     public void create() {
+        shipRead = Planetfall.readShip();
         map = new StarMapView(new StarMapView.Listener() {
             @Override
             public void hovered(@Nullable StarMap.Star star) {
@@ -1273,7 +1277,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
             heat = sourced == null ? null : sourced.getValue();
         }
         launch = new Planetfall(Planetfall.ground(world.name(), world.gravity(), world.water(), heat, world.people(),
-              world.id()), scale);
+              world.id()), scale, Objects.requireNonNull(shipRead));
         launch.create();
         launch.drop();
         StarMap.Star star = map.system(world.id());
@@ -1492,6 +1496,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
     @Override
     public void dispose() {
         disposed = true;
+        if (shipRead != null) {
+            shipRead.thenAccept(GlbProp.Read::dispose);
+        }
         if (launch != null && !launched) {
             launch.dispose();
         }
