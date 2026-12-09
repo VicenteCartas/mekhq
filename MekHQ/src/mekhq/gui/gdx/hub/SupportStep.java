@@ -250,8 +250,7 @@ final class SupportStep extends Group {
     private static final int ICON_HEIGHT = 35;
     /** How much of a 'Mek's icon shows outside the place a bin keeps. */
     private static final float FOCUS_DIM = 0.3f;
-    private static final String DROPSHIP = "data/images/force/Pieces/Types/Graphical/DropShip (Aerodyne).png";
-    private static final int[] PORTRAIT_BOX = { 0, 0, 256, 320 };
+   private static final int[] PORTRAIT_BOX = { 0, 0, 256, 320 };
     private static final float MARGIN = SetupLayout.MARGIN;
     /** Where the panels start below the stage's top. */
     private static final float CONTENT_TOP = 172;
@@ -261,8 +260,7 @@ final class SupportStep extends Group {
     private static final float CAPTION_ROW = 40;
     private static final float CARD_GAP = 10;
     private static final float CARD_PAD = 12;
-    private static final float CARD_MOST = 190;
-    /** Below a role card's portrait: its sub line, its hire row and stepper, its skill row and select. */
+   /** Below a role card's portrait: its sub line, its hire row and stepper, its skill row and select. */
     private static final float CARD_BELOW = 146;
     private static final float PRESET_HEIGHT = 52;
     private static final float PRESET_LEAST = 40;
@@ -290,8 +288,7 @@ final class SupportStep extends Group {
     private static final float SUB_CAPTION = 32;
     private static final float SECTION_LEAST = 14;
     private static final float SECTION_MOST = 40;
-    private static final float LIFT_MOST = 120;
-    private static final float LIFT_LEAST = 60;
+    private static final float LIFT_HEIGHT = 44;
     private static final float CHAIN_ROW = 24;
     private static final float COST_ROW = 20;
     private static final Color CARD_HOVER = new Color(28 / 255f, 36 / 255f, 38 / 255f, 0.95f);
@@ -376,7 +373,6 @@ final class SupportStep extends Group {
     private final Rectangle sparesBox = new Rectangle();
     private final Rectangle sideBox = new Rectangle();
     @Nullable
-    private Texture dropShip;
 
     SupportStep(UiKit ui, SetupPaint paint, SetupImages images, Runnable changed) {
         this.ui = ui;
@@ -477,7 +473,6 @@ final class SupportStep extends Group {
         owned = new LiftCard(true);
         addActor(passage);
         addActor(owned);
-        images.load(silhouette(new File(DROPSHIP), 289, 151), true, List.of(texture -> dropShip = texture));
 
         pilotsToggle = new Toggle(getText("NewCampaign.support.bestPilots"), null, () -> bestPilots,
               () -> bestPilots = !bestPilots, getText("NewCampaign.support.bestPilots.tip"));
@@ -506,23 +501,6 @@ final class SupportStep extends Group {
     private static Supplier<List<Pixmap>> portrait(String file, int width) {
         return SetupImages.cover(new File(PORTRAITS, file), PORTRAIT_BOX, 0.5f, 0.3f, width, 220,
               new float[] { 0.15f, 0.45f }, new float[] { 1, 1 });
-    }
-
-    /** The force pieces' black outline of a ship, in white, for it to be drawn in any colour. */
-    private static Supplier<List<Pixmap>> silhouette(File file, int width, int height) {
-        Supplier<List<Pixmap>> crops = SetupImages.crops(file, List.of(new int[] { 0, 0, width, height }));
-        return () -> {
-            List<Pixmap> pixmaps = crops.get();
-            for (Pixmap pixmap : pixmaps) {
-                pixmap.setBlending(Pixmap.Blending.None);
-                for (int y = 0; y < pixmap.getHeight(); y++) {
-                    for (int x = 0; x < pixmap.getWidth(); x++) {
-                        pixmap.drawPixel(x, y, 0xFFFFFF00 | (pixmap.getPixel(x, y) & 0xFF));
-                    }
-                }
-            }
-            return pixmaps;
-        };
     }
 
     /**
@@ -817,7 +795,7 @@ final class SupportStep extends Group {
             shown += showing(role) ? 1 : 0;
         }
         float inner = staffBox.width - 2 * PAD;
-        float cardWidth = Math.min(CARD_MOST, MathUtils.floor((inner - (shown - 1) * CARD_GAP) / shown));
+        float cardWidth = MathUtils.floor((inner - (shown - 1) * CARD_GAP) / shown);
         float cardHeight = staffBox.height - CAPTION_ROW - PAD;
         float x = staffBox.x + PAD;
         float y = staffBox.y + PAD;
@@ -877,15 +855,14 @@ final class SupportStep extends Group {
         float costsHeight = costs.place(inner);
         float chest = CAPTION_ROW + heroHeight + 4 + runningCosts.getHeight() + 8 + costsHeight + 14
               + MonthTrack.HEIGHT + 10 + 2 * ROW;
-        float fixed = chest + 2 * SUB_CAPTION + 2 * ROW;
-        // What the lift, the chain of command and the gaps around them share, the officers before the lift's cards
+        float fixed = chest + 2 * SUB_CAPTION + LIFT_HEIGHT + 2 * ROW;
+        // What the chain of command and the gaps around the lift share
         float room = sideBox.height - 2 * PAD - fixed - 2 * SECTION_LEAST;
         int count = officers.size();
         float chainFull = count == 0 ? 0 : 6 + count * CHAIN_ROW;
-        float lift = MathUtils.clamp(room - chainFull, LIFT_LEAST, LIFT_MOST);
-        int rows = MathUtils.clamp(MathUtils.floor((room - lift - 6) / CHAIN_ROW), 0, count);
+        int rows = MathUtils.clamp(MathUtils.floor((room - 6) / CHAIN_ROW), 0, count);
         float chainHeight = rows == 0 ? 0 : 6 + rows * CHAIN_ROW;
-        float gap = MathUtils.clamp(SECTION_LEAST + (room - lift - chainHeight) / 2, SECTION_LEAST, SECTION_MOST);
+        float gap = MathUtils.clamp(SECTION_LEAST + (room - chainHeight) / 2, SECTION_LEAST, SECTION_MOST);
 
         Rectangle section = new Rectangle(sideBox);
         float top = sideBox.y + sideBox.height;
@@ -912,9 +889,9 @@ final class SupportStep extends Group {
         captionAt(liftCaption, section);
         y -= SUB_CAPTION;
         float liftWidth = MathUtils.floor((inner - CARD_GAP) / 2);
-        passage.place(x, y - lift, liftWidth, lift);
-        owned.place(x + liftWidth + CARD_GAP, y - lift, inner - liftWidth - CARD_GAP, lift);
-        y -= lift + gap;
+        passage.place(x, y - LIFT_HEIGHT, liftWidth, LIFT_HEIGHT);
+        owned.place(x + liftWidth + CARD_GAP, y - LIFT_HEIGHT, inner - liftWidth - CARD_GAP, LIFT_HEIGHT);
+        y -= LIFT_HEIGHT + gap;
 
         section.height = y + PAD - section.y;
         captionAt(leadershipCaption, section);
@@ -1661,7 +1638,7 @@ final class SupportStep extends Group {
         void place(float x, float y, float width, float height) {
             setBounds(MathUtils.round(x), MathUtils.round(y), width, height);
             name.pack();
-            name.setPosition(CARD_PAD, CARD_PAD);
+            name.setPosition(CARD_PAD, MathUtils.round((height - name.getHeight()) / 2));
         }
 
         @Override
@@ -1680,15 +1657,6 @@ final class SupportStep extends Group {
             float height = getHeight();
             drawCard(batch, parentAlpha, x, y, width, height, lit, hover);
             paint.ticks(batch, UiTheme.MINT, parentAlpha * lit, x - 4, y - 4, width + 8, height + 8, 8, 2);
-            if (own && dropShip != null) {
-                // As tall as the card allows, beside the name and no wider than half the card
-                float shipWidth = Math.min(Math.min(width * 0.5f, width - 3 * CARD_PAD - name.getWidth()),
-                      (height - 2 * CARD_PAD) * 289 / 151f);
-                float shipHeight = shipWidth * 151 / 289f;
-                paint.image(batch, dropShip, SetupColors.mix(SetupColors.MUTED, UiTheme.MINT, lit), parentAlpha,
-                      MathUtils.round(x + width - CARD_PAD - shipWidth), MathUtils.round(y + height - CARD_PAD
-                            - shipHeight), shipWidth, shipHeight);
-            }
             super.draw(batch, parentAlpha);
         }
     }
