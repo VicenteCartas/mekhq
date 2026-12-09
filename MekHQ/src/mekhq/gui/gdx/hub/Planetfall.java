@@ -37,6 +37,7 @@ import static mekhq.utilities.MHQInternationalization.getText;
 
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Map;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -86,7 +87,9 @@ final class Planetfall implements Disposable {
     /** What the world looks like: its name, radius in km, water in percent, mean temperature and whether it's lit. */
     record Ground(String name, float radius, float water, float temperature, boolean lit, long seed) { }
 
-    static final Path SHIP = Path.of("data", "models", "units", "modular", "bodies", "family-spheroid.glb");
+    static final Path SHIP = Path.of("data", "models", "hq", "dropship.glb");
+    /** The DropShip's breadth in metres, whatever units its model was built in. */
+    private static final float SHIP_BREADTH = 66;
 
     /** When the fall must wait for the campaign: past here it only sinks, ever slower, until it is ready. */
     private static final float LOCK = 1.2f;
@@ -388,15 +391,19 @@ final class Planetfall implements Disposable {
           #version 330 core
           in vec3 a_position;
           in vec3 a_normal;
+          in vec2 a_texCoord0;
           uniform mat4 u_projView;
           uniform mat4 u_model;
           uniform mat3 u_turn;
           uniform vec3 u_middle;
+          uniform float u_scale;
           out vec3 v_local;
           out vec3 v_normal;
           out vec3 v_world;
+          out vec2 v_uv;
           void main() {
-              v_local = a_position - u_middle;
+              v_local = (a_position - u_middle) * u_scale;
+              v_uv = a_texCoord0;
               vec4 world = u_model * vec4(v_local, 1.0);
               v_world = world.xyz;
               v_normal = normalize(u_turn * a_normal);
@@ -404,13 +411,20 @@ final class Planetfall implements Disposable {
           }
           """;
 
-    /** The DropShip: armour plates over its hull, the sun and the world's light on it, plasma and engines below it. */
+    /** The DropShip: its painted plates in the sun and the world's light, plasma and engines below it. */
     private static final String SHIP_FRAGMENT = """
           #version 330 core
           in vec3 v_local;
           in vec3 v_normal;
           in vec3 v_world;
-          uniform vec3 u_paint;
+          in vec2 v_uv;
+          uniform sampler2D u_base;
+          uniform sampler2D u_normalMap;
+          uniform sampler2D u_metalRough;
+          uniform vec4 u_baseFactor;
+          uniform vec3 u_emissive;
+          uniform float u_metallic;
+          uniform float u_roughness;
           uniform vec3 u_sun;
           uniform vec3 u_axis;
           uniform vec3 u_bounce;
@@ -422,10 +436,23 @@ final class Planetfall implements Disposable {
           uniform float u_low;
           out vec4 fragColor;
 
-          float hash(vec2 p) {
-              vec3 q = fract(vec3(p.xyx) * 0.1031);
-              q += dot(q, q.yzx + 33.33);
-              return fract((q.x + q.y) * q.z);
+          // The normal map's tilt, in a frame built from how the surface and its texture change across the pixel
+          vec3 relief(vec3 n) {
+              vec3 dx = dFdx(v_world);
+              vec3 dy = dFdy(v_world);
+              vec2 sx = dFdx(v_uv);
+              vec2 sy = dFdy(v_uv);
+              vec3 yPerp = cross(dy, n);
+              vec3 xPerp = cross(n, dx);
+              vec3 t = yPerp * sx.x + xPerp * sy.x;
+              vec3 b = yPerp * sx.y + xPerp * sy.y;
+              float size = max(dot(t, t), dot(b, b));
+              if (size < 1e-20) {
+                  return n;
+              }
+              float unit = inversesqrt(size);
+              vec3 tilt = texture(u_normalMap, v_uv).xyz * 2.0 - 1.0;
+              return normalize(mat3(t * unit, b * unit, n) * tilt);
           }
 
           void main() {
@@ -433,25 +460,27 @@ final class Planetfall implements Disposable {
               if (!gl_FrontFacing) {
                   n = -n;
               }
+              n = relief(n);
               vec3 view = normalize(-v_world);
-              // Plates in rings round the hull's axis, each its own shade, with dark seams between
-              float around = atan(v_local.z, v_local.x) * 18.0 / 6.2831853;
-              vec2 plate = vec2(around, v_local.y / 9.0);
-              plate.x += step(1.0, mod(floor(plate.y), 2.0)) * 0.5;
-              vec2 cell = floor(plate);
-              vec2 inside = fract(plate);
-              float seam = min(min(inside.x, 1.0 - inside.x) * 8.0, min(inside.y, 1.0 - inside.y) * 9.0);
-              float seams = smoothstep(0.1, 0.35, seam);
-              float shade = 0.9 + 0.16 * hash(cell);
-              float grime = 0.92 + 0.08 * hash(floor(plate * vec2(3.0, 5.0)));
-              vec3 albedo = u_paint * shade * grime * mix(0.62, 1.0, seams);
+              vec3 albedo = pow(texture(u_base, v_uv).rgb * u_baseFactor.rgb, vec3(2.2));
+              vec3 surface = texture(u_metalRough, v_uv).rgb;
+              float metal = surface.b * u_metallic;
+              float rough = clamp(surface.g * u_roughness, 0.12, 1.0);
+              vec3 tint = mix(vec3(0.04), albedo, metal);
               float sun = max(dot(n, u_sun), 0.0);
               float below = max(dot(n, -u_axis), 0.0);
               vec3 halfway = normalize(u_sun + view);
-              float spec = pow(max(dot(n, halfway), 0.0), 40.0) * 0.35 * seams;
+              float a = rough * rough;
+              float d = pow(max(dot(n, halfway), 0.0), 2.0) * (a * a - 1.0) + 1.0;
+              float gloss = min(a * a / (3.14159 * d * d), 40.0);
               float rim = pow(1.0 - max(dot(n, view), 0.0), 3.0);
-              vec3 colour = albedo * (sun * 2.1 + 0.03) + albedo * u_bounce * (0.4 + 0.6 * below) + vec3(spec * sun);
-              colour += vec3(0.3, 0.45, 0.7) * rim * 0.12;
+              vec3 diffuse = albedo * 1.5 * (1.0 - metal * 0.5);
+              vec3 colour = diffuse * (sun * 2.1 + 0.03) + diffuse * u_bounce * (0.6 + 1.4 * below);
+              // What the metal mirrors: the lit world below it, a faint sky above
+              vec3 mirrored = u_bounce * 4.0 * (0.25 + 0.75 * below) + vec3(0.02, 0.03, 0.05);
+              colour += tint * gloss * sun * 0.5 + tint * mirrored * (1.0 - rough * 0.6);
+              colour += vec3(0.3, 0.45, 0.7) * rim * 0.12 + u_emissive;
+              float around = atan(v_local.z, v_local.x) * 3.0;
               float heat = smoothstep(-0.25, 0.85, dot(n, -u_axis));
               float flicker = 0.85 + 0.15 * sin(u_time * 31.0 + v_local.y * 0.7 + around * 2.0);
               vec3 plasma = mix(vec3(1.0, 0.3, 0.06), vec3(1.0, 0.82, 0.55), heat * heat);
@@ -776,6 +805,7 @@ final class Planetfall implements Disposable {
         float plasma = plasma();
         float engine = 0.7f * bell(clock, 2.55f, 3.45f) + smooth((clock - 8.3f) / 0.7f);
         Vector3 middle = new Vector3(drawn.min()).add(drawn.max()).scl(0.5f);
+        float shipScale = SHIP_BREADTH / Math.max(1e-3f, drawn.max().x - drawn.min().x);
         Gdx.gl.glDepthMask(true);
         Gdx.gl.glClear(GL20.GL_DEPTH_BUFFER_BIT);
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
@@ -784,6 +814,7 @@ final class Planetfall implements Disposable {
         shipShader.setUniformMatrix("u_model", model);
         shipShader.setUniformMatrix("u_turn", turn);
         set(shipShader, "u_middle", middle.x, middle.y, middle.z);
+        set(shipShader, "u_scale", shipScale);
         set(shipShader, "u_sun", SUN.x, SUN.y, SUN.z);
         set(shipShader, "u_axis", radial.x, radial.y, radial.z);
         set(shipShader, "u_bounce", 0.05f, 0.08f, 0.12f);
@@ -792,18 +823,12 @@ final class Planetfall implements Disposable {
         set(shipShader, "u_fog", fog);
         set(shipShader, "u_alpha", alpha);
         set(shipShader, "u_time", time);
-        set(shipShader, "u_low", drawn.min().y - middle.y);
-        set(shipShader, "u_paint", 0.3f, 0.31f, 0.32f);
-        for (var mesh : drawn.meshes("paint")) {
-            mesh.render(shipShader, GL20.GL_TRIANGLES);
-        }
-        set(shipShader, "u_paint", 0.13f, 0.135f, 0.14f);
-        for (var mesh : drawn.meshes("detail")) {
-            mesh.render(shipShader, GL20.GL_TRIANGLES);
-        }
+        set(shipShader, "u_low", (drawn.min().y - middle.y) * shipScale);
+        drawn.draw(shipShader, Map.of());
+        Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
         Gdx.gl.glDepthMask(false);
         Gdx.gl.glBlendFuncSeparate(GL20.GL_ONE, GL20.GL_ONE, GL20.GL_ZERO, GL20.GL_ONE);
-        float size = Math.max(drawn.max().x - drawn.min().x, drawn.max().z - drawn.min().z);
+        float size = SHIP_BREADTH;
         if (plasma > 0) {
             glow(new Vector3(radial).scl(-size * 0.42f).add(shipAt), size * 1.05f, size * 0.8f,
                   new Vector3(1.0f, 0.5f, 0.2f), plasma * alpha * (1 - fog));
