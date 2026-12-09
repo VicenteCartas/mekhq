@@ -288,7 +288,7 @@ final class SupportStep extends Group {
     private static final float SUB_CAPTION = 32;
     private static final float SECTION_LEAST = 14;
     private static final float SECTION_MOST = 40;
-    private static final float LIFT_HEIGHT = 44;
+
     private static final float CHAIN_ROW = 24;
     private static final float COST_ROW = 20;
     private static final Color CARD_HOVER = new Color(28 / 255f, 36 / 255f, 38 / 255f, 0.95f);
@@ -360,8 +360,8 @@ final class SupportStep extends Group {
     private final Label minimumLabel;
     private final UiStepper minimumSelector;
     private final Toggle loanToggle;
-    private final LiftCard passage;
-    private final LiftCard owned;
+    /** How the force travels: booking passage on others' DropShips, or owning the ones that carry it. */
+    private final UiSegmented lift;
     private final Toggle pilotsToggle;
     private final Toggle callsignsToggle;
     /** Each officer the force was rolled with at its head and its formations': their post, and who they are. */
@@ -468,10 +468,18 @@ final class SupportStep extends Group {
                     CommandGenerator.STARTING_LOAN_YEARS), () -> loan, () -> loan = !loan,
               getText("NewCampaign.support.loan.tip"));
 
-        passage = new LiftCard(false);
-        owned = new LiftCard(true);
-        addActor(passage);
-        addActor(owned);
+        lift = ui.tokenSegmented(true, getText("NewCampaign.support.passage"), getText("NewCampaign.support.own"))
+              .stretch();
+        lift.select(ownShips ? 1 : 0);
+        UiKit.onChange(lift, () -> {
+            if (!syncing && ownShips != (lift.getSelectedIndex() == 1)) {
+                ownShips = lift.getSelectedIndex() == 1;
+                changed.run();
+            }
+        });
+        ui.tip(lift.option(0)).getActor().setText(getText("NewCampaign.support.passage.tip"));
+        ui.tip(lift.option(1)).getActor().setText(getText("NewCampaign.support.own.tip"));
+        addActor(lift);
 
         pilotsToggle = new Toggle(getText("NewCampaign.support.bestPilots"), null, () -> bestPilots,
               () -> bestPilots = !bestPilots, getText("NewCampaign.support.bestPilots.tip"));
@@ -738,6 +746,7 @@ final class SupportStep extends Group {
             card.refresh();
         }
         assistants.refresh();
+        lift.select(ownShips ? 1 : 0);
         syncing = false;
         hero.setText(UiTheme.upper(getFormattedText("NewCampaign.support.months", months)));
     }
@@ -854,7 +863,7 @@ final class SupportStep extends Group {
         float costsHeight = costs.place(inner);
         float chest = CAPTION_ROW + heroHeight + 4 + runningCosts.getHeight() + 8 + costsHeight + 14
               + MonthTrack.HEIGHT + 10 + 2 * ROW;
-        float fixed = chest + 2 * SUB_CAPTION + LIFT_HEIGHT + 2 * ROW;
+        float fixed = chest + 2 * SUB_CAPTION + lift.getPrefHeight() + 2 * ROW;
         // What the chain of command and the gaps around the lift share
         float room = sideBox.height - 2 * PAD - fixed - 2 * SECTION_LEAST;
         int count = officers.size();
@@ -887,10 +896,8 @@ final class SupportStep extends Group {
         section.height = y + PAD - section.y;
         captionAt(liftCaption, section);
         y -= SUB_CAPTION;
-        float liftWidth = MathUtils.floor((inner - CARD_GAP) / 2);
-        passage.place(x, y - LIFT_HEIGHT, liftWidth, LIFT_HEIGHT);
-        owned.place(x + liftWidth + CARD_GAP, y - LIFT_HEIGHT, inner - liftWidth - CARD_GAP, LIFT_HEIGHT);
-        y -= LIFT_HEIGHT + gap;
+        lift.setBounds(x, MathUtils.round(y - lift.getPrefHeight()), inner, lift.getPrefHeight());
+        y -= lift.getPrefHeight() + gap;
 
         section.height = y + PAD - section.y;
         captionAt(leadershipCaption, section);
@@ -1601,61 +1608,6 @@ final class SupportStep extends Group {
         public void draw(Batch batch, float parentAlpha) {
             drawSwitch(batch, parentAlpha, getX() + getWidth() - 36, MathUtils.round(getY() + (getHeight() - 18) / 2),
                   lit);
-            super.draw(batch, parentAlpha);
-        }
-    }
-
-    /** How the force travels: booking passage on others' DropShips, or owning the ones that carry it. */
-    private final class LiftCard extends Group {
-        private final boolean own;
-        private final Label name;
-        private final ClickListener click;
-        private float lit;
-        private float hover;
-
-        LiftCard(boolean own) {
-            this.own = own;
-            setTransform(false);
-            String key = own ? "own" : "passage";
-            name = ui.label(getText("NewCampaign.support." + key), "hud-body", 16, SetupColors.SECOND);
-            name.setTouchable(Touchable.disabled);
-            addActor(name);
-            click = new ClickListener() {
-                @Override
-                public void clicked(InputEvent event, float x, float y) {
-                    if (ownShips != own) {
-                        ownShips = own;
-                        changed.run();
-                    }
-                }
-            };
-            addListener(click);
-            ui.tip(this).getActor().setText(getText("NewCampaign.support." + key + ".tip"));
-            lit = ownShips == own ? 1 : 0;
-        }
-
-        void place(float x, float y, float width, float height) {
-            setBounds(MathUtils.round(x), MathUtils.round(y), width, height);
-            name.pack();
-            name.setPosition(CARD_PAD, MathUtils.round((height - name.getHeight()) / 2));
-        }
-
-        @Override
-        public void act(float delta) {
-            super.act(delta);
-            lit = SetupColors.ease(lit, ownShips == own ? 1 : 0, delta);
-            hover = SetupColors.ease(hover, click.isOver() ? 1 : 0, delta);
-            name.setColor(SetupColors.mix(SetupColors.SECOND, UiTheme.TEXT, Math.max(lit, hover)));
-        }
-
-        @Override
-        public void draw(Batch batch, float parentAlpha) {
-            float x = getX();
-            float y = getY();
-            float width = getWidth();
-            float height = getHeight();
-            drawCard(batch, parentAlpha, x, y, width, height, lit, hover);
-            paint.ticks(batch, UiTheme.MINT, parentAlpha * lit, x - 4, y - 4, width + 8, height + 8, 8, 2);
             super.draw(batch, parentAlpha);
         }
     }
