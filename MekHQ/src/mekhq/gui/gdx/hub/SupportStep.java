@@ -372,7 +372,6 @@ final class SupportStep extends Group {
     private final Rectangle staffBox = new Rectangle();
     private final Rectangle sparesBox = new Rectangle();
     private final Rectangle sideBox = new Rectangle();
-    @Nullable
 
     SupportStep(UiKit ui, SetupPaint paint, SetupImages images, Runnable changed) {
         this.ui = ui;

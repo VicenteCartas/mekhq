@@ -64,13 +64,6 @@ public class RandomOriginOptions {
         setRandomizeOrigin(!campaignOptions);
         setRandomizeDependentOrigin(!campaignOptions);
         setRandomizeAroundSpecifiedPlanet(!campaignOptions);
-        try {
-            setSpecifiedPlanet(Systems.getInstance().getSystemById("Terra").getPrimaryPlanet());
-        } catch (Exception ex) {
-            LOGGER.error("Failed to load default specified planet. If this wasn't during automated testing this must " +
-                               "be investigated.", ex);
-            setSpecifiedPlanet(new Planet("Terra"));
-        }
         setOriginSearchRadius(campaignOptions ? 45 : 1000);
         setOriginDistanceScale(campaignOptions ? 0.6 : 0.2);
         setAllowClanOrigins(false);
@@ -131,6 +124,16 @@ public class RandomOriginOptions {
      * @return the specified planet to randomize around
      */
     public Planet getSpecifiedPlanet() {
+        if (specifiedPlanet == null) {
+            // Looked up when first needed, so options can be made before the systems have loaded
+            try {
+                specifiedPlanet = Systems.getInstance().getSystemById("Terra").getPrimaryPlanet();
+            } catch (Exception ex) {
+                LOGGER.error("Failed to load default specified planet. If this wasn't during automated testing this "
+                                   + "must be investigated.", ex);
+                specifiedPlanet = new Planet("Terra");
+            }
+        }
         return specifiedPlanet;
     }
 
