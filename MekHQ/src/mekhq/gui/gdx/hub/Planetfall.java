@@ -1718,16 +1718,17 @@ final class Planetfall implements Disposable {
         float nameTop = y + 14 * px + layout.height;
         nameFont.setColor(text.r, text.g, text.b, shown);
         nameFont.draw(batch, name, x, nameTop);
-        // The stage's small mint caption sits on a dark tag, or it is lost against the sky and the ground
+        // The stage's small mint caption sits on a dark tag, or it is lost against the sky and the ground; the tag's
+        // edge lines up with the name and the altitude under it
         String caption = UiTheme.upper(stage);
         float captionTop = nameTop + 14 * px + captionFont.getCapHeight();
         layout.setText(captionFont, caption);
         float tagX = 7 * px;
         float tagY = 5 * px;
         batch.setColor(0, 0, 0, stageShown * 0.4f);
-        batch.draw(white, x - tagX, captionTop - layout.height - tagY, layout.width + tagX * 2, layout.height + tagY * 2);
+        batch.draw(white, x, captionTop - layout.height - tagY, layout.width + tagX * 2, layout.height + tagY * 2);
         captionFont.setColor(mint.r, mint.g, mint.b, stageShown);
-        captionFont.draw(batch, caption, x, captionTop);
+        captionFont.draw(batch, caption, x + tagX, captionTop);
 
         // The ladder: altitudes on a log scale up the right-hand side, the ship's marked on it. A dark plate keeps it
         // legible against the bright sky, and the stretch already fallen through is lit.
