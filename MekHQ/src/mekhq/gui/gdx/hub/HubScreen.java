@@ -116,12 +116,6 @@ final class HubScreen extends ApplicationAdapter {
     private static final float PALETTE_WIDTH = 560;
     private static final float DETAIL_WIDTH = 320;
     private static final float DOSSIER_WIDTH = 460;
-    /** A frame slower than this, in seconds, is a hitch the arrival waits out before landing. */
-    private static final float STEADY_FRAME = 1 / 30f;
-    /** How many frames in a row without a hitch the arrival waits for. */
-    private static final int STEADY_FRAMES = 12;
-    /** The longest the arrival waits to land, in seconds. */
-    private static final float ARRIVAL_PATIENCE = 6;
     /** The socio-industrial ratings, in the order a world's record lists them. */
     private static final List<String> INDUSTRY = List.of("tech", "industry", "materials", "output", "agriculture");
     private static final float SEARCH_WIDTH = 300;
@@ -319,18 +313,6 @@ final class HubScreen extends ApplicationAdapter {
     private final TransmissionView transmissions = new TransmissionView();
     /** The drop from the star map down onto the war table, and the climb back out. */
     private final OrbitalDrop drop = new OrbitalDrop();
-    /** The new campaign's drop from its home world, landing in the command post; null once it has landed. */
-    private @Nullable Planetfall arrival;
-    /** GPU thread: runs as the arrival lands. */
-    private @Nullable Runnable landed;
-    /** Whether the campaign's window is built behind the hub, the heaviest work after it opens. */
-    private volatile boolean activated;
-    /** Frames in a row the hub drew without a hitch, while the arrival waits to land. */
-    private int steadyFrames;
-    /** Seconds the arrival has waited to land. */
-    private float arrivalWait;
-    /** Whether the arrival lands: once it starts, it plays through. */
-    private boolean landing;
     /** The system the drop falls from, once the operations come, or fell from; null for none. */
     private @Nullable String dropStar;
     /** Whether the table showing was dropped onto from the star map, so leaving it climbs back out. */
@@ -493,46 +475,14 @@ final class HubScreen extends ApplicationAdapter {
         this.blocked = blocked;
     }
 
-    /**
-     * Before the hub shows: it opens under {@code falling}, a new campaign's drop {@link Planetfall#locked locked}
-     * over the screen before, which it takes over and lands in the command post; then {@code then} runs on the GPU
-     * thread.
-     */
-    void arrive(Planetfall falling, Runnable then) {
-        arrival = falling;
-        landed = then;
-    }
-
-    /** Any thread: the campaign's window is built behind the hub. */
-    void activated() {
-        activated = true;
-    }
-
-    /**
-     * Whether the arrival may land: once the campaign is up and the hub draws its frames without a hitch, so the
-     * landing plays smoothly; or once it has waited long enough.
-     */
-    private boolean mayLand(float rawDelta) {
-        if (!landing) {
-            steadyFrames = rawDelta < STEADY_FRAME ? steadyFrames + 1 : 0;
-            arrivalWait += rawDelta;
-            landing = activated && steadyFrames >= STEADY_FRAMES || arrivalWait >= ARRIVAL_PATIENCE;
-        }
-        return landing;
-    }
-
     /** Whether a drop plays, taking every input. */
     private boolean falling() {
-        return drop.active() || arrival != null;
+        return drop.active();
     }
 
     /** Ends the drop playing at once. */
     private void skipDrop() {
-        if (arrival != null) {
-            arrival.skip();
-        } else {
-            drop.skip();
-        }
+        drop.skip();
     }
 
     @Override
@@ -2464,9 +2414,6 @@ final class HubScreen extends ApplicationAdapter {
         warTable.resize(width, height);
         toe.resize(width, height);
         drop.resize(width, height);
-        if (arrival != null) {
-            arrival.resize(width, height);
-        }
         meter.resize(width, height);
     }
 
@@ -2479,10 +2426,6 @@ final class HubScreen extends ApplicationAdapter {
             pending = null;
         }
         advance(delta);
-        if (arrival != null) {
-            arrival.star(null);
-            arrival.advance(delta, mayLand(Gdx.graphics.getDeltaTime()));
-        }
         if (drop.active()) {
             drop.star(dropStar != null && map.device(dropStar, starDevice) ? starDevice : null);
             drop.advance(delta, warTable.shown());
@@ -2536,26 +2479,8 @@ final class HubScreen extends ApplicationAdapter {
         stage.act(delta);
         stage.draw();
         drop.render();
-        land();
         transmissions.render(delta);
         meter.end(Gdx.graphics.getDeltaTime());
-    }
-
-    /** Draws the new campaign's drop over the command post, until it lands; then lets the campaign go on. */
-    private void land() {
-        if (arrival == null) {
-            return;
-        }
-        arrival.render();
-        if (!arrival.active()) {
-            arrival.dispose();
-            arrival = null;
-            Runnable then = landed;
-            landed = null;
-            if (then != null) {
-                then.run();
-            }
-        }
     }
 
     @Override
@@ -2564,9 +2489,6 @@ final class HubScreen extends ApplicationAdapter {
         warTable.dispose();
         toe.dispose();
         drop.dispose();
-        if (arrival != null) {
-            arrival.dispose();
-        }
         meter.dispose();
         hub.disposed();
         holo.dispose();

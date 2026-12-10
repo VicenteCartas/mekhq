@@ -338,8 +338,8 @@ public final class NewCampaignFlow implements GpuHost.Scene, NewCampaignScreen.F
                     }
                     NewCampaignBuilder.announce(campaign);
                 };
-                GpuHost.post(() -> screen.launched(arrival -> SwingUtilities.invokeLater(
-                      () -> CampaignHub.open(app, campaign, anchor, arrival, opened))));
+                GpuHost.post(() -> screen.launched(() -> SwingUtilities.invokeLater(
+                      () -> CampaignHub.open(app, campaign, anchor, opened))));
             }
         });
     }

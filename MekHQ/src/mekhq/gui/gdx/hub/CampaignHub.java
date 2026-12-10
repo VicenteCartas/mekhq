@@ -188,16 +188,6 @@ public final class CampaignHub implements GpuHost.Scene, HubScreen.Hub {
      * {@code opened} on the EDT once the hub takes the campaign's dialogs as transmissions.
      */
     public static void open(MekHQ app, Campaign campaign, JFrame anchor, @Nullable Runnable opened) {
-        open(app, campaign, anchor, null, opened);
-    }
-
-    /**
-     * EDT: shows {@code campaign} as {@link #open(MekHQ, Campaign, JFrame, Runnable)} does, the command post opening
-     * under {@code arrival}, a new campaign's drop {@linkplain Planetfall#locked locked} over the screen before, which
-     * lands in it before {@code opened} runs; with no arrival, it opens at once.
-     */
-    static void open(MekHQ app, Campaign campaign, JFrame anchor, @Nullable Planetfall arrival,
-          @Nullable Runnable opened) {
         String date = campaign.getLocalDate().toString();
         String system = currentSystem(campaign);
         float scale = DisplayScale.read(GUIPreferences.getInstance().getGUIScale(), contentScale());
@@ -208,13 +198,6 @@ public final class CampaignHub implements GpuHost.Scene, HubScreen.Hub {
             SwingUtilities.invokeLater(() -> {
                 CampaignHub hub = new CampaignHub(app, campaign, chart, scale);
                 hub.dialogs.install();
-                if (arrival != null) {
-                    hub.screen.arrive(arrival, () -> {
-                        if (opened != null) {
-                            SwingUtilities.invokeLater(opened);
-                        }
-                    });
-                }
                 // The hub replaces the start screen in the same window
                 GpuHost.show(hub);
                 GpuStartWindow.uninstall(() -> { });
@@ -229,8 +212,7 @@ public final class CampaignHub implements GpuHost.Scene, HubScreen.Hub {
                     hub.screens = shown;
                     hub.screen.screens(shown);
                 });
-                hub.screen.activated();
-                if (opened != null && arrival == null) {
+                if (opened != null) {
                     SwingUtilities.invokeLater(opened);
                 }
             });

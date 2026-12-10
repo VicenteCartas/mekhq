@@ -43,6 +43,7 @@ import java.util.concurrent.CompletableFuture;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.GL30;
 import com.badlogic.gdx.graphics.Mesh;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.graphics.Pixmap;
@@ -80,9 +81,8 @@ import megamek.logging.MMLogger;
  * zone's, in kilometres: x east, y up, the world's centre a radius under the origin. The DropShip is drawn in its own
  * space, in metres round the camera, so neither loses precision; its plasma, plume and dust are ray marched over it.</p>
  *
- * <p>The campaign is built while the world is first seen whole, its name up: should it not be {@link #advance ready},
- * the fall slows to all but a stop past {@link #LOCK}, before the ship comes into view, so the rest plays through over
- * the command post without a stop.</p>
+ * <p>The fall plays through while the campaign is built; once the ship is {@link #down down}, its scene fades off what
+ * is under it, for the campaign to open there.</p>
  */
 final class Planetfall implements Disposable {
     private static final MMLogger LOGGER = MMLogger.create(Planetfall.class);
@@ -94,15 +94,9 @@ final class Planetfall implements Disposable {
     /** The DropShip's breadth in metres, whatever units its model was built in. */
     private static final float SHIP_BREADTH = 66;
 
-    /** When the fall must wait for the campaign: past here it only sinks, ever slower, until it is ready. */
-    private static final float LOCK = 1.2f;
-    private static final float WAIT_LIMIT = 1.5f;
-    private static final float WAIT_RATE = 2;
-    private static final float PACE_RATE = 6;
-    private static final float SETTLED = 0.25f;
     /** The cuts: to the ship falling through the atmosphere, then to the ground it lands on. */
     private static final float ENTRY = 10.3f;
-    private static final float ZONE = ENTRY + 6.7f;
+    private static final float ZONE = ENTRY + 11.2f;
     /** When the ship sets down, when the command post starts to show, and when the fall is over. */
     private static final float TOUCHDOWN = ZONE + 4.5f;
     private static final float REVEAL = TOUCHDOWN + 1;
@@ -116,6 +110,10 @@ final class Planetfall implements Disposable {
     /** When the legs swing down out of the hull on the way down to the zone, and how long they take. */
     private static final float GEAR = ZONE + 1.8f;
     private static final float GEAR_TAKES = 1.3f;
+    /** How the ship turns about its axis: at what angle in orbit, how fast on the way down, how long it takes to stop. */
+    private static final float ORBIT_ROLL = 20;
+    private static final float ROLL_RATE = 3;
+    private static final float ROLL_SETTLES = 1.5f;
     /**
      * The six engine bells under the ship, in the model's units: their axes stand round its own this far out, at every
      * sixth of a turn from a twelfth, their mouths this wide and this low.
@@ -124,27 +122,34 @@ final class Planetfall implements Disposable {
     private static final float BELL_MOUTH = 0.115f;
     private static final float BELL_LOW = -0.682f;
     private static final float FIELD_OF_VIEW = 40;
-    /** The cloud deck's height in km. */
+    /** The cloud deck's height in km, as the world draws it, and the top and the base the entry falls through. */
     private static final float CLOUDS = 8;
+    private static final float CLOUD_TOP = 9.6f;
+    private static final float CLOUD_BASE = 6.2f;
 
     /** The orbit shot's camera: clock, degrees from the landing zone, log altitude in km and pitch below level. */
     private static final float[] KEY_TIME = { 0, 0.9f, 1.8f, 4.6f, 8.5f, ENTRY + 0.4f };
     private static final float[] KEY_ARC = { 30, 27, 22, 18, 15.5f, 14 };
     private static final float[] KEY_HIGH = logs(26000, 16000, 5000, 1300, 480, 330);
     private static final float[] KEY_PITCH = { 90, 86, 66, 40, 27, 25 };
-    /** The ship's place round that camera, in metres to its right, above it and ahead of it. */
-    private static final float[] SHIP_TIME = { 1.6f, 2.4f, TURN, 8.5f, ENTRY + 0.4f };
-    private static final float[] SHIP_X = { 170, 90, 26, 10, 6 };
-    private static final float[] SHIP_Y = { -120, -66, -32, -24, -22 };
-    private static final float[] SHIP_Z = { 10, 60, 170, 210, 220 };
+    /**
+     * The ship's way past that camera, in metres to its right, above it and ahead of it: in a straight line from over
+     * and behind it, out ahead and down toward the world, nose first, coasting once the burn is cut; how far along it
+     * the ship is at each time.
+     */
+    private static final Vector3 SHIP_FROM = new Vector3(40, 90, -30);
+    private static final Vector3 SHIP_TO = new Vector3(6, -25, 215);
+    private static final float[] SHIP_TIME = { 1.6f, 3.4f, TURN, 8.5f, ENTRY + 0.4f };
+    private static final float[] SHIP_ALONG = { 0, 0.66f, 0.9f, 0.975f, 1 };
     /**
      * The entry: the ship's log altitude and its range to the landing zone, in km. Keys past either cut keep it moving
      * through them.
      */
     private static final float[] ENTRY_TIME = { ENTRY - 1.2f, ENTRY, ENTRY + 1.2f, ENTRY + 2.6f, ENTRY + 4,
-                                                    ENTRY + 5.2f, ENTRY + 6.1f, ZONE, ZONE + 1.1f };
-    private static final float[] ENTRY_HIGH = logs(150, 120, 95, 68, 40, 20, 9, 4.5f, 1.5f);
-    private static final float[] ENTRY_RANGE = { 450, 400, 360, 318, 280, 252, 236, 230, 222 };
+                                                    ENTRY + 5.2f, ENTRY + 6.3f, ENTRY + 7.5f, ENTRY + 8.6f, ZONE,
+                                                    ZONE + 1.1f };
+    private static final float[] ENTRY_HIGH = logs(150, 120, 95, 68, 40, 20, 11.2f, 8.4f, 6.0f, 4.1f, 2.8f);
+    private static final float[] ENTRY_RANGE = { 250, 200, 160, 118, 80, 52, 40, 35, 31, 28, 26 };
     /** The landing: the height of the ship's feet over the ground, and its place east and south of the zone, in km. */
     private static final float[] LAND_TIME = { ZONE - 1.3f, ZONE, ZONE + 1.3f, ZONE + 2.6f, ZONE + 3.7f, TOUCHDOWN };
     private static final float[] LAND_HIGH = { 2.7f, 1.7f, 0.85f, 0.32f, 0.08f, 0 };
@@ -155,38 +160,79 @@ final class Planetfall implements Disposable {
 
     private static final Vector3 SUN = new Vector3(-0.8f, 0.45f, -0.4f).nor();
 
-    /** Hashes and gradient noise, shared by the shaders that need them. */
-    private static final String NOISE = """
+    /** The cells gradient noise repeats over, along each axis, and the texels its table gives each cell. */
+    private static final int NOISE_CELLS = 16;
+    private static final int NOISE_TEXELS = 8;
+    /** The texture unit the noise table is bound to while the shaders that read it draw. */
+    private static final int NOISE_UNIT = 4;
+
+    private static final String HASH = """
           float hash(vec3 p) {
               p = fract(p * 0.1031);
               p += dot(p, p.zyx + 31.32);
               return fract((p.x + p.y) * p.z);
           }
+          """;
 
+    /** Gradient noise worked out from its lattice, which wraps round every few cells as its table does. */
+    private static final String LATTICE = """
           vec3 hash3(vec3 p) {
               p = fract(p * vec3(0.1031, 0.1030, 0.0973));
               p += dot(p, p.yxz + 33.33);
               return fract((p.xxy + p.yxx) * p.zyx) * 2.0 - 1.0;
           }
 
-          // Gradient noise: smooth, without the square cells value noise shows, about 0 and within about 1 of it
-          float gradient(vec3 x) {
+          float corner(vec3 i, vec3 f, vec3 o) {
+              return dot(hash3(mod(i + o, %d.0)), f - o);
+          }
+
+          float lattice(vec3 x) {
               vec3 i = floor(x);
               vec3 f = fract(x);
               vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-              return mix(mix(mix(dot(hash3(i), f), dot(hash3(i + vec3(1, 0, 0)), f - vec3(1, 0, 0)), u.x),
-                             mix(dot(hash3(i + vec3(0, 1, 0)), f - vec3(0, 1, 0)),
-                                 dot(hash3(i + vec3(1, 1, 0)), f - vec3(1, 1, 0)), u.x), u.y),
-                         mix(mix(dot(hash3(i + vec3(0, 0, 1)), f - vec3(0, 0, 1)),
-                                 dot(hash3(i + vec3(1, 0, 1)), f - vec3(1, 0, 1)), u.x),
-                             mix(dot(hash3(i + vec3(0, 1, 1)), f - vec3(0, 1, 1)),
-                                 dot(hash3(i + vec3(1, 1, 1)), f - vec3(1, 1, 1)), u.x), u.y), u.z);
+              return mix(mix(mix(corner(i, f, vec3(0, 0, 0)), corner(i, f, vec3(1, 0, 0)), u.x),
+                             mix(corner(i, f, vec3(0, 1, 0)), corner(i, f, vec3(1, 1, 0)), u.x), u.y),
+                         mix(mix(corner(i, f, vec3(0, 0, 1)), corner(i, f, vec3(1, 0, 1)), u.x),
+                             mix(corner(i, f, vec3(0, 1, 1)), corner(i, f, vec3(1, 1, 1)), u.x), u.y), u.z);
+          }
+          """.formatted(NOISE_CELLS);
+
+    /**
+     * Hashes and gradient noise, shared by the shaders that need them. The noise is read from a table worked out once,
+     * {@link #BAKE_FRAGMENT}, as working it out afresh for each of the hundred and more reads a pixel of the world makes
+     * costs several times as much.
+     */
+    private static final String NOISE = HASH + LATTICE + """
+          uniform sampler3D u_noise;
+
+          // Gradient noise: smooth, without the square cells value noise shows, about 0 and within about 1 of it
+          float gradient(vec3 x) {
+              return texture(u_noise, x * (1.0 / %d.0)).r;
+          }
+
+          // The same, worked out afresh where its cells span so many pixels that the table's steps between texels, a
+          // 256th of one apart, would show: in light falling on relief, which turns on how the height changes
+          // pixel to pixel
+          float gradient(vec3 x, float cellPixels) {
+              return cellPixels > %d.0 ? lattice(x) : gradient(x);
           }
 
           float noise(vec3 x) {
               return clamp(0.5 + 0.9 * gradient(x), 0.0, 1.0);
           }
-          """;
+          """.formatted(NOISE_CELLS, 32 * NOISE_TEXELS);
+
+    /** Works out one layer of the noise table: gradient noise over a lattice that wraps round every few cells. */
+    private static final String BAKE_FRAGMENT = """
+          #version 330 core
+          uniform float u_layer;
+          out vec4 fragColor;
+          """ + LATTICE + """
+
+          void main() {
+              fragColor = vec4(lattice(vec3(gl_FragCoord.xy, u_layer + 0.5) / %d.0), 0.0, 0.0, 1.0);
+          }
+          """.formatted(NOISE_TEXELS);
 
     /** Hot gas and metal by temperature, 0 to 1: dull red, orange, yellow, then near white. */
     private static final String FIRE = """
@@ -237,6 +283,9 @@ final class Planetfall implements Disposable {
           """ + NOISE + """
 
           const float CLOUDS = 8.0;
+          // Where the bank of cloud the ship falls through stands from the landing zone, along its way in, and how wide
+          const float BANK_AT = 33.0;
+          const float BANK_SIZE = 13.0;
           const float SCALE_HEIGHT = 8.0;
           // How steep the relief's light falls, in km of rise for each unit of height
           const float RELIEF = 60.0;
@@ -246,8 +295,10 @@ final class Planetfall implements Disposable {
           const vec3 GREEN = vec3(0.22, 1.0, 0.5);
           const vec3 AMBER = vec3(1.0, 0.72, 0.3);
 
-          // Noise in octaves from waves of big km down to those a pixel of foot km still shows, the rest at their mean
-          float fbm(vec3 km, float big, float foot, int most, vec3 seed) {
+          // Noise in octaves from waves of big km down to those a pixel of foot km still shows, the rest at their mean;
+          // for relief, worked out exactly where the table's steps would show in its light, the more readily the more
+          // sharply it is lit
+          float fbm(vec3 km, float big, float foot, int most, vec3 seed, float sharp) {
               // The seed shifts each octave rather than scaling with it, which would lose float precision
               vec3 q = km / big;
               float sum = 0.0;
@@ -263,13 +314,22 @@ final class Planetfall implements Disposable {
                   if (shown <= 0.0) {
                       break;
                   }
-                  sum += amp * mix(0.5, noise(q + seed), shown);
+                  float g = sharp > 0.0 ? gradient(q + seed, wave / foot * sharp) : gradient(q + seed);
+                  sum += amp * mix(0.5, clamp(0.5 + 0.9 * g, 0.0, 1.0), shown);
                   used += amp;
                   amp *= 0.5;
                   wave *= 0.5;
                   q = TURN * q * 2.0;
               }
               return (sum + 0.5 * (total - used)) / total;
+          }
+
+          float fbm(vec3 km, float big, float foot, int most, vec3 seed) {
+              return fbm(km, big, foot, most, seed, 0.0);
+          }
+
+          float relief(vec3 km, float big, float foot, int most, vec3 seed) {
+              return fbm(km, big, foot, most, seed, 1.0);
           }
 
           // Mountain crests: sharp where the noise crosses its mean, each octave strongest on the crests of the last
@@ -287,7 +347,7 @@ final class Planetfall implements Disposable {
                   if (shown <= 0.0) {
                       break;
                   }
-                  float crest = 1.0 - abs(gradient(q + seed) * 1.6);
+                  float crest = 1.0 - abs(gradient(q + seed, wave / foot) * 1.6);
                   crest *= crest * weight;
                   weight = clamp(crest * 1.6, 0.0, 1.0);
                   sum += amp * crest * shown;
@@ -304,21 +364,24 @@ final class Planetfall implements Disposable {
 
           // Where the continents' noise is read for a point: swirled, so coasts curl rather than blot
           vec3 warped(vec3 at, float foot) {
-              vec3 swirl = vec3(fbm(at, 2400.0, foot, 4, u_seed + 11.0), fbm(at, 2400.0, foot, 4, u_seed + 23.0),
-                    fbm(at, 2400.0, foot, 4, u_seed + 37.0)) - 0.5;
+              vec3 swirl = vec3(relief(at, 2400.0, foot, 4, u_seed + 11.0), relief(at, 2400.0, foot, 4, u_seed + 23.0),
+                    relief(at, 2400.0, foot, 4, u_seed + 37.0)) - 0.5;
               return at + swirl * 1100.0;
           }
 
           // The height at at, p being where its noise is read
           float height(vec3 p, vec3 at, float foot) {
-              float h = fbm(p, 3200.0, foot, 22, u_seed);
+              float h = relief(p, 3200.0, foot, 22, u_seed);
               float sea = seaLevel();
               float inland = smoothstep(sea + 0.01, sea + 0.12, h);
-              float range = smoothstep(0.35, 0.7, fbm(p, 1500.0, foot, 3, u_seed.zxy + 51.0));
+              float range = smoothstep(0.35, 0.7, relief(p, 1500.0, foot, 3, u_seed.zxy + 51.0));
               h += inland * range * ridges(p, 420.0, foot, 9, u_seed.yzx + 7.0) * 0.16;
               // The landing zone stands on low plains a little above the sea
               return mix(h, sea + 0.04 + (h - 0.5) * 0.12, exp(-dot(at, at) / (700.0 * 700.0)));
           }
+
+          // How much more sharply the light on the cloud tops turns on their noise than the light on the ground does
+          const float BILLOWED = 8.0;
 
           // The deck's noise, as fbm over 1000 km, given up as clear once the octaves left could not lift it to cover
           float deck(vec3 km, float foot, float cover) {
@@ -334,7 +397,7 @@ final class Planetfall implements Disposable {
                   if (shown <= 0.0) {
                       break;
                   }
-                  sum += amp * mix(0.5, noise(q + seed), shown);
+                  sum += amp * mix(0.5, clamp(0.5 + 0.9 * gradient(q + seed, wave / foot * BILLOWED), 0.0, 1.0), shown);
                   used += amp;
                   // The octaves left seldom all peak together, so most of their reach is enough
                   if (sum + (total - used) * 0.6 < cover * total) {
@@ -361,7 +424,7 @@ final class Planetfall implements Disposable {
               float c = deck(drawn, foot, cover - 0.08);
               // Billows tens of km across lump the deck and fray its edges
               if (c > cover - 0.08) {
-                  c += (fbm(q, 60.0, foot, 6, u_seed.zyx + 29.0) - 0.5) * 0.16;
+                  c += (fbm(q, 60.0, foot, 6, u_seed.zyx + 29.0, BILLOWED) - 0.5) * 0.16;
               }
               float dense = smoothstep(cover - 0.01, cover + 0.13, c);
               // Over the landing zone and the way in to it the deck breaks into heaps a few km across, clear between them
@@ -371,7 +434,11 @@ final class Planetfall implements Disposable {
                   float heaps = smoothstep(0.42, 0.68, fbm(q, 16.0, foot, 7, u_seed.zxy + 91.0));
                   dense *= mix(1.0, heaps, broken);
               }
-              return vec2(dense, c - cover);
+              // A bank of cloud over the way in, where the ship falls through the deck
+              vec2 off = (p.xz - vec2(0.0, BANK_AT)) / BANK_SIZE;
+              float bank = exp(-dot(off, off)) * (0.65 + 0.7 * clamp(0.5 + 0.9 * gradient(q / 4.0 + u_seed.yzx, 4.0 / foot * BILLOWED), 0.0, 1.0));
+              float banked = smoothstep(0.35, 0.6, bank);
+              return vec2(max(dense, banked), max(c - cover, (bank - 0.42) * 0.45));
           }
 
           float cloud(vec3 p, float foot) {
@@ -478,7 +545,7 @@ final class Planetfall implements Disposable {
               }
               // The relief, and up close the ground's own bumps metres high, tilt the light. Their slope comes from how
               // the rise changes to the next pixel over, which costs far less than reading the height twice more.
-              float bumps = near > 0.0 ? fbm(at, 0.04, foot, 6, u_seed + 3.0) * 0.006 * near : 0.0;
+              float bumps = near > 0.0 ? relief(at, 0.04, foot, 6, u_seed + 3.0) * 0.006 * near : 0.0;
               float rise = h * RELIEF + bumps;
               vec3 stepX = dFdx(at);
               vec3 stepY = dFdy(at);
@@ -590,6 +657,8 @@ final class Planetfall implements Disposable {
                   }
                   // The air between, the more of it the longer and lower the ray runs through it
                   float air = min(SCALE_HEIGHT * (1.0 - exp(-u_high / SCALE_HEIGHT)) / max(mu, 0.035), t);
+                  // Under the deck the air is clear, the ground plain to see
+                  air *= mix(0.55, 1.0, smoothstep(CLOUDS - 3.0, CLOUDS, u_high));
                   // It dims what is under it, blue the least, and lights up blue itself
                   float sunOn = smoothstep(-0.25, 0.4, dot(n, u_sun));
                   vec3 through = exp(-air * vec3(0.009, 0.007, 0.005));
@@ -606,7 +675,7 @@ final class Planetfall implements Disposable {
                       float dense = cloud(cat, max(tc * u_pixel, 0.0006)) * exp(-tc / 260.0);
                       if (dense > 0.0) {
                           float light = dot(normalize(cat - centre), u_sun);
-                          vec3 under = vec3(0.86, 0.88, 0.92) * (mix(1.7, 0.85, dense) * max(light, 0.0) + 0.16);
+                          vec3 under = vec3(0.9, 0.92, 0.95) * (mix(1.6, 0.8, dense) * max(light, 0.0) + 0.34);
                           colour = mix(colour, under, dense);
                           bright = max(bright, dense);
                       }
@@ -1009,6 +1078,34 @@ final class Planetfall implements Disposable {
           }
           """;
 
+    /**
+     * The cloud between the camera and the ship as they fall through the deck: billows streaming up past the camera,
+     * thickening and thinning, the ship lost in them and found again.
+     */
+    private static final String VEIL_FRAGMENT = """
+          #version 330 core
+          in vec2 v_device;
+          uniform float u_aspect;
+          uniform float u_fog;
+          uniform float u_time;
+          uniform float u_alpha;
+          out vec4 fragColor;
+          """ + NOISE + """
+
+          void main() {
+              vec2 at = v_device * vec2(u_aspect, 1.0);
+              float rush = u_time * 1.4;
+              float billow = noise(vec3(at * 1.1 - vec2(0.0, rush), u_time * 0.3)) * 0.55
+                    + noise(vec3(at * 2.7 - vec2(0.0, rush * 2.1), u_time * 0.5 + 5.0)) * 0.3
+                    + noise(vec3(at * 6.5 - vec2(0.0, rush * 4.0), u_time * 0.8 + 9.0)) * 0.15;
+              // Now and then a thick bank sweeps over all, now and then a gap opens on the ship
+              float bank = noise(vec3(0.0, u_time * 0.9, 3.0));
+              float thick = smoothstep(0.3, 0.7, billow + (bank - 0.5) * 0.7);
+              vec3 colour = mix(vec3(0.6, 0.63, 0.67), vec3(0.88, 0.9, 0.93), billow);
+              fragColor = vec4(colour, u_fog * mix(0.35, 0.95, thick) * u_alpha);
+          }
+          """;
+
     /** The star swelling as the camera dives on it: a white core in a blue halo. */
     private static final String FLARE_FRAGMENT = """
           #version 330 core
@@ -1041,6 +1138,8 @@ final class Planetfall implements Disposable {
     private final Vector3 axis = new Vector3();
     private final Vector3 travel = new Vector3();
     private final Vector3 shipKm = new Vector3();
+    /** The line the ship's model turns its side to, square to its top; zero for any. */
+    private final Vector3 hinge = new Vector3();
     private float roll;
     private float fov = FIELD_OF_VIEW;
     /** The ship model's middle and scale to metres, and how far its feet are below its middle in metres. */
@@ -1057,6 +1156,8 @@ final class Planetfall implements Disposable {
     /** The air is drawn at half the screen's resolution, then laid over it. */
     private FrameBuffer airBuffer;
     private ShaderProgram flareShader;
+    private ShaderProgram veilShader;
+    private int noiseTable;
     private Mesh screen;
     private @Nullable GlbProp ship;
     private SpriteBatch batch;
@@ -1078,8 +1179,6 @@ final class Planetfall implements Disposable {
     /** 1 falling, 0 done. */
     private int heading;
     private boolean starSeen;
-    private boolean hurried;
-    private float pace;
     private float time;
 
     /**
@@ -1103,7 +1202,9 @@ final class Planetfall implements Disposable {
     static void warmShaders() {
         for (String[] stages : new String[][] { { SCREEN_VERTEX, WORLD_FRAGMENT }, { SHIP_VERTEX, SHIP_FRAGMENT },
                                                 { SCREEN_VERTEX, AIR_FRAGMENT }, { SCREEN_VERTEX, COMPOSE_FRAGMENT },
-                                                { SCREEN_VERTEX, FLARE_FRAGMENT } }) {
+                                                { SCREEN_VERTEX, FLARE_FRAGMENT },
+                                                { SCREEN_VERTEX, VEIL_FRAGMENT },
+                                                { SCREEN_VERTEX, BAKE_FRAGMENT } }) {
             HoloTableView.compile(stages[0], stages[1]).dispose();
         }
     }
@@ -1114,9 +1215,11 @@ final class Planetfall implements Disposable {
         airShader = HoloTableView.compile(SCREEN_VERTEX, AIR_FRAGMENT);
         composeShader = HoloTableView.compile(SCREEN_VERTEX, COMPOSE_FRAGMENT);
         flareShader = HoloTableView.compile(SCREEN_VERTEX, FLARE_FRAGMENT);
+        veilShader = HoloTableView.compile(SCREEN_VERTEX, VEIL_FRAGMENT);
         screen = new Mesh(true, 4, 6, VertexAttribute.Position());
         screen.setVertices(new float[] { -1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0 });
         screen.setIndices(new short[] { 0, 1, 2, 2, 3, 0 });
+        bakeNoise();
         try {
             ship = GlbProp.load(shipRead.join());
             middle.set(ship.min()).add(ship.max()).scl(0.5f);
@@ -1181,17 +1284,13 @@ final class Planetfall implements Disposable {
         clock = 0;
         heading = 1;
         starSeen = false;
-        hurried = false;
-        pace = 1;
         frames.start();
     }
 
-    /** Ends the fall as soon as it may, the command post showing. */
+    /** Ends the fall at once: the ship down, its scene fading off. */
     void skip() {
         if (heading > 0) {
-            clock = Math.max(clock, LOCK);
-            pace = 0;
-            hurried = true;
+            clock = Math.max(clock, REVEAL);
         }
     }
 
@@ -1199,12 +1298,9 @@ final class Planetfall implements Disposable {
         return heading != 0;
     }
 
-    /**
-     * Whether the fall has gone as far as it goes without the campaign: the screen under it covered and the fall all
-     * but still, so it can go on over another screen without a hitch showing.
-     */
-    boolean locked() {
-        return heading > 0 && clock >= LOCK && pace <= SETTLED;
+    /** Whether the ship is down and the scene fading off what is under it, or the fall is over. */
+    boolean down() {
+        return heading == 0 || clock >= REVEAL;
     }
 
     /** How bright the star map under the fall shows, 0 to 1. */
@@ -1223,27 +1319,14 @@ final class Planetfall implements Disposable {
         }
     }
 
-    /**
-     * Moves the fall {@code delta} seconds on; it slows to all but a stop in orbit until the campaign it lands in is
-     * {@code ready}, then goes on.
-     */
-    void advance(float delta, boolean ready) {
+    /** Moves the fall {@code delta} seconds on. */
+    void advance(float delta) {
         if (heading == 0) {
             return;
         }
         time += delta;
         frames.frame(Gdx.graphics.getDeltaTime(), clock);
-        float wanted = ready ? 1 : hurried ? 0 : MathUtils.clamp((WAIT_LIMIT - clock) * WAIT_RATE, 0, 1);
-        pace += (wanted - pace) * (1 - (float) Math.exp(-delta * PACE_RATE));
-        clock += delta * pace;
-        if (!ready) {
-            clock = Math.min(clock, WAIT_LIMIT);
-        }
-        if (ready && hurried) {
-            clock = Math.max(clock, REVEAL);
-            pace = 1;
-            hurried = false;
-        }
+        clock += delta;
         if (clock >= END) {
             clock = 0;
             heading = 0;
@@ -1275,6 +1358,16 @@ final class Planetfall implements Disposable {
         if (shipShows && alpha > 0) {
             drawShip(alpha);
             drawAir(alpha);
+        }
+        float fog = fog();
+        if (fog > 0 && alpha > 0) {
+            veilShader.bind();
+            bindNoise(veilShader);
+            set(veilShader, "u_aspect", width / Math.max(1, height));
+            set(veilShader, "u_fog", fog);
+            set(veilShader, "u_time", time);
+            set(veilShader, "u_alpha", alpha);
+            screen.render(veilShader, GL20.GL_TRIANGLES);
         }
         Gdx.gl.glBlendFuncSeparate(GL20.GL_ONE, GL20.GL_ONE, GL20.GL_ZERO, GL20.GL_ONE);
         float flare = smooth(clock / 0.3f) * (1 - smooth((clock - 0.45f) / 0.55f));
@@ -1311,6 +1404,7 @@ final class Planetfall implements Disposable {
     private void drawWorld(float alpha) {
         boolean landing = clock >= ZONE;
         worldShader.bind();
+        bindNoise(worldShader);
         setLens(worldShader);
         set(worldShader, "u_eye", eye.x, eye.y, eye.z);
         set(worldShader, "u_pixel", 2 * MathUtils.tanDeg(fov / 2) / Math.max(1, Gdx.graphics.getBackBufferHeight()));
@@ -1359,7 +1453,7 @@ final class Planetfall implements Disposable {
         set(shipShader, "u_plasma", sheath());
         set(shipShader, "u_heat", hullHeat());
         set(shipShader, "u_engine", thrust());
-        set(shipShader, "u_fog", fog() * 0.8f);
+        set(shipShader, "u_fog", fog() * 0.45f);
         set(shipShader, "u_alpha", alpha);
         set(shipShader, "u_time", time);
         set(shipShader, "u_low", -shipLow);
@@ -1404,6 +1498,7 @@ final class Planetfall implements Disposable {
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         Gdx.gl.glDisable(GL20.GL_BLEND);
         airShader.bind();
+        bindNoise(airShader);
         setLens(airShader);
         set(airShader, "u_centre", shipAt.x, shipAt.y, shipAt.z);
         set(airShader, "u_axis", axis.x, axis.y, axis.z);
@@ -1555,9 +1650,9 @@ final class Planetfall implements Disposable {
         return SHIP_BREADTH / 2 * (1.2f + 4 * smooth((clock - ZONE - 3.3f) / 2.6f));
     }
 
-    /** How deep in the cloud deck the camera is. */
+    /** How deep in the cloud deck the camera is, 0 to 1: all the way from just under its top to just over its base. */
     private float fog() {
-        return (float) Math.exp(-Math.pow((high - CLOUDS) / 1.4f, 2));
+        return smooth((CLOUD_TOP + 0.4f - high) / 0.9f) * smooth((high - CLOUD_BASE + 0.4f) / 0.8f);
     }
 
     /**
@@ -1574,7 +1669,7 @@ final class Planetfall implements Disposable {
         } else {
             landingShot();
         }
-        float shake = 0.007f * sheath() + 0.004f * fog() + 0.003f * bell(clock, TOUCHDOWN - 0.6f, TOUCHDOWN + 0.8f);
+        float shake = 0.007f * sheath() + 0.006f * fog() + 0.003f * bell(clock, TOUCHDOWN - 0.6f, TOUCHDOWN + 0.8f);
         if (shake > 0) {
             float sx = MathUtils.sin(time * 23.0f) * 0.6f + MathUtils.sin(time * 37.0f + 1.3f) * 0.4f;
             float sy = MathUtils.sin(time * 29.0f + 0.7f) * 0.6f + MathUtils.sin(time * 41.0f + 2.1f) * 0.4f;
@@ -1583,6 +1678,7 @@ final class Planetfall implements Disposable {
         }
         right.set(ahead).crs(up).nor();
         up.set(right).crs(ahead).nor();
+        hinge.setZero();
         if (clock < ENTRY) {
             orbitShip();
         }
@@ -1616,20 +1712,21 @@ final class Planetfall implements Disposable {
     }
 
     /**
-     * In orbit the ship is placed round the camera, closing on the world nose first, then turning over across the
-     * picture until its base, the heat shield, faces the world.
+     * In orbit the ship is placed round the camera, closing on the world nose first along its way, its engines
+     * driving it on, then turning over across the picture until its base, the heat shield, leads it on.
      */
     private void orbitShip() {
-        float x = spline(SHIP_TIME, SHIP_X, clock);
-        float y = spline(SHIP_TIME, SHIP_Y, clock);
-        float z = spline(SHIP_TIME, SHIP_Z, clock);
-        shipAt.set(right).scl(x).mulAdd(up, y).mulAdd(ahead, z);
+        Vector3 local = new Vector3(SHIP_FROM).lerp(SHIP_TO, spline(SHIP_TIME, SHIP_ALONG, clock));
+        shipAt.set(right).scl(local.x).mulAdd(up, local.y).mulAdd(ahead, local.z);
         shipHigh = Math.max(0, high + shipAt.dot(radial) / 1000);
+        Vector3 way = new Vector3(SHIP_TO).sub(SHIP_FROM).nor();
+        travel.set(right).scl(way.x).mulAdd(up, way.y).mulAdd(ahead, way.z).nor();
+        // The nose swings out across the picture and round, about a line square to the way and to that swing
+        Vector3 across = new Vector3(right).mulAdd(travel, -right.dot(travel)).nor();
         float turned = MathUtils.PI * smooth((clock - TURN) / TURN_TAKES);
-        Vector3 across = new Vector3(right).mulAdd(radial, -right.dot(radial)).nor();
-        axis.set(radial).scl(-MathUtils.cos(turned)).mulAdd(across, MathUtils.sin(turned)).nor();
-        travel.set(radial).scl(-1);
-        roll = time * 4;
+        axis.set(travel).scl(MathUtils.cos(turned)).mulAdd(across, MathUtils.sin(turned)).nor();
+        hinge.set(travel).crs(across).nor();
+        roll = ORBIT_ROLL;
     }
 
     /**
@@ -1647,7 +1744,10 @@ final class Planetfall implements Disposable {
         float along = (clock - ENTRY) / (ZONE - ENTRY);
         float swing = MathUtils.degRad * MathUtils.lerp(-50, 20, smooth(along));
         float reach = MathUtils.lerp(200, 165, along);
-        float lift = MathUtils.lerp(70, 95, along);
+        shipHigh = (float) Math.exp(spline(ENTRY_TIME, ENTRY_HIGH, clock));
+        // Out of the cloud the camera drops nearly to the ship's level, the sky behind it and the ground below
+        float under = smooth((CLOUD_BASE - 0.2f - shipHigh) / 1.2f);
+        float lift = MathUtils.lerp(MathUtils.lerp(70, 95, along), 20, under);
         Vector3 offset = new Vector3(side).scl(-reach * MathUtils.cos(swing)).mulAdd(travel,
               reach * MathUtils.sin(swing)).mulAdd(local, lift);
         double ex = at[0] + offset.x / 1000.0;
@@ -1657,7 +1757,6 @@ final class Planetfall implements Disposable {
         high = (float) (Math.sqrt(ex * ex + (ey + radius) * (ey + radius) + ez * ez) - radius);
         radial.set((float) ex, (float) (ey + radius), (float) ez).nor();
         shipAt.set(offset).scl(-1);
-        shipHigh = (float) Math.exp(spline(ENTRY_TIME, ENTRY_HIGH, clock));
         ahead.set(shipAt).mulAdd(travel, -38).nor();
         up.set(radial);
         fov = FIELD_OF_VIEW;
@@ -1701,12 +1800,17 @@ final class Planetfall implements Disposable {
         float downward = (spline(LAND_TIME, LAND_HIGH, clock + 0.05f) - spline(LAND_TIME, LAND_HIGH, clock - 0.05f)) * 10;
         travel.set(eastward, downward, southward).nor();
         axis.set(-eastward * 0.45f, 1, -southward * 0.45f).nor();
-        roll = time * 3;
+        // It turns slowly about its axis on the way down, coming to rest as it sets down
+        float settle = MathUtils.clamp((clock - TOUCHDOWN + ROLL_SETTLES) / ROLL_SETTLES, 0, 1);
+        roll = ROLL_RATE * (Math.min(clock, TOUCHDOWN - ROLL_SETTLES) + ROLL_SETTLES * (settle - settle * settle / 2));
     }
 
-    /** Puts the ship's model where the shot has it, its top along {@link #axis}, turned {@link #roll} about it. */
+    /**
+     * Puts the ship's model where the shot has it, its top along {@link #axis}, its side to {@link #hinge} if there is
+     * one, turned {@link #roll} about its top.
+     */
     private void placeShip() {
-        Vector3 x = new Vector3(Math.abs(axis.x) < 0.9f ? Vector3.X : Vector3.Z);
+        Vector3 x = new Vector3(!hinge.isZero() ? hinge : Math.abs(axis.x) < 0.9f ? Vector3.X : Vector3.Z);
         x.mulAdd(axis, -x.dot(axis)).nor();
         Vector3 z = new Vector3(x).crs(axis).nor();
         model.idt();
@@ -1724,9 +1828,53 @@ final class Planetfall implements Disposable {
         turn.set(model);
     }
 
+    /** Works out the noise table the shaders read, a layer at a time, on the GPU. */
+    private void bakeNoise() {
+        int size = NOISE_CELLS * NOISE_TEXELS;
+        noiseTable = Gdx.gl.glGenTexture();
+        Gdx.gl.glBindTexture(GL30.GL_TEXTURE_3D, noiseTable);
+        Gdx.gl30.glTexImage3D(GL30.GL_TEXTURE_3D, 0, GL30.GL_R16F, size, size, size, 0, GL30.GL_RED, GL20.GL_FLOAT,
+              null);
+        Gdx.gl.glTexParameteri(GL30.GL_TEXTURE_3D, GL20.GL_TEXTURE_MIN_FILTER, GL20.GL_LINEAR);
+        Gdx.gl.glTexParameteri(GL30.GL_TEXTURE_3D, GL20.GL_TEXTURE_MAG_FILTER, GL20.GL_LINEAR);
+        Gdx.gl.glTexParameteri(GL30.GL_TEXTURE_3D, GL20.GL_TEXTURE_WRAP_S, GL20.GL_REPEAT);
+        Gdx.gl.glTexParameteri(GL30.GL_TEXTURE_3D, GL20.GL_TEXTURE_WRAP_T, GL20.GL_REPEAT);
+        Gdx.gl.glTexParameteri(GL30.GL_TEXTURE_3D, GL30.GL_TEXTURE_WRAP_R, GL20.GL_REPEAT);
+        Gdx.gl.glBindTexture(GL30.GL_TEXTURE_3D, 0);
+        ShaderProgram baker = HoloTableView.compile(SCREEN_VERTEX, BAKE_FRAGMENT);
+        int target = Gdx.gl.glGenFramebuffer();
+        Gdx.gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, target);
+        Gdx.gl.glViewport(0, 0, size, size);
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+        baker.bind();
+        for (int layer = 0; layer < size; layer++) {
+            Gdx.gl30.glFramebufferTextureLayer(GL20.GL_FRAMEBUFFER, GL20.GL_COLOR_ATTACHMENT0, noiseTable, 0, layer);
+            baker.setUniformf("u_layer", layer);
+            screen.render(baker, GL20.GL_TRIANGLES);
+        }
+        FrameBuffer.unbind();
+        Gdx.gl.glDeleteFramebuffer(target);
+        baker.dispose();
+    }
+
+    /** Binds the noise table for {@code shader} to read. */
+    private void bindNoise(ShaderProgram shader) {
+        Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0 + NOISE_UNIT);
+        Gdx.gl.glBindTexture(GL30.GL_TEXTURE_3D, noiseTable);
+        Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
+        if (shader.hasUniform("u_noise")) {
+            shader.setUniformi("u_noise", NOISE_UNIT);
+        }
+    }
+
     @Override
     public void dispose() {
-        for (Disposable disposable : new Disposable[] { worldShader, shipShader, airShader, composeShader, airBuffer, flareShader, screen,
+        if (noiseTable != 0) {
+            Gdx.gl.glDeleteTexture(noiseTable);
+            noiseTable = 0;
+        }
+        for (Disposable disposable : new Disposable[] { worldShader, shipShader, airShader, composeShader, airBuffer, flareShader, veilShader,
+                                                        screen,
                                                         ship, batch, white, captionFont, nameFont, readoutFont,
                                                         tickFont }) {
             if (disposable != null) {

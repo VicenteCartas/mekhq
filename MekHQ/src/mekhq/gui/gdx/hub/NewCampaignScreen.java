@@ -208,18 +208,14 @@ final class NewCampaignScreen extends ApplicationAdapter {
     private static final float COMPANY_HEIGHT = 420;
     /** Where the world chosen shows on the screen, from -1 to 1 across and up. */
     private final Vector2 worldAt = new Vector2();
-    /** The drop from the home world's star the campaign begins with, falling while it opens; null before it begins. */
+    /** The drop from the home world's star the campaign begins with, played while it builds; null before it begins. */
     private @Nullable Planetfall launch;
     /** The drop's DropShip, read in the background from the start so the launch does not stall on it. */
     private @Nullable CompletableFuture<GlbProp.Read> shipRead;
-    /** Opens the built campaign under the drop once the drop is locked; null until the campaign is built. */
-    private @Nullable Consumer<Planetfall> opening;
-    /** For captures: the planetfall plays through over this screen, with no campaign to land in. */
-    private boolean landInPlace;
+    /** Opens the built campaign once the drop has landed; null until the campaign is built. */
+    private @Nullable Runnable opening;
     /** For the demo's loop: the DropShip read ahead for the next drop, as a drop takes the one it lands. */
     private @Nullable CompletableFuture<GlbProp.Read> spareShip;
-    /** Whether the drop went on to the campaign's screen, which lands and disposes it. */
-    private boolean launched;
     private final Vector2 launchStar = new Vector2();
     private static final float COMPANY_WORLD_RIGHT = 250;
     private static final float COMPANY_WORLD_TOP = 150;
@@ -551,7 +547,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
     void failed(String reason) {
         building = false;
         opening = null;
-        if (launch != null && !launched) {
+        if (launch != null) {
             launch.dispose();
             launch = null;
             map.surface();
@@ -768,11 +764,18 @@ final class NewCampaignScreen extends ApplicationAdapter {
         return UiModal.active(stage) != null;
     }
 
-    /** Swallows every input while a dialog over the window holds it. */
+    /**
+     * Swallows every input while a dialog over the window holds it, or while the drop plays; a click, Esc, Space or
+     * Enter skips the drop.
+     */
     private InputAdapter blocker() {
         return new InputAdapter() {
             @Override
             public boolean keyDown(int keycode) {
+                if (!blocked && launch != null && (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.SPACE
+                      || keycode == Input.Keys.ENTER)) {
+                    launch.skip();
+                }
                 return blocked || launch != null;
             }
 
@@ -788,6 +791,9 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
             @Override
             public boolean touchDown(int screenX, int screenY, int pointer, int button) {
+                if (!blocked && launch != null) {
+                    launch.skip();
+                }
                 return blocked || launch != null;
             }
 
@@ -1290,20 +1296,16 @@ final class NewCampaignScreen extends ApplicationAdapter {
         stage.getRoot().addAction(Actions.fadeOut(LAUNCH_FADE, Interpolation.fade));
     }
 
-    /**
-     * GPU thread: the campaign is built; {@code open} opens it under the drop as soon as the drop is locked, or at
-     * once without a drop.
-     */
-    void launched(Consumer<Planetfall> open) {
+    /** GPU thread: the campaign is built; {@code open} opens it once the drop has landed, or at once without a drop. */
+    void launched(Runnable open) {
         if (!disposed) {
             opening = open;
             handOff();
         }
     }
 
-    /** For captures: the planetfall plays through over this screen instead of waiting for a campaign. */
+    /** For captures: the planetfall plays through over this screen with no campaign to open, again for the loop. */
     void landInPlace() {
-        landInPlace = true;
         if (spareShip == null) {
             spareShip = Planetfall.readShip();
         }
@@ -1311,7 +1313,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
 
     /** For the demo's loop: puts the drop step back as it was before the game began, for it to begin again. */
     void resetLaunch() {
-        if (launch == null || launched || spareShip == null) {
+        if (launch == null || spareShip == null) {
             return;
         }
         launch.dispose();
@@ -1320,19 +1322,39 @@ final class NewCampaignScreen extends ApplicationAdapter {
         map.surface();
         stage.getRoot().clearActions();
         stage.getRoot().getColor().a = 1;
+        curtain.lift();
         shipRead = spareShip;
         spareShip = Planetfall.readShip();
     }
 
-    /** Hands the drop over to the campaign's screen, once there is one and the drop is locked. */
+    /**
+     * Opens the campaign's screen once the campaign is built and the drop, if any, has landed; until it shows, the
+     * curtain covers the page.
+     */
     private void handOff() {
-        Consumer<Planetfall> open = opening;
-        if (open == null || launch != null && !launch.locked()) {
+        Runnable open = opening;
+        if (open == null || launch != null && launch.active()) {
             return;
         }
         opening = null;
-        launched = launch != null;
-        open.accept(launch);
+        open.run();
+    }
+
+    /** Lets the drop fall on; once the ship is down, the curtain covers the page while the campaign's screen opens. */
+    private void fall(float delta) {
+        Planetfall falling = Objects.requireNonNull(launch);
+        if (!falling.active()) {
+            return;
+        }
+        World chosen = home.chosen();
+        falling.star(chosen != null && map.device(chosen.id(), launchStar) ? launchStar : null);
+        falling.advance(delta);
+        if (falling.down() && !curtain.covering()) {
+            stage.getRoot().clearActions();
+            stage.getRoot().getColor().a = 1;
+            curtain.cover();
+        }
+        handOff();
     }
 
     /** What the player chose so far, the rules chosen with any changes made to them, and the force on the table. */
@@ -1448,10 +1470,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
                 map.look(cameraX, cameraY, cameraHeight, cameraTilt, cameraTurn);
             }
             if (launch != null) {
-                World chosen = home.chosen();
-                launch.star(chosen != null && map.device(chosen.id(), launchStar) ? launchStar : null);
-                launch.advance(delta, landInPlace);
-                handOff();
+                fall(delta);
             }
             map.render(mapFade * (launch == null ? 1 : launch.mapLight()), true);
             mapFade = map.shownDate() == null ? 0 : Math.min(1, mapFade + delta * 1.5f);
@@ -1523,7 +1542,7 @@ final class NewCampaignScreen extends ApplicationAdapter {
         if (spareShip != null) {
             spareShip.thenAccept(GlbProp.Read::dispose);
         }
-        if (launch != null && !launched) {
+        if (launch != null) {
             launch.dispose();
         }
         map.dispose();
@@ -1577,6 +1596,21 @@ final class NewCampaignScreen extends ApplicationAdapter {
         /** Whether the curtain has lifted off the page. */
         boolean lifted() {
             return lifting && !hasActions();
+        }
+
+        /** Drops the curtain back over the page, at once, in front of all on it. */
+        void cover() {
+            clearActions();
+            lifting = false;
+            setVisible(true);
+            setTouchable(Touchable.enabled);
+            getColor().a = 1;
+            toFront();
+        }
+
+        /** Whether the curtain covers the page or is lowered over it. */
+        boolean covering() {
+            return !lifting;
         }
 
         @Override
