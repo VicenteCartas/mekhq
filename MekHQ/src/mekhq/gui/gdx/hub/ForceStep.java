@@ -147,8 +147,12 @@ final class ForceStep extends Group {
     /** How much shallower the table looks than it is, seen from the table's camera, and the pieces standing on it. */
     private static final float FORESHORTENING = 0.68f;
     private static final float ROLL_TIME = 0.32f;
-    /** The largest size a force is rolled at unless the player asks for larger: a battalion, or a Clan trinary. */
-    private static final int LARGEST_DEFAULT = 5;
+    /**
+     * The largest size a force is rolled at unless the player asks for larger: a company, a ComStar Level II, or a
+     * Clan trinary.
+     */
+    private static final int LARGEST_DEFAULT = 4;
+    private static final int LARGEST_CLAN_DEFAULT = 5;
     private static final int PIECE_WIDTH = 96;
     private static final Color CARD_HOVER = new Color(28 / 255f, 36 / 255f, 38 / 255f, 0.95f);
     private static final Color ROLL_FILL = new Color(UiTheme.MINT.r, UiTheme.MINT.g, UiTheme.MINT.b, 0.1f);
@@ -205,7 +209,6 @@ final class ForceStep extends Group {
     private final Group tags = new Group();
     private final List<Tag> tagList = new ArrayList<>();
     private final Group crumbs = new Group();
-    private final Label empty;
 
     // The order of battle
     private final Panel panel;
@@ -253,11 +256,6 @@ final class ForceStep extends Group {
         tags.setTransform(false);
         tags.setTouchable(Touchable.disabled);
         addActor(tags);
-        empty = ui.label(getText("NewCampaign.force.empty"), "hud-body", 16, SetupColors.MUTED);
-        empty.setAlignment(Align.center);
-        empty.setWrap(true);
-        empty.setTouchable(Touchable.disabled);
-        addActor(empty);
         crumbs.setTransform(false);
         addActor(crumbs);
 
@@ -440,7 +438,7 @@ final class ForceStep extends Group {
                 this.year = year;
                 FactionRecord record = RATGenerator.getInstance().getFaction(key);
                 clan = record != null && record.isClan();
-                menu = capped(ForceChoices.menu(key, year, null, null, null));
+                menu = capped(ForceChoices.menu(key, year, ForceChoices.token(UnitType.MEK), null, null));
                 formations.clear();
                 battleValues.clear();
                 roll(new ForceChoices.Order(menu.unitType(), menu.size(), menu.rating(), null, crews, attached));
@@ -525,15 +523,19 @@ final class ForceStep extends Group {
             publish();
         }
 
-        /** {@code offered} with a size no larger than {@link #LARGEST_DEFAULT}, where one is on offer. */
+        /**
+         * {@code offered} with a size no larger than {@link #LARGEST_DEFAULT} (a Clan's {@link #LARGEST_CLAN_DEFAULT}),
+         * where one is on offer.
+         */
         private ForceChoices.Menu capped(ForceChoices.Menu offered) {
-            if (offered.sizes().isEmpty() || ForceChoices.echelon(offered.size()) <= LARGEST_DEFAULT) {
+            int cap = clan ? LARGEST_CLAN_DEFAULT : LARGEST_DEFAULT;
+            if (offered.sizes().isEmpty() || ForceChoices.echelon(offered.size()) <= cap) {
                 return offered;
             }
             String largest = null;
             for (ForceChoices.Option option : offered.sizes()) {
                 String token = option.token();
-                if (ForceChoices.echelon(token) <= LARGEST_DEFAULT && !token.contains("^") && !token.endsWith("+")
+                if (ForceChoices.echelon(token) <= cap && !token.contains("^") && !token.endsWith("+")
                       && !token.endsWith("-")) {
                     largest = token;
                 }
@@ -2038,17 +2040,12 @@ final class ForceStep extends Group {
         float left = MARGIN + RAIL_WIDTH + RAIL_GAP;
         float right = width - MARGIN - PANEL_WIDTH - PANEL_GAP;
         viewer.setBounds(left, MARGIN, Math.max(1, right - left), Math.max(1, top - CRUMBS - MARGIN));
-        empty.setWidth(Math.min(360, viewer.getWidth() - 40));
-        empty.setHeight(empty.getPrefHeight());
-        empty.setPosition(MathUtils.round(viewer.getX() + (viewer.getWidth() - empty.getWidth()) / 2),
-              MathUtils.round(viewer.getY() + (viewer.getHeight() - empty.getHeight()) / 2));
         placeCrumbs();
         panel.place();
     }
 
-    /** Shows what changed with the choices: the empty table's words and the buttons that need a force. */
+    /** Shows what changed with the choices: the buttons that need a force. */
     private void refresh() {
-        empty.setVisible(roster == null && idle());
         clear.setDisabled(roster == null);
         rollButton.setTouchable(menu == null ? Touchable.disabled : Touchable.enabled);
     }
@@ -2069,9 +2066,6 @@ final class ForceStep extends Group {
         super.act(delta);
         for (Tag tag : tagList) {
             tag.place();
-        }
-        if (roster == null) {
-            empty.setVisible(idle());
         }
     }
 

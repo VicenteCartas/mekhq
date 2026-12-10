@@ -174,7 +174,7 @@ final class SupportStep extends Group {
         WEAPONS(CampaignOption.AUTO_LOGISTICS_WEAPONS, "weapons", "laser.png"),
         HEAT_SINKS(CampaignOption.AUTO_LOGISTICS_HEAT_SINK, "heatSinks", "heatsink.png"),
         ACTUATORS(CampaignOption.AUTO_LOGISTICS_ACTUATORS, "actuators", "actuator.png"),
-        JUMP_JETS(CampaignOption.AUTO_LOGISTICS_JUMP_JETS, "jumpJets", "missile.png"),
+        JUMP_JETS(CampaignOption.AUTO_LOGISTICS_JUMP_JETS, "jumpJets", "equipment.png"),
         ENGINES(CampaignOption.AUTO_LOGISTICS_ENGINES, "engines", "engine.png"),
         GYROS(CampaignOption.AUTO_LOGISTICS_GYROS, "gyros", "equipment.png"),
         MEK_LOCATIONS(CampaignOption.AUTO_LOGISTICS_MEK_LOCATION, "mekLocations", "location_mek.png"),

@@ -1207,6 +1207,7 @@ final class Planetfall implements Disposable {
           in vec2 v_device;
           uniform float u_aspect;
           uniform float u_fog;
+          uniform float u_near;
           uniform float u_time;
           uniform float u_alpha;
           uniform vec2 u_drift;
@@ -1219,11 +1220,11 @@ final class Planetfall implements Disposable {
               float billow = noise(vec3((at - u_drift) * 1.1, u_time * 0.3)) * 0.55
                     + noise(vec3((at - u_drift * 1.6) * 2.7, u_time * 0.5 + 5.0)) * 0.3
                     + noise(vec3((at - u_drift * 2.4) * 6.5, u_time * 0.8 + 9.0)) * 0.15;
-              // Going in, stray wisps cross before the ship, then more, closing over it; in the thick of it a bank
+              // Nearing the deck, stray wisps stream past; going in, more, closing over the ship; in the thick of it a bank
               // sweeps over all now and then, and now and then a gap opens on the ship
               float bank = noise(vec3(0.0, u_time * 0.9, 3.0));
               float lumps = billow + (bank - 0.5) * 0.5 * u_fog;
-              float edge = mix(0.78, 0.3, u_fog);
+              float edge = mix(mix(0.95, 0.68, u_near), 0.3, u_fog);
               float thick = smoothstep(edge - 0.1, edge + 0.14, lumps);
               vec3 colour = mix(vec3(0.6, 0.63, 0.67), vec3(0.88, 0.9, 0.93), billow);
               fragColor = vec4(colour, max(0.92 * thick, 0.3 * smoothstep(0.5, 1.0, u_fog)) * u_alpha);
@@ -1493,11 +1494,13 @@ final class Planetfall implements Disposable {
             drawAir(alpha);
         }
         float fog = fog();
-        if (fog > 0 && alpha > 0) {
+        float near = near();
+        if ((fog > 0 || near > 0) && alpha > 0) {
             veilShader.bind();
             bindNoise(veilShader);
             set(veilShader, "u_aspect", width / Math.max(1, height));
             set(veilShader, "u_fog", fog);
+            set(veilShader, "u_near", near);
             set(veilShader, "u_time", time);
             set(veilShader, "u_alpha", alpha);
             set(veilShader, "u_drift", drift.x, drift.y);
@@ -1822,6 +1825,11 @@ final class Planetfall implements Disposable {
     /** How deep in the cloud deck the camera is, 0 to 1: all the way from over its top to just over its base. */
     private float fog() {
         return smooth((CLOUD_TOP + 1.0f - high) / 1.9f) * smooth((high - CLOUD_BASE + 0.4f) / 0.8f);
+    }
+
+    /** How near the camera has come to the deck from over it, 0 to 1: from well over its tops down into it. */
+    private float near() {
+        return smooth((CLOUD_TOP + 4.4f - high) / 2.8f) * smooth((high - CLOUD_BASE) / 0.4f);
     }
 
     /**
