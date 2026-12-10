@@ -130,6 +130,8 @@ final class Planetfall implements Disposable {
     private static final float CLOUDS = 8;
     private static final float CLOUD_TOP = 9.6f;
     private static final float CLOUD_BASE = 6.2f;
+    /** How fast the cloud streams across the picture as the ship falls through it, in half screen heights a second. */
+    private static final float FLOW = 1.6f;
 
     /** The orbit shot's camera: clock, degrees from the landing zone, log altitude in km and pitch below level. */
     private static final float[] KEY_TIME = { 0, 0.9f, 1.8f, 4.6f, 8.5f, ENTRY + 0.4f };
@@ -281,6 +283,7 @@ final class Planetfall implements Disposable {
           uniform float u_time;
           uniform float u_alpha;
           uniform float u_fog;
+          uniform vec2 u_drift;
           uniform float u_grid;
           uniform float u_front;
           uniform float u_ring;
@@ -442,13 +445,18 @@ final class Planetfall implements Disposable {
                     * (1.0 - smoothstep(90.0, 160.0, p.z + swirl.y * 80.0));
               // and the sky is overcast over the two thousand km and more of the way in, broken here and there
               float overcast = 1.0 - smoothstep(1100.0, 1900.0, length(p.xz - vec2(0.0, 800.0)) + swirl.x * 600.0);
-              float breaks = smoothstep(0.45, 0.75, fbm(q, 250.0, foot, 4, u_seed.yxz + 61.0)) * (1.0 - front);
+              // thickest along the ship's way down from orbit, a few hundred km either side of it
+              float lane = exp(-pow((p.x + swirl.x * 400.0) / 380.0, 2.0)) * smoothstep(60.0, 220.0, p.z)
+                    * (1.0 - smoothstep(1700.0, 2600.0, p.z + swirl.y * 700.0));
+              float breaks = smoothstep(0.45, 0.75, fbm(q, 250.0, foot, 4, u_seed.yxz + 61.0)) * (1.0 - front)
+                    * (1.0 - 0.75 * lane);
               // but for a clearing round the zone, reaching out north of it, away from the way in: thinning gently
               // enough that the deck's own heaps and billows fray its edge
               vec2 warp = vec2(fbm(q, 25.0, foot, 4, u_seed.xzy + 47.0), fbm(q, 25.0, foot, 4, u_seed.zyx + 53.0));
               vec2 off = (p.xz - vec2(0.0, -35.0) + (warp - 0.5) * 70.0) / 60.0;
               float clear = exp(-dot(off, off));
-              float cover = mix(0.55, 0.5, u_water) - (0.24 - 0.26 * breaks) * overcast - 0.12 * front + 0.6 * clear;
+              float cover = mix(0.55, 0.5, u_water) - (0.24 - 0.26 * breaks) * overcast - 0.08 * lane - 0.12 * front
+                    + 0.6 * clear;
               // Drawn out along the wind into bands and streaks
               vec3 drawn = q + swirl * 900.0;
               drawn.x *= 0.45;
@@ -815,7 +823,7 @@ final class Planetfall implements Disposable {
                   colour += vec3(1.0, 0.95, 0.85) * (pow(s, 3000.0) * 12.0 + pow(s, 60.0) * 0.12 * (1.0 - bright));
               }
               if (u_fog > 0.0) {
-                  float wisps = noise(vec3(v_device * 3.0, u_time * 0.7)) * 0.6 + 0.4;
+                  float wisps = noise(vec3((v_device - u_drift * 0.5) * 3.0, u_time * 0.7)) * 0.6 + 0.4;
                   colour = mix(colour, vec3(0.8, 0.83, 0.86) * 0.85, clamp(u_fog * wisps * 1.25, 0.0, 1.0));
               }
               colour = colour / (1.0 + colour * 0.35);
@@ -1201,20 +1209,24 @@ final class Planetfall implements Disposable {
           uniform float u_fog;
           uniform float u_time;
           uniform float u_alpha;
+          uniform vec2 u_drift;
           out vec4 fragColor;
           """ + NOISE + """
 
           void main() {
+              // Streaming past against the ship's way, the nearer billows the faster
               vec2 at = v_device * vec2(u_aspect, 1.0);
-              float rush = u_time * 1.4;
-              float billow = noise(vec3(at * 1.1 - vec2(0.0, rush), u_time * 0.3)) * 0.55
-                    + noise(vec3(at * 2.7 - vec2(0.0, rush * 2.1), u_time * 0.5 + 5.0)) * 0.3
-                    + noise(vec3(at * 6.5 - vec2(0.0, rush * 4.0), u_time * 0.8 + 9.0)) * 0.15;
-              // Now and then a thick bank sweeps over all, now and then a gap opens on the ship
+              float billow = noise(vec3((at - u_drift) * 1.1, u_time * 0.3)) * 0.55
+                    + noise(vec3((at - u_drift * 1.6) * 2.7, u_time * 0.5 + 5.0)) * 0.3
+                    + noise(vec3((at - u_drift * 2.4) * 6.5, u_time * 0.8 + 9.0)) * 0.15;
+              // Going in, stray wisps cross before the ship, then more, closing over it; in the thick of it a bank
+              // sweeps over all now and then, and now and then a gap opens on the ship
               float bank = noise(vec3(0.0, u_time * 0.9, 3.0));
-              float thick = smoothstep(0.3, 0.7, billow + (bank - 0.5) * 0.7);
+              float lumps = billow + (bank - 0.5) * 0.5 * u_fog;
+              float edge = mix(0.78, 0.3, u_fog);
+              float thick = smoothstep(edge - 0.1, edge + 0.14, lumps);
               vec3 colour = mix(vec3(0.6, 0.63, 0.67), vec3(0.88, 0.9, 0.93), billow);
-              fragColor = vec4(colour, u_fog * mix(0.35, 0.95, thick) * u_alpha);
+              fragColor = vec4(colour, max(0.92 * thick, 0.3 * smoothstep(0.5, 1.0, u_fog)) * u_alpha);
           }
           """;
 
@@ -1254,6 +1266,9 @@ final class Planetfall implements Disposable {
     private final Vector3 hinge = new Vector3();
     private float roll;
     private float fov = FIELD_OF_VIEW;
+    /** How far the cloud about the camera has streamed across the picture, and when it last did. */
+    private final Vector2 drift = new Vector2();
+    private float driftTime;
     /** The ship model's middle and scale to metres, and how far its feet are below its middle in metres. */
     private final Vector3 middle = new Vector3();
     private float shipScale = 1;
@@ -1485,6 +1500,7 @@ final class Planetfall implements Disposable {
             set(veilShader, "u_fog", fog);
             set(veilShader, "u_time", time);
             set(veilShader, "u_alpha", alpha);
+            set(veilShader, "u_drift", drift.x, drift.y);
             screen.render(veilShader, GL20.GL_TRIANGLES);
         }
         Gdx.gl.glBlendFuncSeparate(GL20.GL_ONE, GL20.GL_ONE, GL20.GL_ZERO, GL20.GL_ONE);
@@ -1536,7 +1552,8 @@ final class Planetfall implements Disposable {
         set(worldShader, "u_heat", ground.temperature());
         set(worldShader, "u_lit", ground.lit() ? 1 : 0);
         set(worldShader, "u_alpha", alpha);
-        set(worldShader, "u_fog", fog());
+        set(worldShader, "u_fog", fog() * fog());
+        set(worldShader, "u_drift", drift.x, drift.y);
         set(worldShader, "u_grid", landing ? smooth((clock - ZONE - 1.7f) / 0.5f) : 0);
         set(worldShader, "u_front", Math.max(0, (clock - ZONE - 1.8f) * 520));
         set(worldShader, "u_ring", landing ? smooth((clock - ZONE - 1.5f) / 0.5f) : 0);
@@ -1802,9 +1819,9 @@ final class Planetfall implements Disposable {
         return SHIP_BREADTH / 2 * (1.2f + 4 * smooth((clock - TOUCHDOWN + 1.4f) / 2.6f));
     }
 
-    /** How deep in the cloud deck the camera is, 0 to 1: all the way from just under its top to just over its base. */
+    /** How deep in the cloud deck the camera is, 0 to 1: all the way from over its top to just over its base. */
     private float fog() {
-        return smooth((CLOUD_TOP + 0.4f - high) / 0.9f) * smooth((high - CLOUD_BASE + 0.4f) / 0.8f);
+        return smooth((CLOUD_TOP + 1.0f - high) / 1.9f) * smooth((high - CLOUD_BASE + 0.4f) / 0.8f);
     }
 
     /**
@@ -1830,6 +1847,12 @@ final class Planetfall implements Disposable {
         }
         right.set(ahead).crs(up).nor();
         up.set(right).crs(ahead).nor();
+        // The air streams across the picture against the ship's way
+        float step = time - driftTime;
+        driftTime = time;
+        if (step > 0 && step < 0.25f) {
+            drift.add(-travel.dot(right) * FLOW * step, -travel.dot(up) * FLOW * step);
+        }
         hinge.setZero();
         if (clock < ENTRY) {
             orbitShip();
