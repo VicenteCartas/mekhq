@@ -109,6 +109,10 @@ final class Planetfall implements Disposable {
     private static final float TURN_TAKES = 4.5f;
     /** When the legs swing down out of the hull on the way down to the zone, and how long they take. */
     private static final float GEAR = ZONE + 1.8f;
+    /** How long before the landing cut the engines light, the ship upright out of the cloud. */
+    private static final float IGNITION = 1.2f;
+    /** When the crew are told to brace, the ship low over the zone. */
+    private static final float BRACE = ZONE + 2.4f;
     private static final float GEAR_TAKES = 1.3f;
     /** How the ship turns about its axis: at what angle in orbit, how fast on the way down, how long it takes to stop. */
     private static final float ORBIT_ROLL = 20;
@@ -283,9 +287,8 @@ final class Planetfall implements Disposable {
           """ + NOISE + """
 
           const float CLOUDS = 8.0;
-          // Where the bank of cloud the ship falls through stands from the landing zone, along its way in, and how wide
-          const float BANK_AT = 33.0;
-          const float BANK_SIZE = 13.0;
+          // How far out along the way in, in km from the landing zone, the front the ship falls through begins
+          const float FRONT_FROM = 25.0;
           const float SCALE_HEIGHT = 8.0;
           // How steep the relief's light falls, in km of rise for each unit of height
           const float RELIEF = 60.0;
@@ -376,12 +379,20 @@ final class Planetfall implements Disposable {
               float inland = smoothstep(sea + 0.01, sea + 0.12, h);
               float range = smoothstep(0.35, 0.7, relief(p, 1500.0, foot, 3, u_seed.zxy + 51.0));
               h += inland * range * ridges(p, 420.0, foot, 9, u_seed.yzx + 7.0) * 0.16;
-              // The landing zone stands on low plains a little above the sea
-              return mix(h, sea + 0.04 + (h - 0.5) * 0.12, exp(-dot(at, at) / (700.0 * 700.0)));
+              // The landing zone stands on a continent: sea within a few thousand km of it is raised to lowland, the
+              // coast traced by the noise
+              float coast = relief(p, 900.0, foot, 4, u_seed.zyx + 13.0) - 0.5;
+              float continent = 1.0 - smoothstep(2200.0, 3400.0, length(at) + coast * 2400.0);
+              float lowland = sea + 0.012 + 0.05 * smoothstep(-0.3, 0.02, h - sea);
+              h = mix(h, max(h, lowland), continent);
+              // and on low plains a little above the sea
+              return mix(h, sea + 0.04 + (h - 0.5) * 0.12, exp(-dot(at, at) / (250.0 * 250.0)));
           }
 
           // How much more sharply the light on the cloud tops turns on their noise than the light on the ground does
           const float BILLOWED = 8.0;
+          // Sharp enough that noise is always worked out exactly
+          const float EXACT = 1e6;
 
           // The deck's noise, as fbm over 1000 km, given up as clear once the octaves left could not lift it to cover
           float deck(vec3 km, float foot, float cover) {
@@ -410,14 +421,20 @@ final class Planetfall implements Disposable {
               return (sum + 0.5 * (total - used)) / total;
           }
 
-          // The cloud deck at p, drifting on the wind: x its cover, 0 to 1, y how far it stands over its edge
-          vec2 deckAt(vec3 p, float foot) {
-              float away = length(p.xz);
-              // Fair weather over the landing region, so the ground shows on the way in
-              float cover = mix(0.58, 0.52, u_water) + 0.05 * exp(-away * away / (1600.0 * 1600.0));
+          // The cloud deck at p, drifting on the wind: x its cover, 0 to 1, y how far it stands over its edge. The swirl
+          // moves the deck by hundreds of km: where its tops are lit by their slope, swirled is EXACT, as the table's
+          // steps would tear them.
+          vec2 deckAt(vec3 p, float foot, float swirled) {
               vec3 q = p + vec3(u_time * 0.4, 0.0, 0.0);
-              vec3 swirl = vec3(fbm(q, 1300.0, foot, 3, u_seed.yzx + 71.0), fbm(q, 1300.0, foot, 3, u_seed.zxy + 83.0),
-                    0.5) - 0.5;
+              vec3 swirl = vec3(fbm(q, 1300.0, foot, 3, u_seed.yzx + 71.0, swirled),
+                    fbm(q, 1300.0, foot, 3, u_seed.zxy + 83.0, swirled), 0.5) - 0.5;
+              // A bank of cloud lies over the way in, from just short of the landing zone a hundred or so km out, ragged
+              // along its edges; the ship falls through it, out under its edge into open sky, the zone itself clear
+              float across = (p.x + swirl.x * 120.0) / 40.0;
+              float front = exp(-across * across) * smoothstep(FRONT_FROM, FRONT_FROM + 10.0, p.z)
+                    * (1.0 - smoothstep(90.0, 160.0, p.z + swirl.y * 80.0));
+              float clear = exp(-dot(p.xz, p.xz) / (22.0 * 22.0));
+              float cover = mix(0.55, 0.5, u_water) - 0.2 * front + 0.3 * clear;
               // Drawn out along the wind into bands and streaks
               vec3 drawn = q + swirl * 900.0;
               drawn.x *= 0.45;
@@ -426,19 +443,11 @@ final class Planetfall implements Disposable {
               if (c > cover - 0.08) {
                   c += (fbm(q, 60.0, foot, 6, u_seed.zyx + 29.0, BILLOWED) - 0.5) * 0.16;
               }
-              float dense = smoothstep(cover - 0.01, cover + 0.13, c);
-              // Over the landing zone and the way in to it the deck breaks into heaps a few km across, clear between them
-              // only where a pixel is small enough to show them
-              float broken = (1.0 - smoothstep(400.0, 1200.0, away)) * (1.0 - smoothstep(0.6, 2.5, foot));
-              if (broken > 0.0 && dense > 0.0) {
-                  float heaps = smoothstep(0.42, 0.68, fbm(q, 16.0, foot, 7, u_seed.zxy + 91.0));
-                  dense *= mix(1.0, heaps, broken);
-              }
-              // A bank of cloud over the way in, where the ship falls through the deck
-              vec2 off = (p.xz - vec2(0.0, BANK_AT)) / BANK_SIZE;
-              float bank = exp(-dot(off, off)) * (0.65 + 0.7 * clamp(0.5 + 0.9 * gradient(q / 4.0 + u_seed.yzx, 4.0 / foot * BILLOWED), 0.0, 1.0));
-              float banked = smoothstep(0.35, 0.6, bank);
-              return vec2(max(dense, banked), max(c - cover, (bank - 0.42) * 0.45));
+              return vec2(smoothstep(cover - 0.01, cover + 0.13, c), c - cover);
+          }
+
+          vec2 deckAt(vec3 p, float foot) {
+              return deckAt(p, foot, 0.0);
           }
 
           float cloud(vec3 p, float foot) {
@@ -522,7 +531,11 @@ final class Planetfall implements Disposable {
                   float meadow = fbm(at, 1.6, foot, 10, u_seed.zyx + 63.0) - 0.5;
                   // The landing zone is a clearing in whatever woods stand round it
                   float clearing = smoothstep(0.22, 0.55, length(at.xz) + (cover + meadow) * 0.25);
-                  float woods = smoothstep(0.02, 0.08, cover + (wet - 0.5) * 0.6) * clearing;
+                  // Woods gather in tracts tens of km across, and seen from far off blend into the green rather than
+                  // speckle it
+                  float tracts = fbm(at, 60.0, foot, 4, u_seed.xzy + 47.0) - 0.5;
+                  float woods = smoothstep(-0.02, 0.1, cover + tracts * 0.7 + (wet - 0.5) * 0.6) * clearing;
+                  woods = mix(woods, 0.4 * clearing, smoothstep(0.08, 1.5, foot));
                   float canopy = 0.75 + 0.5 * noise(at / max(0.018, foot * 2.0) + u_seed);
                   vec3 field = mix(vec3(0.17, 0.23, 0.08), vec3(0.3, 0.27, 0.12), smoothstep(-0.06, 0.14, meadow));
                   vec3 green = mix(field, forest * canopy, woods);
@@ -636,7 +649,7 @@ final class Planetfall implements Disposable {
                       vec3 cat = u_eye + ray * tc;
                       vec3 cn = normalize(cat - centre);
                       float cloudFoot = max(tc * u_pixel / mu, 0.0006);
-                      vec2 deck = deckAt(cat, cloudFoot);
+                      vec2 deck = deckAt(cat, cloudFoot, EXACT);
                       float dense = deck.x;
                       // The deck's tops: heaped where it stands thick, the slope of the heaps turning them to the sun
                       // or from it
@@ -672,10 +685,13 @@ final class Planetfall implements Disposable {
                       float rc = u_radius + CLOUDS;
                       float tc = -b + sqrt(max(b * b - (dot(oc, oc) - rc * rc), 0.0));
                       vec3 cat = u_eye + ray * tc;
-                      float dense = cloud(cat, max(tc * u_pixel, 0.0006)) * exp(-tc / 260.0);
+                      vec2 overhead = deckAt(cat, max(tc * u_pixel, 0.0006));
+                      float dense = overhead.x * exp(-tc / 260.0);
                       if (dense > 0.0) {
                           float light = dot(normalize(cat - centre), u_sun);
-                          vec3 under = vec3(0.9, 0.92, 0.95) * (mix(1.6, 0.8, dense) * max(light, 0.0) + 0.34);
+                          // Bright where it thins at its edges, darker where it stands thick
+                          vec3 under = vec3(0.9, 0.92, 0.95) * (mix(1.6, 0.8, dense) * max(light, 0.0) + 0.34)
+                                * (1.0 - 0.45 * smoothstep(0.0, 0.3, overhead.y));
                           colour = mix(colour, under, dense);
                           bright = max(bright, dense);
                       }
@@ -1166,6 +1182,7 @@ final class Planetfall implements Disposable {
     private BitmapFont nameFont;
     private BitmapFont readoutFont;
     private BitmapFont tickFont;
+    private BitmapFont warningFont;
     private final GlyphLayout layout = new GlyphLayout();
     private final FrameLog frames = new FrameLog();
     private final CompletableFuture<GlbProp.Read> shipRead;
@@ -1236,11 +1253,13 @@ final class Planetfall implements Disposable {
         pixel.dispose();
         name = UiTheme.upper(ground.name());
         float px = scale * Gdx.graphics.getBackBufferWidth() / (float) Math.max(1, Gdx.graphics.getWidth());
-        String characters = FreeTypeFontGenerator.DEFAULT_CHARS + name;
+        String characters = FreeTypeFontGenerator.DEFAULT_CHARS + name
+              + UiTheme.upper(getText("NewCampaign.landing.brace") + getText("NewCampaign.landing.touchdown"));
         captionFont = font(UiTheme.CONDENSED_SEMIBOLD, 12 * px, 0.16f, characters);
         nameFont = font(UiTheme.CONDENSED_BOLD, 46 * px, 0.04f, characters);
         readoutFont = font(UiTheme.CONDENSED_SEMIBOLD, 17 * px, 0.08f, characters);
         tickFont = font(UiTheme.CONDENSED_MEDIUM, 10.5f * px, 0.08f, characters);
+        warningFont = font(UiTheme.CONDENSED_BOLD, 24 * px, 0.24f, characters);
         resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         // The driver finishes a program on its first draw: the air's first comes mid-fall, so it's drawn once now
         resizeAir();
@@ -1598,8 +1617,40 @@ final class Planetfall implements Disposable {
         batch.setColor(mint.r, mint.g, mint.b, shown);
         batch.draw(white, ladderX - 2 * px, my - px, 14 * px, 2 * px);
         batch.draw(white, ladderX + 12 * px, my - 5 * px, 2 * px, 10 * px);
+        drawWarning(w, h, px, shown);
         batch.end();
         batch.setColor(Color.WHITE);
+    }
+
+    /** Low over the zone, a flashing warning to brace; once down, word of the touchdown. */
+    private void drawWarning(float w, float h, float px, float shown) {
+        float brace = smooth((clock - BRACE) / 0.2f) * (1 - smooth((clock - TOUCHDOWN) / 0.15f));
+        float landed = smooth((clock - TOUCHDOWN - 0.1f) / 0.25f);
+        if (brace <= 0 && landed <= 0) {
+            return;
+        }
+        boolean down = brace <= 0;
+        Color colour = new Color(down ? UiTheme.MINT : UiTheme.tokenColor("status.warning"));
+        float flash = down ? 1 : (clock - BRACE) % 0.5f < 0.32f ? 1 : 0.3f;
+        float alpha = shown * (down ? landed : brace * flash);
+        String text = UiTheme.upper(getText(down ? "NewCampaign.landing.touchdown" : "NewCampaign.landing.brace"));
+        layout.setText(warningFont, text);
+        float padX = 22 * px;
+        float padY = 12 * px;
+        float boxW = layout.width + padX * 2;
+        float boxH = layout.height + padY * 2;
+        float left = (w - boxW) / 2;
+        float bottom = h * 0.12f;
+        float line = Math.max(1, 1.5f * px);
+        batch.setColor(0, 0, 0, alpha * 0.35f);
+        batch.draw(white, left, bottom, boxW, boxH);
+        batch.setColor(colour.r, colour.g, colour.b, alpha);
+        batch.draw(white, left, bottom, boxW, line);
+        batch.draw(white, left, bottom + boxH - line, boxW, line);
+        batch.draw(white, left, bottom, line, boxH);
+        batch.draw(white, left + boxW - line, bottom, line, boxH);
+        warningFont.setColor(colour.r, colour.g, colour.b, alpha);
+        warningFont.draw(batch, text, left + padX, bottom + padY + layout.height);
     }
 
     private static float ladderY(float km, float bottom, float top) {
@@ -1636,7 +1687,7 @@ final class Planetfall implements Disposable {
             return 0.32f * smooth((clock - SHIP_TIME[0]) / 0.4f) * (1 - smooth((clock - TURN + 0.5f) / 0.4f));
         }
         if (clock < ZONE) {
-            return 0;
+            return 0.6f * smooth((clock - ZONE + IGNITION) / 0.8f);
         }
         return (0.85f + 0.15f * smooth((clock - ZONE - 2.1f) / 1.5f)) * (1 - smooth((clock - TOUCHDOWN - 0.1f) / 0.6f));
     }
@@ -1757,13 +1808,15 @@ final class Planetfall implements Disposable {
         high = (float) (Math.sqrt(ex * ex + (ey + radius) * (ey + radius) + ez * ez) - radius);
         radial.set((float) ex, (float) (ey + radius), (float) ez).nor();
         shipAt.set(offset).scl(-1);
-        ahead.set(shipAt).mulAdd(travel, -38).nor();
+        ahead.set(shipAt).mulAdd(travel, -14).nor();
         up.set(radial);
         fov = FIELD_OF_VIEW;
         // Heat shield first, buffeted in the thick of it
         float buffet = 0.03f * sheath();
         axis.set(travel).scl(-1).mulAdd(side, buffet * MathUtils.sin(time * 7.3f))
               .mulAdd(local, buffet * MathUtils.sin(time * 5.1f + 1.7f)).nor();
+        // Out of the cloud it swings upright, its engines under it, for the landing burn
+        axis.lerp(local, smooth((CLOUD_BASE - 0.4f - shipHigh) / 2)).nor();
         roll = time * 6;
     }
 
@@ -1876,7 +1929,7 @@ final class Planetfall implements Disposable {
         for (Disposable disposable : new Disposable[] { worldShader, shipShader, airShader, composeShader, airBuffer, flareShader, veilShader,
                                                         screen,
                                                         ship, batch, white, captionFont, nameFont, readoutFont,
-                                                        tickFont }) {
+                                                        tickFont, warningFont }) {
             if (disposable != null) {
                 disposable.dispose();
             }
