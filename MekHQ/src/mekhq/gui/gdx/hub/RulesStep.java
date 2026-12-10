@@ -169,7 +169,7 @@ final class RulesStep extends Group {
     private boolean asking;
     private Texture skull;
     private Texture halfSkull;
-    private String chosen = Featured.NEW_PLAYERS.title;
+    private String chosen = Featured.VETERAN.title;
     private float cardsBottom;
     private float chipsBottom;
 
