@@ -96,7 +96,7 @@ final class Planetfall implements Disposable {
 
     /** The cuts: to the ship falling through the atmosphere, then to the ground it lands on. */
     private static final float ENTRY = 10.3f;
-    private static final float ZONE = ENTRY + 11.2f;
+    private static final float ZONE = ENTRY + 11.7f;
     /** When the ship sets down, when the command post starts to show, and when the fall is over. */
     private static final float TOUCHDOWN = ZONE + 6.5f;
     private static final float REVEAL = TOUCHDOWN + 1;
@@ -1704,7 +1704,6 @@ final class Planetfall implements Disposable {
         batch.begin();
         Color mint = new Color(UiTheme.MINT);
         Color text = new Color(UiTheme.TEXT);
-        Color muted = new Color(UiTheme.MUTED);
         float x = 56 * px;
         float y = 64 * px;
         float falling = clock > SHIP_TIME[0] ? shipHigh : high;
@@ -1722,29 +1721,35 @@ final class Planetfall implements Disposable {
         captionFont.setColor(mint.r, mint.g, mint.b, stageShown);
         captionFont.draw(batch, UiTheme.upper(stage), x, nameTop + 14 * px + captionFont.getCapHeight());
 
-        // The ladder: altitudes on a log scale up the right-hand side, the ship's marked on it
+        // The ladder: altitudes on a log scale up the right-hand side, the ship's marked on it. A dark plate keeps it
+        // legible against the bright sky, and the stretch already fallen through is lit.
         float ladderX = w - 64 * px;
         float bottom = h * 0.3f;
         float top = h * 0.7f;
-        batch.setColor(muted.r, muted.g, muted.b, shown * 0.5f);
-        batch.draw(white, ladderX, bottom, Math.max(1, px), top - bottom);
+        float line = Math.max(1, 1.5f * px);
+        batch.setColor(0, 0, 0, shown * 0.32f);
+        batch.draw(white, ladderX - 52 * px, bottom - 16 * px, 76 * px, top - bottom + 32 * px);
+        float my = ladderY(falling, bottom, top);
+        batch.setColor(text.r, text.g, text.b, shown * 0.45f);
+        batch.draw(white, ladderX, bottom, line * 1.5f, my - bottom);
+        batch.setColor(mint.r, mint.g, mint.b, shown * 0.85f);
+        batch.draw(white, ladderX, my, line * 1.5f, top - my);
         for (float tick : new float[] { 1, 10, 100, 1000 }) {
             float ty = ladderY(tick, bottom, top);
-            batch.setColor(muted.r, muted.g, muted.b, shown * 0.7f);
-            batch.draw(white, ladderX - 8 * px, ty, 8 * px, Math.max(1, px));
-            tickFont.setColor(muted.r, muted.g, muted.b, shown * 0.8f);
+            batch.setColor(text.r, text.g, text.b, shown * 0.9f);
+            batch.draw(white, ladderX - 10 * px, ty, 10 * px, line);
+            tickFont.setColor(text.r, text.g, text.b, shown * 0.95f);
             String label = String.format(Locale.ROOT, "%,d", (int) tick);
             layout.setText(tickFont, label);
-            tickFont.draw(batch, label, ladderX - 14 * px - layout.width, ty + layout.height / 2);
+            tickFont.draw(batch, label, ladderX - 16 * px - layout.width, ty + layout.height / 2);
         }
         for (float minor : new float[] { 2, 5, 20, 50, 200, 500 }) {
-            batch.setColor(muted.r, muted.g, muted.b, shown * 0.4f);
-            batch.draw(white, ladderX - 4 * px, ladderY(minor, bottom, top), 4 * px, Math.max(1, px));
+            batch.setColor(text.r, text.g, text.b, shown * 0.6f);
+            batch.draw(white, ladderX - 5 * px, ladderY(minor, bottom, top), 5 * px, line);
         }
-        float my = ladderY(falling, bottom, top);
         batch.setColor(mint.r, mint.g, mint.b, shown);
-        batch.draw(white, ladderX - 2 * px, my - px, 14 * px, 2 * px);
-        batch.draw(white, ladderX + 12 * px, my - 5 * px, 2 * px, 10 * px);
+        batch.draw(white, ladderX - 4 * px, my - 1.5f * px, 18 * px, 3 * px);
+        batch.draw(white, ladderX + 14 * px, my - 7 * px, 3 * px, 14 * px);
         drawWarning(w, h, px, shown);
         batch.end();
         batch.setColor(Color.WHITE);
