@@ -71,8 +71,8 @@ jobs:
             echo "mmlBranch=${{ github.event.pull_request.head.ref }}" >> $GITHUB_OUTPUT
           elif [ "${{ github.base_ref }}" == "UI" ]
           then
-            echo "mmlRepo=MegaMek/megameklab" >> $GITHUB_OUTPUT
-            echo "mmlBranch=main" >> $GITHUB_OUTPUT
+            echo "mmlRepo=exeea/megameklab" >> $GITHUB_OUTPUT
+            echo "mmlBranch=UI" >> $GITHUB_OUTPUT
           else
             echo "mmlRepo=MegaMek/megameklab" >> $GITHUB_OUTPUT
             echo "mmlBranch=${{ github.base_ref }}" >> $GITHUB_OUTPUT
