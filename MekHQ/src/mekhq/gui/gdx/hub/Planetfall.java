@@ -96,7 +96,7 @@ final class Planetfall implements Disposable {
 
     /** The cuts: to the ship falling through the atmosphere, then to the ground it lands on. */
     private static final float ENTRY = 10.3f;
-    private static final float ZONE = ENTRY + 11.7f;
+    private static final float ZONE = ENTRY + 12.2f;
     /** When the ship sets down, when the command post starts to show, and when the fall is over. */
     private static final float TOUCHDOWN = ZONE + 6.5f;
     private static final float REVEAL = TOUCHDOWN + 1;
@@ -110,7 +110,9 @@ final class Planetfall implements Disposable {
     /** When the legs swing down out of the hull on the way down to the zone, and how long they take. */
     private static final float GEAR = ZONE + 1.8f;
     /** How long before the landing cut the engines light, the ship upright out of the cloud. */
-    private static final float IGNITION = 1.2f;
+    private static final float IGNITION = 1.7f;
+    /** How long the entry holds on the ship upright, its engines burning, before the cut to the landing. */
+    private static final float HOLD = 0.5f;
     /** When the crew are told to brace, the ship low over the zone. */
     private static final float BRACE = TOUCHDOWN - 2.6f;
     private static final float GEAR_TAKES = 1.3f;
@@ -152,10 +154,10 @@ final class Planetfall implements Disposable {
      * through them.
      */
     private static final float[] ENTRY_TIME = { ENTRY - 1.2f, ENTRY, ENTRY + 1.2f, ENTRY + 2.6f, ENTRY + 4,
-                                                    ENTRY + 5.2f, ENTRY + 6.3f, ENTRY + 7.5f, ENTRY + 8.6f, ZONE,
-                                                    ZONE + 1.1f };
-    private static final float[] ENTRY_HIGH = logs(150, 120, 95, 68, 40, 20, 11.2f, 8.4f, 6.0f, 4.1f, 2.8f);
-    private static final float[] ENTRY_RANGE = { 250, 200, 160, 118, 80, 52, 40, 35, 31, 28, 26 };
+                                                    ENTRY + 5.2f, ENTRY + 6.3f, ENTRY + 7.5f, ENTRY + 8.6f, ZONE - HOLD,
+                                                    ZONE, ZONE + 1.1f };
+    private static final float[] ENTRY_HIGH = logs(150, 120, 95, 68, 40, 20, 11.2f, 8.4f, 6.0f, 4.1f, 3.8f, 3.2f);
+    private static final float[] ENTRY_RANGE = { 250, 200, 160, 118, 80, 52, 40, 35, 31, 28, 27.4f, 26.2f };
     /** The landing: the height of the ship's feet over the ground, and its place east and south of the zone, in km. */
     private static final float[] LAND_TIME = { ZONE - 1.3f, ZONE, ZONE + 1.5f, ZONE + 3.0f, ZONE + 4.4f, ZONE + 5.5f,
                                                TOUCHDOWN };
@@ -1945,7 +1947,7 @@ final class Planetfall implements Disposable {
         double radius = ground.radius();
         Vector3 local = new Vector3((float) at[0], (float) (at[1] + radius), (float) at[2]).nor();
         Vector3 side = new Vector3(travel).crs(local).nor();
-        float along = (clock - ENTRY) / (ZONE - ENTRY);
+        float along = Math.min(1, (clock - ENTRY) / (ZONE - HOLD - ENTRY));
         float swing = MathUtils.degRad * MathUtils.lerp(-50, 20, smooth(along));
         float reach = MathUtils.lerp(200, 165, along);
         shipHigh = (float) Math.exp(spline(ENTRY_TIME, ENTRY_HIGH, clock));

@@ -110,7 +110,7 @@ public final class NewCampaignDemo {
      */
     private static final int LAUNCH = 70;
     private static final float[] LAUNCH_AT = { 2.6f, 4.0f, 5.8f, 7.4f, 9.4f, 11.5f, 14.0f, 16.2f, 17.0f, 17.6f, 18.2f,
-                                                   18.9f, 20.1f, 20.8f, 21.5f, 22.5f, 25.0f, 27.1f, 28.8f, 30.0f };
+                                                   18.9f, 20.1f, 20.8f, 21.5f, 22.2f, 23.0f, 25.5f, 27.6f, 29.3f, 30.5f };
     private static final List<Shot> SHOTS = List.of(new Shot(LOADING, 3025, ERA, null),
           new Shot("era-3025", 3025, ERA, null),
           new Shot("era-2750", 2750, ERA, null), new Shot("era-3052", 3052, ERA, null),
