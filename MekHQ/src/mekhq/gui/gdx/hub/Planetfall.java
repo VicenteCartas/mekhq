@@ -1853,7 +1853,7 @@ final class Planetfall implements Disposable {
         } else {
             landingShot();
         }
-        float shake = 0.007f * sheath() + 0.006f * fog() + 0.003f * bell(clock, TOUCHDOWN - 0.6f, TOUCHDOWN + 0.8f);
+        float shake = 0.007f * sheath() + 0.006f * fog() + 0.0048f * bell(clock, TOUCHDOWN - 0.6f, TOUCHDOWN + 0.8f);
         if (shake > 0) {
             float sx = MathUtils.sin(time * 23.0f) * 0.6f + MathUtils.sin(time * 37.0f + 1.3f) * 0.4f;
             float sy = MathUtils.sin(time * 29.0f + 0.7f) * 0.6f + MathUtils.sin(time * 41.0f + 2.1f) * 0.4f;
