@@ -82,7 +82,6 @@ public final class ContractContactStatement {
     public static String forContract(Campaign campaign, AbstractContract contract) {
         String faction = factionKey(contract);
         String band = standingBand(campaign, contract);
-        String objective = objectiveKey(contract);
         String baseName = contract.getEmployerDisplayName();
 
         String nameCapitalized = FactionStandingUtilities.addNamePrefix(baseName, true);
@@ -92,10 +91,22 @@ public final class ContractContactStatement {
 
         String greeting = getFormattedTextAt(RESOURCE_BUNDLE,
               "greeting.contractMarket." + faction + "." + band, nameCapitalized, nameLowercase, speakerName);
-        String ask = getFormattedTextAt(RESOURCE_BUNDLE,
-              "ask.contractMarket." + objective + "." + band, nameCapitalized, nameLowercase, speakerName);
 
-        return greeting + " " + ask;
+        return greeting + " " + ask(campaign, contract);
+    }
+
+    /**
+     * Returns only the second half of the contact's pitch, the objective-and-standing ask, for where the whole pitch
+     * would not fit.
+     */
+    public static String ask(Campaign campaign, AbstractContract contract) {
+        String baseName = contract.getEmployerDisplayName();
+        Person negotiator = contract.getEmployerNegotiator();
+        String nameCapitalized = FactionStandingUtilities.addNamePrefix(baseName, true);
+        String speakerName = negotiator == null ? nameCapitalized : negotiator.getFullTitle();
+        return getFormattedTextAt(RESOURCE_BUNDLE,
+              "ask.contractMarket." + objectiveKey(contract) + "." + standingBand(campaign, contract),
+              nameCapitalized, FactionStandingUtilities.addNamePrefix(baseName, false), speakerName);
     }
 
     /**

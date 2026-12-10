@@ -511,6 +511,14 @@ public final class FormationIconBuilder {
     }
 
     /**
+     * The icon a generated command gives its root formation: the faction's logo for {@code gameYear} when {@code
+     * useLogo} and it has one, else the 'Mek silhouette, on the faction's background when it has one.
+     */
+    public static LayeredFormationIcon originIcon(Faction iconFaction, int gameYear, boolean useLogo) {
+        return buildOriginIcon(iconFaction, gameYear, useLogo, buildBackgroundPiece(iconFaction));
+    }
+
+    /**
      * Builds the LOGO / TYPE / BACKGROUND icon used for the campaign's root Formation. When
      * {@code useLogo} is {@code true} and the faction has a logo for {@code gameYear} (see
      * {@link #getOriginLogo(Faction, int)}), it is used as the LOGO layer; otherwise the generic 'Mek-center

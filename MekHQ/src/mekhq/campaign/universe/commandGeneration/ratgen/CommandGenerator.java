@@ -134,8 +134,10 @@ public final class CommandGenerator {
     private static final MMLogger LOGGER = MMLogger.create(CommandGenerator.class);
 
     /** A starting loan's terms: interest rate in percent, length in years, and collateral in percent. */
-    private static final int STARTING_LOAN_RATE = 15;
-    private static final int STARTING_LOAN_YEARS = 2;
+    /** The starting loan's yearly interest, in percent. */
+    public static final int STARTING_LOAN_RATE = 15;
+    /** How many years the starting loan runs. */
+    public static final int STARTING_LOAN_YEARS = 2;
     private static final int STARTING_LOAN_COLLATERAL = 100;
     private static final String RESOURCE_BUNDLE = "mekhq.resources.CommandGenerator";
 
@@ -770,8 +772,12 @@ public final class CommandGenerator {
     /**
      * Stage 7e2: adds the ships the command still needs once everything it will carry exists. Gated on the
      * DropShip percentage like the cargo lift: a command generated without DropShips hires its lift.
+     *
+     * @param campaign   the campaign being built into
+     * @param options    the generation options, whose force snapshot carries the DropShip percentage
+     * @param newUnitIds the units that need lift
      */
-    private static void topUpLift(Campaign campaign, CommandGenerationOptions options, Set<UUID> newUnitIds) {
+    public static void topUpLift(Campaign campaign, CommandGenerationOptions options, Set<UUID> newUnitIds) {
         ForceDescriptorSnapshot snapshot = options.getForceDescriptorSnapshot();
         if (snapshot == null) {
             return;

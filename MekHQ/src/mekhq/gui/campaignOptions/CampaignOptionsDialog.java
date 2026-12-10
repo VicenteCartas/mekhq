@@ -87,10 +87,17 @@ public class CampaignOptionsDialog extends AbstractButtonDialog {
     private final CampaignOptionsPane campaignOptionsPane;
     private final CampaignOptionsDialogMode mode;
 
+    /** The preset a {@link CampaignOptionsDialogMode#PRESET} dialog edits; null in every other mode. */
+    private @Nullable CampaignPreset editedPreset;
+
     private boolean wasCanceled = true;
 
+    /**
+     * What the dialog is opened for. {@code PRESET} edits a preset's rules rather than a campaign's: the pages show the
+     * preset, and applying writes into it and leaves the campaign, and the global skills and abilities, alone.
+     */
     public enum CampaignOptionsDialogMode {
-        NORMAL, STARTUP, STARTUP_ABRIDGED, CAMPAIGN_UPGRADE
+        NORMAL, STARTUP, STARTUP_ABRIDGED, CAMPAIGN_UPGRADE, PRESET
     }
 
     /**
@@ -179,6 +186,25 @@ public class CampaignOptionsDialog extends AbstractButtonDialog {
             return new CampaignOptionsDialog(frame, campaign, preset, mode);
         }
         return new CampaignOptionsDialog((JDialog) null, frame, campaign, preset, mode);
+    }
+
+    /**
+     * Creates a dialog that edits {@code preset}'s rules, owned by {@code frame}. The campaign only fills the pages the
+     * preset leaves out, such as the force's name; Apply writes the pages into {@code preset}, which must carry campaign
+     * options and own its objects, and changes nothing else.
+     *
+     * @param frame    the dialog's owner
+     * @param campaign a campaign for the pages the preset does not cover
+     * @param preset   the preset to edit, changed in place when the player applies
+     *
+     * @return the new dialog, not yet visible
+     */
+    public static CampaignOptionsDialog forPreset(@Nullable final JFrame frame, @Nonnull final Campaign campaign,
+          @Nonnull final CampaignPreset preset) {
+        CampaignOptionsDialog dialog = new CampaignOptionsDialog(frame, campaign, null, CampaignOptionsDialogMode.PRESET);
+        dialog.editedPreset = preset;
+        dialog.applyPreset(preset, false);
+        return dialog;
     }
 
     private void finishConstruction(@Nullable final JFrame frame, @Nullable CampaignPreset preset) {
@@ -311,6 +337,11 @@ public class CampaignOptionsDialog extends AbstractButtonDialog {
      */
     public void processApplyAction() {
         wasCanceled = false;
+        if (editedPreset != null) {
+            campaignOptionsPane.applyCampaignOptionsToCampaign(editedPreset, mode, true);
+            dispose();
+            return;
+        }
         campaignOptionsPane.applyCampaignOptionsToCampaign(null, mode, false);
         dispose();
 

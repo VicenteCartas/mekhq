@@ -49,26 +49,38 @@ import jakarta.annotation.Nullable;
 
 /**
  * The orbital drop from the star map down onto an operation's war table, and the climb back out. The system's star
- * resolves into a wireframe globe turning its operation's marker round to face the camera; the camera falls onto the
- * marker as the globe opens out flat under it, its meridians and parallels giving way to the war table's hex grid, which
- * locks in from the marker outward; the table then shows from under it. Climbing out runs it all backwards, the grid
- * curling back into the globe and the globe shrinking into its star.
+ * swells into a flare and resolves into a wireframe globe turning its operation's marker round to face the camera;
+ * the camera falls onto the marker as the globe opens out flat under it, its meridians and parallels giving way to the
+ * war table's hex grid, which locks in from the marker outward; the table then shows from under it. Climbing out runs
+ * it all backwards, the grid curling back into the globe and the globe shrinking into its star.
  *
  * <p>The table is built before the drop starts, so it falls without a hitch; should it not be {@link #advance ready},
- * the drop holds just before it shows ({@link #LOCK}). It draws over what's under it: the star map while it starts and
- * ends, the war table as it lands.</p>
+ * the drop sinks ever slower past {@link #LOCK}, holding just before the table shows. It draws over what's under it:
+ * the star map while it starts and ends, the war table as it lands.</p>
  *
  * <p>Its space is the war table's: y up, the marker landing on the middle of the table's top.</p>
+ *
+ * <p>A new campaign lands in the command post with a {@link Planetfall} instead.</p>
  */
 final class OrbitalDrop implements Disposable {
     /** The globe's radius; it opens out into a plane its meridians and parallels keep their lengths on. */
     private static final float GLOBE = 1;
     /** When the camera starts its fall, the globe facing it. */
     private static final float FALL = 0.8f;
-    /** When the table is needed to go on: the drop holds here until it is. */
+    /** When the table is needed to go on: past here the drop only sinks, ever slower, until it is. */
     private static final float LOCK = 1.35f;
     /** When the table shows, the drop fading off it. */
     private static final float HANDOFF = 1.8f;
+    /**
+     * How near the table showing the drop sinks waiting for it, and how fast it closes in on there: its pace eases off
+     * from this far out.
+     */
+    private static final float WAIT_LIMIT = HANDOFF - 0.08f;
+    private static final float WAIT_RATE = 2;
+    /** How fast the drop's pace follows what it should be, per second: it never lurches, slowing or speeding up. */
+    private static final float PACE_RATE = 6;
+    /** How slow a waiting drop falls once it may go on over another screen, whose first frames may hitch. */
+    private static final float SETTLED = 0.25f;
     private static final float END = 2.4f;
     /** How many times as fast the climb out runs as the drop. */
     private static final float CLIMB_SPEED = 1.6f;
@@ -205,6 +217,34 @@ final class OrbitalDrop implements Disposable {
           }
           """;
 
+    private static final String FLARE_VERTEX = """
+          #version 330 core
+          in vec3 a_position;
+          out vec2 v_device;
+          void main() {
+              v_device = a_position.xy;
+              gl_Position = vec4(a_position.xy, 0.0, 1.0);
+          }
+          """;
+
+    /** The star swelling as the camera dives on it: a white core in a blue halo. */
+    private static final String FLARE_FRAGMENT = """
+          #version 330 core
+          in vec2 v_device;
+          uniform vec2 u_at;
+          uniform float u_aspect;
+          uniform float u_size;
+          uniform float u_power;
+          out vec4 fragColor;
+          void main() {
+              float r = length((v_device - u_at) * vec2(u_aspect, 1.0)) / u_size;
+              float core = exp(-r * r * 5.0);
+              float halo = exp(-r * 1.8) * 0.4;
+              vec3 colour = mix(vec3(0.42, 0.72, 1.0), vec3(1.0, 0.97, 0.9), core);
+              fragColor = vec4(colour * (core + halo) * u_power, 1.0);
+          }
+          """;
+
     private static final String VEIL_VERTEX = """
           #version 330 core
           in vec3 a_position;
@@ -228,6 +268,7 @@ final class OrbitalDrop implements Disposable {
     private ShaderProgram lineShader;
     private ShaderProgram gridShader;
     private ShaderProgram veilShader;
+    private ShaderProgram flareShader;
     private Mesh globe;
     private Mesh plane;
     private Mesh screen;
@@ -238,6 +279,8 @@ final class OrbitalDrop implements Disposable {
     private boolean starSeen;
     /** Whether the drop was skipped: it ends as soon as the table's ready. */
     private boolean hurried;
+    /** How fast the drop's clock runs, 1 at full speed. */
+    private float pace;
     private float time;
 
     void create() {
@@ -245,6 +288,7 @@ final class OrbitalDrop implements Disposable {
         lineShader = HoloTableView.compile(LINE_VERTEX, LINE_FRAGMENT);
         gridShader = HoloTableView.compile(GRID_VERTEX, GRID_FRAGMENT);
         veilShader = HoloTableView.compile(VEIL_VERTEX, VEIL_FRAGMENT);
+        flareShader = HoloTableView.compile(FLARE_VERTEX, FLARE_FRAGMENT);
         globe = globe();
         float top = WarTableView.TABLE_TOP;
         float reach = 2.6f;
@@ -271,6 +315,7 @@ final class OrbitalDrop implements Disposable {
         heading = 1;
         starSeen = false;
         hurried = false;
+        pace = 1;
     }
 
     /** Starts the climb from the war table back out to the star map. */
@@ -283,6 +328,7 @@ final class OrbitalDrop implements Disposable {
     void skip() {
         if (heading > 0) {
             clock = Math.max(clock, LOCK);
+            pace = 0;
             hurried = true;
         } else {
             clock = 0;
@@ -292,6 +338,14 @@ final class OrbitalDrop implements Disposable {
 
     boolean active() {
         return heading != 0;
+    }
+
+    /**
+     * Whether the drop has fallen as far as it goes without what it lands on: the screen under it is veiled and the
+     * drop all but still, so it can go on over another screen without a hitch showing.
+     */
+    boolean locked() {
+        return heading > 0 && clock >= LOCK && pace <= SETTLED;
     }
 
     /** Whether the war table shows: before and after the drop, and as it lands. */
@@ -324,8 +378,8 @@ final class OrbitalDrop implements Disposable {
     }
 
     /**
-     * Moves the drop {@code delta} seconds on; dropping, it waits at {@link #LOCK} until the table it lands on is
-     * {@code ready}.
+     * Moves the drop {@code delta} seconds on; dropping, it slows to all but a stop short of the table showing until
+     * the table it lands on is {@code ready}, then picks up again.
      */
     void advance(float delta, boolean ready) {
         if (heading == 0) {
@@ -333,11 +387,15 @@ final class OrbitalDrop implements Disposable {
         }
         time += delta;
         if (heading > 0) {
-            clock += delta;
+            float wanted = ready ? 1 : hurried ? 0 : MathUtils.clamp((WAIT_LIMIT - clock) * WAIT_RATE, 0, 1);
+            pace += (wanted - pace) * (1 - (float) Math.exp(-delta * PACE_RATE));
+            clock += delta * pace;
             if (!ready) {
-                clock = Math.min(clock, LOCK);
-            } else if (hurried) {
+                clock = Math.min(clock, WAIT_LIMIT);
+            }
+            if (ready && hurried) {
                 clock = Math.max(clock, END - 0.25f);
+                pace = 1;
                 hurried = false;
             }
             if (clock >= END) {
@@ -373,13 +431,23 @@ final class OrbitalDrop implements Disposable {
             screen.render(veilShader, GL20.GL_TRIANGLES);
         }
         Gdx.gl.glBlendFuncSeparate(GL20.GL_ONE, GL20.GL_ONE, GL20.GL_ZERO, GL20.GL_ONE);
+        float shift = starSeen ? 1 - smooth((clock - 0.6f) / 0.5f) : 0;
+        float flare = smooth(clock / 0.3f) * (1 - smooth((clock - 0.45f) / 0.5f));
+        if (flare > 0) {
+            flareShader.bind();
+            set(flareShader, "u_at", star.x * shift, star.y * shift);
+            set(flareShader, "u_aspect", camera.viewportWidth / Math.max(1, camera.viewportHeight));
+            set(flareShader, "u_size", MathUtils.lerp(0.04f, 0.34f, Interpolation.pow2Out.apply(Math.min(1,
+                  clock / 0.7f))));
+            set(flareShader, "u_power", flare);
+            screen.render(flareShader, GL20.GL_TRIANGLES);
+        }
         Vector3 colour = new Vector3(CYAN).lerp(GREEN, smooth((clock - 0.9f) / 0.6f));
         float landed = clock < HANDOFF ? 1 : 1 - smooth((clock - HANDOFF) / 0.4f);
         float flat = smooth((clock - 1) / 0.55f);
         float lines = 1 - smooth((clock - 1.45f) / 0.35f);
         float marker = smooth((clock - 0.15f) / 0.3f) * (clock < HANDOFF ? 1 : 1 - smooth((clock - HANDOFF) / 0.4f));
         if (lines > 0 || marker > 0) {
-            float shift = starSeen ? 1 - smooth((clock - 0.6f) / 0.5f) : 0;
             lineShader.bind();
             lineShader.setUniformMatrix("u_projView", camera.combined);
             set(lineShader, "u_centre", 0, WarTableView.TABLE_TOP, 0);
@@ -414,7 +482,8 @@ final class OrbitalDrop implements Disposable {
 
     @Override
     public void dispose() {
-        for (Disposable disposable : new Disposable[] { lineShader, gridShader, veilShader, globe, plane, screen }) {
+        for (Disposable disposable : new Disposable[] { lineShader, gridShader, veilShader, flareShader, globe, plane,
+                                                        screen }) {
             if (disposable != null) {
                 disposable.dispose();
             }

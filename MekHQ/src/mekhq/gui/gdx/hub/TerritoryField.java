@@ -62,6 +62,13 @@ final class TerritoryField implements Disposable {
     private ShaderProgram shader;
     private @Nullable Texture palette;
     private int paletteRealms;
+    /**
+     * For each realm, by number as in the palette, whether it held ground on {@link #from}'s date but none on
+     * {@link #to}'s (red): its ground passes to whoever holds it on {@link #to}'s date in place, its colour turning,
+     * rather than one border sweeping across it; and whether it held none on {@link #from}'s but some on {@link #to}'s
+     * (green): its ground grows in place out of whoever held it before.
+     */
+    private @Nullable Texture succession;
     /** Where a land is staged on its way to the GPU, kept for the next. */
     private @Nullable ShortBuffer staging;
     /** The date shown, or turned into; null until one is. */
@@ -70,9 +77,12 @@ final class TerritoryField implements Disposable {
     private @Nullable Layer from;
     /** How far {@link #from} has turned into {@link #to}, 0 to 1. */
     private float progress = 1;
-    /** The realm in the spotlight, from 1, or 0 for none. */
+    /** The realm in the spotlight, from 1, or 0 for none; the one it is leaving; and how far the rest draws back. */
     private int spot;
     private float spotIn;
+    private int fade;
+    private float fadeIn;
+    private float dim;
     /** How strongly the realms' administrative regions show, 0 to 1. */
     private float admin;
 
@@ -108,12 +118,37 @@ final class TerritoryField implements Disposable {
             progress = 0;
         }
         to = next;
+        succession(from.borders, next.borders);
     }
 
-    /** Lights the realm {@code realm}, from 1 (0 for none), at {@code strength}, 0 to 1. */
-    void spotlight(int realm, float strength) {
+    /** Marks the realms holding ground on {@code before}'s date but not {@code after}'s, and the other way round. */
+    private void succession(Borders before, Borders after) {
+        int count = Math.max(1, Math.max(before.realms().size(), after.realms().size()));
+        Pixmap marks = new Pixmap(Math.min(count, 256), (count + 255) / 256, Pixmap.Format.RGBA8888);
+        marks.setBlending(Pixmap.Blending.None);
+        for (int i = 0; i < count; i++) {
+            boolean held = before.holding(i) != null;
+            boolean holds = after.holding(i) != null;
+            marks.drawPixel(i % 256, i / 256, (held && !holds ? 0xFF000000 : 0) | (!held && holds ? 0xFF0000 : 0) | 0xFF);
+        }
+        if (succession != null) {
+            succession.dispose();
+        }
+        succession = new Texture(marks);
+        succession.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        marks.dispose();
+    }
+
+    /**
+     * Lights the realm {@code realm}, from 1 (0 for none), at {@code strength}, and the realm {@code leaving} it left
+     * at {@code leavingStrength}, with the rest of space drawn back from them by {@code dimmed}, all 0 to 1.
+     */
+    void spotlight(int realm, float strength, int leaving, float leavingStrength, float dimmed) {
         spot = realm;
         spotIn = strength;
+        fade = leaving;
+        fadeIn = leavingStrength;
+        dim = dimmed;
     }
 
     /** Shows the realms' administrative regions at {@code strength}, 0 to 1. */
@@ -146,6 +181,7 @@ final class TerritoryField implements Disposable {
         shader.bind();
         shader.setUniformMatrix("u_projView", projView);
         palette.bind(2);
+        (succession == null ? palette : succession).bind(5);
         source.bind(0, 3);
         target.bind(1, 4);
         Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
@@ -154,6 +190,7 @@ final class TerritoryField implements Disposable {
         shader.setUniformi("u_palette", 2);
         shader.setUniformi("u_divA", 3);
         shader.setUniformi("u_divB", 4);
+        shader.setUniformi("u_succession", 5);
         shader.setUniformf("u_admin", admin);
         source.uniforms(shader, "A");
         target.uniforms(shader, "B");
@@ -162,6 +199,9 @@ final class TerritoryField implements Disposable {
         shader.setUniformf("u_time", time);
         shader.setUniformi("u_spot", spot);
         shader.setUniformf("u_spotIn", spotIn);
+        shader.setUniformi("u_fade", fade);
+        shader.setUniformf("u_fadeIn", fadeIn);
+        shader.setUniformf("u_dim", dim);
         // Both dates cover the same systems, so either bounds the territory
         target.plane.render(shader, GL20.GL_TRIANGLES);
     }
@@ -200,7 +240,7 @@ final class TerritoryField implements Disposable {
 
     @Override
     public void dispose() {
-        for (Disposable resource : new Disposable[] { shader, palette, to, from }) {
+        for (Disposable resource : new Disposable[] { shader, palette, succession, to, from }) {
             if (resource != null) {
                 resource.dispose();
             }

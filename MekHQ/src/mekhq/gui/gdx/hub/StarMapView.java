@@ -115,14 +115,17 @@ final class StarMapView {
     /** Takes the realms' names to write large over their territory; x and y are input coordinates. */
     interface RealmNames {
         /**
-         * Writes {@code name} centred on (x, y) at {@code alpha} of its strength, in its realm's colour
-         * {@code rgb}; its territory spans about {@code span} pixels either side.
+         * Writes {@code name} centred on (x, y) at {@code alpha} of its strength, in its realm's colour {@code rgb};
+         * its territory runs about {@code span} pixels across there.
          */
         void realm(String name, String code, int rgb, float x, float y, float span, float alpha);
     }
 
-    /** A realm's name and where it goes: by its most central settled system, its territory {@code spread} wide. */
-    record RealmName(String name, String code, int rgb, float x, float y, float spread) {
+    /**
+     * A realm's name and where it goes: at (x, y) light years, the middle of its widest ground, which runs about
+     * {@code room} light years across there.
+     */
+    record RealmName(String name, String code, int rgb, float x, float y, float room) {
     }
 
     /** The holotable's, so its dive ends on the very view the map opens with. */
@@ -167,8 +170,12 @@ final class StarMapView {
     private static final float REACH_SPEED = 90;
     /** The reach's colours by jump, from the first. */
     private static final int[] REACH_COLOURS = { 0x7FF5FF, 0x58C8FF, 0x7A8CFF, 0xA070F0 };
-    /** How widely, in light years, a realm's systems may scatter and still be named as one territory. */
-    private static final double REALM_SCATTERED = 260;
+    /** How long against its height the band a realm's name sits in is sought, and how finely, in light years. */
+    private static final float REALM_ASPECT = 2.2f;
+    private static final float REALM_SEARCH = 6;
+    /** How quickly a realm's name eases to its new place when the date shown changes. */
+    private static final float REALM_EASE = 5;
+    private static final String INDEPENDENT = "IND";
     /** How far from a system, in pixels, the cursor may be to pick it. */
     static final float PICK_RADIUS = 14;
     /** How far a press may move, in pixels, and still be a click. */
@@ -236,15 +243,24 @@ final class StarMapView {
     /** Where the cursor points, in input coordinates; negative when it is off the map. */
     private int pointX = -1;
     private int pointY = -1;
-    /** The realm the cursor is over, from 1; 0 for none. */
-    private int spotWanted;
-    /** The realm in the spotlight, fading in or out at {@link #spotIn}. */
+    /** The realm in the spotlight, from 1 (0 for none), coming in at {@link #spotIn}. */
     private int spot;
     private float spotIn;
+    /** The realm the spotlight just left, from 1 (0 for none), going out at {@link #fadeIn}. */
+    private int fade;
+    private float fadeIn;
+    /** How far the rest of space has drawn back from the spotlight, 0 to 1, held while it moves between realms. */
+    private float dimIn;
     private boolean adminShown;
     private float adminIn;
     private @Nullable Borders.Holding spotHeld;
     private @Nullable Borders.Holding spotRival;
+    /** The short name of the realm lit in the cursor's stead, or null to light the one under the cursor. */
+    private @Nullable String litRealm;
+    /** Whether only the realms are named, at any distance, and no system. */
+    /** Where each realm's name is now, by name: x, y and room, easing to its place on a new date. */
+    private final Map<String, float[]> realmPlaces = new HashMap<>();
+    private boolean realmsOnly;
     /** How strongly ground must be disputed for the hover card to call it contested; the stripes start here too. */
     private static final float DISPUTED_ABOVE = 0.3f;
     /** The tilt the camera is easing to, in degrees; NaN when it isn't. */
@@ -291,6 +307,7 @@ final class StarMapView {
     private int current = -1;
     private int hovered = -1;
     private int chosen = -1;
+    private boolean chosenRing = true;
     private int pressX;
     private int pressY;
     private int pressButton = -1;
@@ -616,12 +633,52 @@ final class StarMapView {
         yaw = turn;
         flying = false;
         posing = false;
+        // A glide left unfinished would pull the camera off where it is put, a little more each frame
+        wantedDistance = Float.NaN;
+        wantedPitch = Float.NaN;
         aim();
     }
 
     /** Whether the camera is still, not flying anywhere. */
     boolean settled() {
         return !flying;
+    }
+
+    /** Whether the camera is still, neither flying nor gliding closer, further or to another tilt. */
+    boolean still() {
+        return !flying && Float.isNaN(wantedDistance) && Float.isNaN(wantedPitch);
+    }
+
+    /**
+     * Glides the camera over ({@code x}, {@code y}) light years, {@code height} light years away and tilted
+     * {@code tilt} degrees over the plane, keeping its turn.
+     */
+    void glide(double x, double y, float height, float tilt) {
+        world(x, y, flight);
+        flying = true;
+        posing = false;
+        wantedDistance = MathUtils.clamp(height, MIN_DISTANCE, MAX_DISTANCE);
+        wantedPitch = MathUtils.clamp(tilt, MIN_PITCH, 90);
+    }
+
+    /** Light years spinward of Terra the camera looks at. */
+    float focusX() {
+        return target.x;
+    }
+
+    /** Light years coreward of Terra the camera looks at. */
+    float focusY() {
+        return -target.z;
+    }
+
+    /** How far the camera is from where it looks, in light years. */
+    float distance() {
+        return distance;
+    }
+
+    /** How far the camera is tilted over the plane, in degrees; 90 looks straight down. */
+    float pitch() {
+        return pitch;
     }
 
     /** Which way the camera faces over the plane, in degrees from coreward, anticlockwise. */
@@ -684,6 +741,24 @@ final class StarMapView {
     /** Whether the realms' administrative regions show. */
     boolean admin() {
         return adminShown;
+    }
+
+    /** Names only the realms, from any distance, and no system, when {@code only}. */
+    void realmsOnly(boolean only) {
+        realmsOnly = only;
+    }
+
+    /** Rings the chosen system, or leaves it to whatever shows the view to mark. */
+    void chosenRing(boolean shown) {
+        chosenRing = shown;
+    }
+
+    /**
+     * Lights the realm of the faction {@code code}, as the cursor would over its territory, whatever the cursor is
+     * over; null hands the spotlight back to the cursor.
+     */
+    void spotlightRealm(@Nullable String code) {
+        litRealm = code;
     }
 
     /** How many settled systems on screen the lens rates at each level, from 1 to its levels; empty without one. */
@@ -891,7 +966,7 @@ final class StarMapView {
     void labels(Labels labels) {
         StarMap today = map;
         List<StarMap.Star> all = shown;
-        if (today == null || all.size() != labelAlpha.length) {
+        if (today == null || all.size() != labelAlpha.length || realmsOnly) {
             return;
         }
         float ease = Math.min(1, Math.min(Gdx.graphics.getDeltaTime(), 0.1f) * LABEL_EASE);
@@ -954,66 +1029,86 @@ final class StarMapView {
 
     /** Hands {@code names} the realms' names to write over their territory, fading in as the camera pulls out. */
     void realmNames(RealmNames names) {
-        float alpha = MathUtils.clamp((distance - REALM_NEAR) / (REALM_FAR - REALM_NEAR), 0, 1);
+        float alpha = realmsOnly ? 1 : MathUtils.clamp((distance - REALM_NEAR) / (REALM_FAR - REALM_NEAR), 0, 1);
         if (alpha <= 0 || camera == null) {
             return;
         }
         float pixels = pixelsPerLightYear();
+        float ease = 1 - (float) Math.exp(-REALM_EASE * Math.min(Gdx.graphics.getDeltaTime(), 0.1f));
         for (RealmName realm : realmNames) {
-            Vector3 at = camera.project(world(realm.x(), realm.y(), scratch));
+            float[] place = realmPlaces.computeIfAbsent(realm.name(),
+                  name -> new float[] { realm.x(), realm.y(), realm.room() });
+            place[0] += (realm.x() - place[0]) * ease;
+            place[1] += (realm.y() - place[1]) * ease;
+            place[2] += (realm.room() - place[2]) * ease;
+            Vector3 at = camera.project(world(place[0], place[1], scratch));
             names.realm(realm.name(), realm.code(), realm.rgb(), at.x, camera.viewportHeight - at.y,
-                  realm.spread() * pixels, alpha * alpha * (3 - 2 * alpha));
+                  place[2] * pixels, alpha * alpha * (3 - 2 * alpha));
         }
     }
 
     /**
-     * The realms holding at least {@link #REALM_SYSTEMS} settled systems of {@code all}, each named by its most central
-     * settled system.
+     * The realms of {@code borders} holding at least {@link #REALM_SYSTEMS} systems, the largest first, each to be
+     * named in the middle of its widest ground: the place inside its territory from which a band
+     * {@link #REALM_ASPECT} times as long as it is tall stretches furthest east and west and still keeps clear of its
+     * edges. A realm split in two is named over its larger half.
      */
-    static List<RealmName> realmNames(List<StarMap.Star> all) {
-        Map<String, double[]> sums = new HashMap<>();
-        Map<String, String> codes = new HashMap<>();
-        for (StarMap.Star star : all) {
-            if (star.settled() && !star.faction().isBlank()) {
-                double[] sum = sums.computeIfAbsent(star.faction(), name -> new double[5]);
-                sum[0] += star.x();
-                sum[1] += star.y();
-                sum[2] += star.x() * star.x() + star.y() * star.y();
-                sum[3]++;
-                sum[4] = star.rgb();
-                codes.put(star.faction(), star.code());
-            }
+    static List<RealmName> realmNames(@Nullable Borders borders) {
+        if (borders == null) {
+            return List.of();
         }
-        List<RealmName> names = new ArrayList<>();
-        for (Map.Entry<String, double[]> entry : sums.entrySet()) {
-            double[] sum = entry.getValue();
-            if (sum[3] < REALM_SYSTEMS) {
-                continue;
-            }
-            double cx = sum[0] / sum[3];
-            double cy = sum[1] / sum[3];
-            double spread = Math.sqrt(Math.max(0, sum[2] / sum[3] - cx * cx - cy * cy));
-            // Worlds scattered across the map, the independents', hold no one territory to name
-            if (spread > REALM_SCATTERED) {
-                continue;
-            }
-            StarMap.Star centre = null;
-            double best = Double.MAX_VALUE;
-            for (StarMap.Star star : all) {
-                if (star.settled() && entry.getKey().equals(star.faction())) {
-                    double d = (star.x() - cx) * (star.x() - cx) + (star.y() - cy) * (star.y() - cy);
-                    if (d < best) {
-                        best = d;
-                        centre = star;
-                    }
+        InfluenceMap land = borders.land();
+        List<Borders.Realm> realms = borders.realms();
+        int width = land.width();
+        int height = land.height();
+        float texel = land.texel();
+        float[] best = new float[realms.size() + 1];
+        int[] bestColumn = new int[best.length];
+        int[] bestRow = new int[best.length];
+        int stride = Math.max(1, Math.round(REALM_SEARCH / texel));
+        for (int row = 0; row < height; row += stride) {
+            for (int column = 0; column < width; column += stride) {
+                int owner = land.owner(column, row);
+                if (owner <= 0 || owner >= best.length) {
+                    continue;
+                }
+                float clear = land.distance(column, row);
+                for (int step = 1; clear > best[owner] && step * texel <= REALM_ASPECT * clear; step++) {
+                    clear = Math.min(clear, Math.min(inside(land, owner, column - step, row),
+                          inside(land, owner, column + step, row)));
+                }
+                if (clear > best[owner]) {
+                    best[owner] = clear;
+                    bestColumn[owner] = column;
+                    bestRow[owner] = row;
                 }
             }
-            if (centre != null) {
-                names.add(new RealmName(entry.getKey(), codes.get(entry.getKey()), (int) sum[4], (float) centre.x(), (float) centre.y(),
-                      (float) spread));
+        }
+        List<Integer> named = new ArrayList<>();
+        for (int owner = 1; owner < best.length; owner++) {
+            Borders.Holding holding = borders.holding(owner - 1);
+            if (best[owner] > 0 && holding != null && holding.systems() >= REALM_SYSTEMS
+                  && !INDEPENDENT.equals(realms.get(owner - 1).shortName())) {
+                named.add(owner);
             }
         }
+        named.sort(Comparator.comparingInt((Integer owner) -> borders.holding(owner - 1).systems()).reversed());
+        List<RealmName> names = new ArrayList<>();
+        for (int owner : named) {
+            Borders.Holding holding = borders.holding(owner - 1);
+            names.add(new RealmName(holding.name(), realms.get(owner - 1).shortName(), holding.rgb(),
+                  land.west() + (bestColumn[owner] + 0.5f) * texel, land.south() + (bestRow[owner] + 0.5f) * texel,
+                  best[owner] * (REALM_ASPECT + 1) * 2));
+        }
         return List.copyOf(names);
+    }
+
+    /** How far the sample in {@code column}, {@code row} lies inside {@code owner}'s ground: 0 when outside it. */
+    private static float inside(InfluenceMap land, int owner, int column, int row) {
+        if (column < 0 || column >= land.width() || land.owner(column, row) != owner) {
+            return 0;
+        }
+        return land.distance(column, row);
     }
 
     /** How prominent a system's name is: 1 a realm's capital, 2 a region's, 3 a district's, 4 settled, 5 empty. */
@@ -1197,7 +1292,7 @@ final class StarMapView {
             }
             shown = aligned;
         }
-        realmNames = realmNames(shown);
+        realmNames = realmNames(showing);
         restyle();
     }
 
@@ -1412,7 +1507,18 @@ final class StarMapView {
         StarMap.Star over = star(hovered);
         // Over a system the realm it lies in lights up too, but the card stays the system's
         boolean atStar = over != null;
-        if (showing != null && pointX >= 0 && pressButton < 0 && !flying && lens == null
+        String lit = litRealm;
+        if (lit != null) {
+            atStar = false;
+            List<Borders.Realm> realms = showing == null ? List.of() : showing.realms();
+            for (int i = 0; i < realms.size(); i++) {
+                if (realms.get(i).shortName().equals(lit)) {
+                    held = showing.holding(i);
+                    wanted = held == null ? 0 : i + 1;
+                    break;
+                }
+            }
+        } else if (showing != null && pointX >= 0 && pressButton < 0 && !flying && lens == null
               && (atStar || ground(pointX, pointY, scratch))) {
             InfluenceMap land = showing.land();
             int column = land.column(atStar ? (float) over.x() : scratch.x);
@@ -1438,18 +1544,35 @@ final class StarMapView {
             spotRival = rival;
             listener.realm(held, rival);
         }
-        spotWanted = wanted;
-        if (spot == spotWanted) {
-            spotIn = Math.min(1, spotIn + delta * SPOT_RATE);
-        } else {
-            spotIn = Math.max(0, spotIn - delta * SPOT_RATE);
-            if (spotIn <= 0) {
-                spot = spotWanted;
+        if (wanted != spot) {
+            // The realm left fades out as the next comes in, and space stays drawn back between them
+            if (wanted > 0 && wanted == fade) {
+                fade = spot;
+                float left = fadeIn;
+                fadeIn = spotIn;
+                spotIn = left;
+            } else {
+                if (spotIn >= fadeIn) {
+                    fade = spot;
+                    fadeIn = spotIn;
+                }
+                spotIn = 0;
             }
+            spot = wanted;
         }
-        territory.spotlight(spot, spotIn * spotIn * (3 - 2 * spotIn));
+        spotIn = spot > 0 ? Math.min(1, spotIn + delta * SPOT_RATE) : 0;
+        fadeIn = Math.max(0, fadeIn - delta * SPOT_RATE);
+        if (fadeIn <= 0) {
+            fade = 0;
+        }
+        dimIn = MathUtils.clamp(dimIn + (spot > 0 ? delta : -delta) * SPOT_RATE, 0, 1);
+        territory.spotlight(spot, smooth(spotIn), fade, smooth(fadeIn), smooth(dimIn));
         adminIn = MathUtils.clamp(adminIn + (adminShown ? delta : -delta) * SPOT_RATE / 2, 0, 1);
         territory.admin(adminIn * adminIn * (3 - 2 * adminIn));
+    }
+
+    private static float smooth(float t) {
+        return t * t * (3 - 2 * t);
     }
 
     private void hover(int at) {
@@ -1592,8 +1715,10 @@ final class StarMapView {
             float scale = Gdx.graphics.getBackBufferHeight() / (float) Math.max(1, Gdx.graphics.getHeight());
             vertices.addAll(ship.x, 0, ship.z, WHITE.x * 1.3f, WHITE.y * 1.3f, WHITE.z * 1.3f, 1, 14 * scale, 1);
         }
-        ring(vertices, star(chosen), AMBER, 1.4f, 34, 0);
-        if (hovered != chosen) {
+        if (chosenRing) {
+            ring(vertices, star(chosen), AMBER, 1.4f, 34, 0);
+        }
+        if (hovered != chosen || !chosenRing) {
             ring(vertices, star(hovered), WHITE, 0.7f, 24, 0);
         }
         int count = Math.min(vertices.size / POINT_FLOATS, rings.getMaxVertices());

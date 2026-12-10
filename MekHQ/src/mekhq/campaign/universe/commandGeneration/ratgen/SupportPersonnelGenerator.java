@@ -91,9 +91,9 @@ public final class SupportPersonnelGenerator {
     private static final MMLogger LOGGER = MMLogger.create(SupportPersonnelGenerator.class);
 
     /** Canonical 6 astechs per tech (one full astech team). */
-    private static final int ASTECHS_PER_TECH = 6;
+    public static final int ASTECHS_PER_TECH = 6;
     /** Canonical 4 medics per doctor (one full medical team). */
-    private static final int MEDICS_PER_DOCTOR = 4;
+    public static final int MEDICS_PER_DOCTOR = 4;
 
     /** Guard on the HR-strain top-up loop so a misconfigured admin skill can't spin it forever. */
     private static final int MAX_HR_STRAIN_TOPUP = 100;

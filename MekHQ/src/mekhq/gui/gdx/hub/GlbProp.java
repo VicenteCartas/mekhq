@@ -59,6 +59,7 @@ import de.javagl.jgltf.model.AccessorIntData;
 import de.javagl.jgltf.model.AccessorModel;
 import de.javagl.jgltf.model.AccessorShortData;
 import de.javagl.jgltf.model.GltfModel;
+import de.javagl.jgltf.model.ImageModel;
 import de.javagl.jgltf.model.NodeModel;
 import de.javagl.jgltf.model.TextureModel;
 import de.javagl.jgltf.model.io.GltfModelReader;
@@ -96,8 +97,57 @@ final class GlbProp implements Disposable {
     private final Vector3 max = new Vector3(-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE);
     private @Nullable Path folder;
     private @Nullable Map<String, Texture> shared;
+    /** Images decoded ahead of the upload, each taken out as its texture is made. */
+    private Map<ImageModel, Pixmap> decoded = new IdentityHashMap<>();
 
     private GlbProp() {
+    }
+
+    /**
+     * A file read and its images decoded, the slow part of loading a prop, which needs no GPU and so can run on any
+     * thread; {@link #load(Read)} then uploads it. Disposing it frees the images not uploaded.
+     */
+    static final class Read implements Disposable {
+        private final Path file;
+        private final GltfModel model;
+        private final Map<ImageModel, Pixmap> images = new IdentityHashMap<>();
+
+        private Read(Path file, GltfModel model) {
+            this.file = file;
+            this.model = model;
+        }
+
+        @Override
+        public synchronized void dispose() {
+            images.values().forEach(Pixmap::dispose);
+            images.clear();
+        }
+    }
+
+    /** Any thread: {@code file} read and its images decoded, for {@link #load(Read)}. */
+    static Read read(Path file) {
+        Read read = new Read(file, model(file));
+        try {
+            for (TextureModel texture : read.model.getTextureModels()) {
+                ImageModel image = texture.getImageModel();
+                if (image != null && image.getImageData() != null && !read.images.containsKey(image)) {
+                    read.images.put(image, decode(image));
+                }
+            }
+        } catch (RuntimeException e) {
+            read.dispose();
+            throw e;
+        }
+        return read;
+    }
+
+    /** GPU thread: the prop {@code read} holds, taking over its decoded images. */
+    static GlbProp load(Read read) {
+        synchronized (read) {
+            Map<ImageModel, Pixmap> images = new IdentityHashMap<>(read.images);
+            read.images.clear();
+            return load(read.file, read.model, -1, null, images);
+        }
     }
 
     /** GPU thread: the prop in {@code file}. */
@@ -113,13 +163,21 @@ final class GlbProp implements Disposable {
      * sharing a texture load it once.
      */
     static GlbProp load(Path file, int level, @Nullable Map<String, Texture> shared) {
-        GltfModel model;
+        return load(file, model(file), level, shared, new IdentityHashMap<>());
+    }
+
+    private static GltfModel model(Path file) {
         try {
-            model = new GltfModelReader().read(file);
+            return new GltfModelReader().read(file);
         } catch (IOException e) {
             throw new IllegalArgumentException("Cannot read " + file + ": " + e.getMessage(), e);
         }
+    }
+
+    private static GlbProp load(Path file, GltfModel model, int level, @Nullable Map<String, Texture> shared,
+          Map<ImageModel, Pixmap> decoded) {
         GlbProp prop = new GlbProp();
+        prop.decoded = decoded;
         prop.folder = file.toAbsolutePath().getParent();
         prop.shared = shared;
         try {
@@ -133,6 +191,9 @@ final class GlbProp implements Disposable {
         } catch (RuntimeException e) {
             prop.dispose();
             throw e;
+        } finally {
+            decoded.values().forEach(Pixmap::dispose);
+            decoded.clear();
         }
         return prop;
     }
@@ -377,10 +438,10 @@ final class GlbProp implements Disposable {
             return shared.get(key);
         }
         return loaded.computeIfAbsent(source, ignored -> {
-            var data = source.getImageModel().getImageData().duplicate();
-            byte[] encoded = new byte[data.remaining()];
-            data.get(encoded);
-            Pixmap pixels = new Pixmap(encoded, 0, encoded.length);
+            Pixmap pixels = decoded.remove(source.getImageModel());
+            if (pixels == null) {
+                pixels = decode(source.getImageModel());
+            }
             if (cutout) {
                 pixels = bleed(pixels);
             }
@@ -399,6 +460,13 @@ final class GlbProp implements Disposable {
                 pixels.dispose();
             }
         });
+    }
+
+    private static Pixmap decode(ImageModel image) {
+        var data = image.getImageData().duplicate();
+        byte[] encoded = new byte[data.remaining()];
+        data.get(encoded);
+        return new Pixmap(encoded, 0, encoded.length);
     }
 
     /**

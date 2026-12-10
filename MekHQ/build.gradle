@@ -277,6 +277,7 @@ dependencies {
 
     // The native window's scenes (mekhq.gui.gdx); the versions MegaMek's GPU window uses.
     implementation 'com.badlogicgames.gdx:gdx:1.14.2'
+    implementation 'com.badlogicgames.gdx:gdx-freetype:1.14.2'
     implementation 'de.javagl:jgltf-model:2.0.4'
     // The star map snapshots open a window of their own
     testImplementation 'com.badlogicgames.gdx:gdx-backend-lwjgl3:1.14.2'
@@ -637,6 +638,21 @@ tasks.register('hqRoomDemo', JavaExec) {
     mainClass = 'mekhq.gui.gdx.hub.HqRoomDemo'
     workingDir = layout.projectDirectory.asFile
     maxHeapSize = '4g'
+}
+// A developer's look at the new-campaign flow without building a campaign, in a window; -Pcapture instead writes
+// shots to build/new-campaign and exits, and -PbuildCampaign builds the campaign BEGIN would and prints it.
+tasks.register('newCampaignDemo', JavaExec) {
+    dependsOn stageDataFiles
+    group = 'verification'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'mekhq.gui.gdx.hub.NewCampaignDemo'
+    workingDir = layout.projectDirectory.asFile
+    maxHeapSize = '4g'
+    args = (project.hasProperty('capture') ? ['capture'] : []) + (project.hasProperty('play') ? ['play'] : []) + (project.hasProperty('loop') ? ['loop'] : [])
+          + (project.hasProperty('buildCampaign') ? ['build'] : [])
+    if (project.hasProperty('shots')) {
+        systemProperty 'mekhq.shots', project.property('shots')
+    }
 }
 tasks.register('officialUnitList', JavaExec) {
     dependsOn jar

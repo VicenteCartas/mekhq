@@ -475,6 +475,16 @@ final class HubScreen extends ApplicationAdapter {
         this.blocked = blocked;
     }
 
+    /** Whether a drop plays, taking every input. */
+    private boolean falling() {
+        return drop.active();
+    }
+
+    /** Ends the drop playing at once. */
+    private void skipDrop() {
+        drop.skip();
+    }
+
     @Override
     public void create() {
         holo.create();
@@ -640,49 +650,49 @@ final class HubScreen extends ApplicationAdapter {
         return new InputAdapter() {
             @Override
             public boolean keyDown(int keycode) {
-                if (drop.active() && (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.SPACE
+                if (falling() && (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.SPACE
                       || keycode == Input.Keys.ENTER)) {
-                    drop.skip();
+                    skipDrop();
                 }
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean keyUp(int keycode) {
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean keyTyped(char character) {
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean touchDown(int screenX, int screenY, int pointer, int button) {
-                if (drop.active()) {
-                    drop.skip();
+                if (falling()) {
+                    skipDrop();
                 }
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean touchUp(int screenX, int screenY, int pointer, int button) {
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean touchDragged(int screenX, int screenY, int pointer) {
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean mouseMoved(int screenX, int screenY) {
-                return drop.active();
+                return falling();
             }
 
             @Override
             public boolean scrolled(float amountX, float amountY) {
-                return drop.active();
+                return falling();
             }
         };
     }
