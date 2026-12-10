@@ -524,14 +524,12 @@ final class ForceStep extends Group {
         }
 
         /**
-         * {@code offered} with a size no larger than {@link #LARGEST_DEFAULT} (a Clan's {@link #LARGEST_CLAN_DEFAULT}),
-         * where one is on offer.
+         * {@code offered} at the largest plain size no larger than {@link #LARGEST_DEFAULT} (a Clan's
+         * {@link #LARGEST_CLAN_DEFAULT}), where one is on offer. The rulesets' own default is often a size larger than
+         * any on offer, and the menu then falls back to the smallest.
          */
         private ForceChoices.Menu capped(ForceChoices.Menu offered) {
             int cap = clan ? LARGEST_CLAN_DEFAULT : LARGEST_DEFAULT;
-            if (offered.sizes().isEmpty() || ForceChoices.echelon(offered.size()) <= cap) {
-                return offered;
-            }
             String largest = null;
             for (ForceChoices.Option option : offered.sizes()) {
                 String token = option.token();
@@ -540,7 +538,7 @@ final class ForceStep extends Group {
                     largest = token;
                 }
             }
-            return largest == null ? offered : ForceChoices.menu(offered.faction(), offered.year(),
+            return largest == null || largest.equals(offered.size()) ? offered : ForceChoices.menu(offered.faction(), offered.year(),
                   offered.unitType(), largest, offered.rating());
         }
 
