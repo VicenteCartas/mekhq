@@ -98,7 +98,7 @@ final class Planetfall implements Disposable {
     private static final float ENTRY = 10.3f;
     private static final float ZONE = ENTRY + 11.2f;
     /** When the ship sets down, when the command post starts to show, and when the fall is over. */
-    private static final float TOUCHDOWN = ZONE + 4.5f;
+    private static final float TOUCHDOWN = ZONE + 6.5f;
     private static final float REVEAL = TOUCHDOWN + 1;
     private static final float END = REVEAL + 1;
     /**
@@ -112,7 +112,7 @@ final class Planetfall implements Disposable {
     /** How long before the landing cut the engines light, the ship upright out of the cloud. */
     private static final float IGNITION = 1.2f;
     /** When the crew are told to brace, the ship low over the zone. */
-    private static final float BRACE = ZONE + 2.4f;
+    private static final float BRACE = TOUCHDOWN - 2.6f;
     private static final float GEAR_TAKES = 1.3f;
     /** How the ship turns about its axis: at what angle in orbit, how fast on the way down, how long it takes to stop. */
     private static final float ORBIT_ROLL = 20;
@@ -155,10 +155,11 @@ final class Planetfall implements Disposable {
     private static final float[] ENTRY_HIGH = logs(150, 120, 95, 68, 40, 20, 11.2f, 8.4f, 6.0f, 4.1f, 2.8f);
     private static final float[] ENTRY_RANGE = { 250, 200, 160, 118, 80, 52, 40, 35, 31, 28, 26 };
     /** The landing: the height of the ship's feet over the ground, and its place east and south of the zone, in km. */
-    private static final float[] LAND_TIME = { ZONE - 1.3f, ZONE, ZONE + 1.3f, ZONE + 2.6f, ZONE + 3.7f, TOUCHDOWN };
-    private static final float[] LAND_HIGH = { 2.7f, 1.7f, 0.85f, 0.32f, 0.08f, 0 };
-    private static final float[] LAND_EAST = { 0.95f, 0.62f, 0.3f, 0.09f, 0.012f, 0 };
-    private static final float[] LAND_SOUTH = { -1.3f, -0.85f, -0.42f, -0.13f, -0.015f, 0 };
+    private static final float[] LAND_TIME = { ZONE - 1.3f, ZONE, ZONE + 1.5f, ZONE + 3.0f, ZONE + 4.4f, ZONE + 5.5f,
+                                               TOUCHDOWN };
+    private static final float[] LAND_HIGH = { 2.7f, 1.7f, 0.8f, 0.3f, 0.08f, 0.012f, 0 };
+    private static final float[] LAND_EAST = { 0.95f, 0.62f, 0.28f, 0.08f, 0.015f, 0.002f, 0 };
+    private static final float[] LAND_SOUTH = { -1.3f, -0.85f, -0.4f, -0.12f, -0.02f, -0.003f, 0 };
     /** Where the landing is watched from, in km east, up and south of the zone. */
     private static final Vector3 WATCHER = new Vector3(-0.25f, 0.03f, 0.4f);
 
@@ -169,6 +170,10 @@ final class Planetfall implements Disposable {
     private static final int NOISE_TEXELS = 8;
     /** The texture unit the noise table is bound to while the shaders that read it draw. */
     private static final int NOISE_UNIT = 4;
+    /** The texels along each side of each of the cloud deck's baked levels, the levels, and the unit they're bound to. */
+    private static final int CLOUD_TEXELS = 2048;
+    private static final int CLOUD_LAYERS = 3;
+    private static final int CLOUD_UNIT = 5;
 
     private static final String HASH = """
           float hash(vec3 p) {
@@ -256,8 +261,8 @@ final class Planetfall implements Disposable {
           }
           """;
 
-    /** The world and the sky round it, ray traced from the camera. */
-    private static final String WORLD_FRAGMENT = """
+    /** The world shader's inputs and the noise the world and its cloud deck are worked out from. */
+    private static final String WORLD_HEAD = """
           #version 330 core
           in vec2 v_device;
           uniform vec3 u_eye;
@@ -283,6 +288,8 @@ final class Planetfall implements Disposable {
           uniform float u_flamePower;
           uniform vec3 u_shadow;
           uniform float u_shadowSize;
+          // 1 while the deck is baked, every octave worked out even where it's clear, so its mipmaps average true
+          uniform float u_baking;
           out vec4 fragColor;
           """ + NOISE + """
 
@@ -421,33 +428,115 @@ final class Planetfall implements Disposable {
               return (sum + 0.5 * (total - used)) / total;
           }
 
-          // The cloud deck at p, drifting on the wind: x its cover, 0 to 1, y how far it stands over its edge. The swirl
-          // moves the deck by hundreds of km: where its tops are lit by their slope, swirled is EXACT, as the table's
-          // steps would tear them.
+          // The cloud deck at p, worked out afresh: x its cover, 0 to 1, y how far it stands over its edge. The swirl
+          // moves the deck by hundreds of km: where its slope is worked out from it, swirled is EXACT, as the table's
+          // steps would tear it.
           vec2 deckAt(vec3 p, float foot, float swirled) {
-              vec3 q = p + vec3(u_time * 0.4, 0.0, 0.0);
+              vec3 q = p;
               vec3 swirl = vec3(fbm(q, 1300.0, foot, 3, u_seed.yzx + 71.0, swirled),
                     fbm(q, 1300.0, foot, 3, u_seed.zxy + 83.0, swirled), 0.5) - 0.5;
               // A bank of cloud lies over the way in, from just short of the landing zone a hundred or so km out, ragged
               // along its edges; the ship falls through it, out under its edge into open sky, the zone itself clear
-              float across = (p.x + swirl.x * 120.0) / 40.0;
+              float across = (p.x + swirl.x * 120.0) / 60.0;
               float front = exp(-across * across) * smoothstep(FRONT_FROM, FRONT_FROM + 10.0, p.z)
                     * (1.0 - smoothstep(90.0, 160.0, p.z + swirl.y * 80.0));
-              float clear = exp(-dot(p.xz, p.xz) / (22.0 * 22.0));
-              float cover = mix(0.55, 0.5, u_water) - 0.2 * front + 0.3 * clear;
+              // and the sky is overcast over the two thousand km and more of the way in, broken here and there
+              float overcast = 1.0 - smoothstep(1100.0, 1900.0, length(p.xz - vec2(0.0, 800.0)) + swirl.x * 600.0);
+              float breaks = smoothstep(0.45, 0.75, fbm(q, 250.0, foot, 4, u_seed.yxz + 61.0)) * (1.0 - front);
+              // but for a clearing round the zone, reaching out north of it, away from the way in: thinning gently
+              // enough that the deck's own heaps and billows fray its edge
+              vec2 warp = vec2(fbm(q, 25.0, foot, 4, u_seed.xzy + 47.0), fbm(q, 25.0, foot, 4, u_seed.zyx + 53.0));
+              vec2 off = (p.xz - vec2(0.0, -35.0) + (warp - 0.5) * 70.0) / 60.0;
+              float clear = exp(-dot(off, off));
+              float cover = mix(0.55, 0.5, u_water) - (0.24 - 0.26 * breaks) * overcast - 0.12 * front + 0.6 * clear;
               // Drawn out along the wind into bands and streaks
               vec3 drawn = q + swirl * 900.0;
               drawn.x *= 0.45;
-              float c = deck(drawn, foot, cover - 0.08);
+              float c = deck(drawn, foot, cover - 0.08 - u_baking);
               // Billows tens of km across lump the deck and fray its edges
-              if (c > cover - 0.08) {
+              if (c > cover - 0.08 - u_baking) {
                   c += (fbm(q, 60.0, foot, 6, u_seed.zyx + 29.0, BILLOWED) - 0.5) * 0.16;
               }
               return vec2(smoothstep(cover - 0.01, cover + 0.13, c), c - cover);
           }
 
+          """;
+
+    /**
+     * The squares the cloud deck is baked over, coarse to fine, each one's centre in km east and south of the zone and
+     * its side: the zone's side of the world, the way in, and the last few hundred km of it, where the entry flies.
+     */
+    private static final String CLOUD_LEVELS = """
+          const float CLOUD_TEXELS = %d.0;
+          const vec3 LEVELS[%d] = vec3[](vec3(0.0, 0.0, 8192.0), vec3(0.0, 500.0, 2048.0), vec3(0.0, 110.0, 288.0));
+          """.formatted(CLOUD_TEXELS, CLOUD_LAYERS);
+
+    /**
+     * Bakes one level of the cloud deck, laid flat over the world: its cover and how far it stands over its edge,
+     * worked out once so the world reads it rather than working out a dozen octaves of noise thrice a pixel.
+     */
+    private static final String CLOUD_BAKE_FRAGMENT = WORLD_HEAD + CLOUD_LEVELS + """
+          uniform float u_layer;
+
+          void main() {
+              vec3 level = LEVELS[int(u_layer)];
+              vec2 xz = level.xy + (gl_FragCoord.xy / CLOUD_TEXELS - 0.5) * level.z;
+              float rc = u_radius + CLOUDS;
+              vec3 p = vec3(xz.x, sqrt(max(rc * rc - dot(xz, xz), 0.0)) - u_radius, xz.y);
+              fragColor = vec4(deckAt(p, level.z / CLOUD_TEXELS, EXACT), 0.0, 1.0);
+          }
+          """;
+
+    /** The world and the sky round it, ray traced from the camera. */
+    private static final String WORLD_FRAGMENT = WORLD_HEAD + CLOUD_LEVELS + """
+          uniform sampler2DArray u_clouds;
+
+          float heaped(float thick) {
+              return clamp(thick, -0.02, 0.6) * 22.0;
+          }
+
+          // The cloud deck at p read from its bake, its cover averaged over the pixel so it fades out from afar as
+          // it breaks up rather than ending sharp: x its cover, y how far it stands over its edge, zw how its heaps'
+          // rise in km changes for each km east and south, if sloped. covered is how much of it the bake gives; the
+          // rest is for the caller to work out afresh.
+          vec4 baked(vec3 p, float foot, bool sloped, out float covered) {
+              vec4 deck = vec4(0.0);
+              covered = 0.0;
+              for (int i = 0; i < LEVELS.length(); i++) {
+                  vec3 level = LEVELS[i];
+                  vec2 uv = (p.xz - level.xy) / level.z + 0.5;
+                  float w = 1.0 - smoothstep(0.46, 0.495, max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
+                  if (w <= 0.0) {
+                      continue;
+                  }
+                  float lod = max(log2(foot * CLOUD_TEXELS / level.z), 0.0);
+                  vec2 read = textureLod(u_clouds, vec3(uv, i), lod).rg;
+                  vec2 slope = vec2(0.0);
+                  if (sloped) {
+                      // Across a texel either way at the detail read, wide enough for the filter's steps not to show
+                      float across = exp2(lod) / CLOUD_TEXELS;
+                      slope = vec2(heaped(textureLod(u_clouds, vec3(uv + vec2(across, 0.0), i), lod).g)
+                                  - heaped(textureLod(u_clouds, vec3(uv - vec2(across, 0.0), i), lod).g),
+                                  heaped(textureLod(u_clouds, vec3(uv + vec2(0.0, across), i), lod).g)
+                                  - heaped(textureLod(u_clouds, vec3(uv - vec2(0.0, across), i), lod).g))
+                            / (2.0 * across * level.z);
+                  }
+                  deck = mix(deck, vec4(read, slope), w);
+                  covered = max(covered, w);
+              }
+              // The bake lies flat over the zone's side of the world: far round it, the deck is worked out afresh
+              float kept = step(-u_radius, p.y) * (1.0 - smoothstep(0.6, 0.7, length(p.xz) / u_radius));
+              covered *= kept;
+              return deck * kept;
+          }
+
           vec2 deckAt(vec3 p, float foot) {
-              return deckAt(p, foot, 0.0);
+              float covered;
+              vec2 deck = baked(p, foot, false, covered).xy;
+              if (covered < 1.0) {
+                  deck += (1.0 - covered) * deckAt(p, foot, 0.0);
+              }
+              return deck;
           }
 
           float cloud(vec3 p, float foot) {
@@ -649,11 +738,18 @@ final class Planetfall implements Disposable {
                       vec3 cat = u_eye + ray * tc;
                       vec3 cn = normalize(cat - centre);
                       float cloudFoot = max(tc * u_pixel / mu, 0.0006);
-                      vec2 deck = deckAt(cat, cloudFoot, EXACT);
+                      float covered;
+                      vec4 deck = baked(cat, cloudFoot, true, covered);
+                      if (covered < 1.0) {
+                          deck.xy += (1.0 - covered) * deckAt(cat, cloudFoot, EXACT);
+                      }
                       float dense = deck.x;
                       // The deck's tops: heaped where it stands thick, the slope of the heaps turning them to the sun
-                      // or from it
-                      vec3 tops = tilted(cat, cn, clamp(deck.y, -0.02, 0.3) * 22.0);
+                      // or from it, as baked or, past the bake, from pixel to pixel
+                      vec3 rising = vec3(deck.z, 0.0, deck.w) / max(covered, 1e-4);
+                      rising -= cn * dot(rising, cn);
+                      vec3 sloped = normalize(cn - rising * min(1.0, 2.0 / max(length(rising), 1e-6)));
+                      vec3 tops = normalize(mix(tilted(cat, cn, heaped(deck.y)), sloped, covered));
                       if (dense > 0.0) {
                           float light = dot(cn, u_sun);
                           // Where the deck runs thicker toward the sun, the cloud stands in its own shade
@@ -1174,6 +1270,7 @@ final class Planetfall implements Disposable {
     private ShaderProgram flareShader;
     private ShaderProgram veilShader;
     private int noiseTable;
+    private int cloudTable;
     private Mesh screen;
     private @Nullable GlbProp ship;
     private SpriteBatch batch;
@@ -1221,7 +1318,8 @@ final class Planetfall implements Disposable {
                                                 { SCREEN_VERTEX, AIR_FRAGMENT }, { SCREEN_VERTEX, COMPOSE_FRAGMENT },
                                                 { SCREEN_VERTEX, FLARE_FRAGMENT },
                                                 { SCREEN_VERTEX, VEIL_FRAGMENT },
-                                                { SCREEN_VERTEX, BAKE_FRAGMENT } }) {
+                                                { SCREEN_VERTEX, BAKE_FRAGMENT },
+                                                { SCREEN_VERTEX, CLOUD_BAKE_FRAGMENT } }) {
             HoloTableView.compile(stages[0], stages[1]).dispose();
         }
     }
@@ -1237,6 +1335,7 @@ final class Planetfall implements Disposable {
         screen.setVertices(new float[] { -1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0 });
         screen.setIndices(new short[] { 0, 1, 2, 2, 3, 0 });
         bakeNoise();
+        bakeClouds();
         try {
             ship = GlbProp.load(shipRead.join());
             middle.set(ship.min()).add(ship.max()).scl(0.5f);
@@ -1429,9 +1528,11 @@ final class Planetfall implements Disposable {
         set(worldShader, "u_pixel", 2 * MathUtils.tanDeg(fov / 2) / Math.max(1, Gdx.graphics.getBackBufferHeight()));
         set(worldShader, "u_high", high);
         set(worldShader, "u_radius", ground.radius());
-        long seed = ground.seed();
-        set(worldShader, "u_seed", (seed & 0xFF) / 2.7f, ((seed >> 8) & 0xFF) / 2.7f, ((seed >> 16) & 0xFF) / 2.7f);
-        set(worldShader, "u_water", MathUtils.clamp(ground.water() / 100, 0, 1));
+        setWorld(worldShader);
+        Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0 + CLOUD_UNIT);
+        Gdx.gl.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, cloudTable);
+        Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
+        worldShader.setUniformi("u_clouds", CLOUD_UNIT);
         set(worldShader, "u_heat", ground.temperature());
         set(worldShader, "u_lit", ground.lit() ? 1 : 0);
         set(worldShader, "u_alpha", alpha);
@@ -1689,16 +1790,16 @@ final class Planetfall implements Disposable {
         if (clock < ZONE) {
             return 0.6f * smooth((clock - ZONE + IGNITION) / 0.8f);
         }
-        return (0.85f + 0.15f * smooth((clock - ZONE - 2.1f) / 1.5f)) * (1 - smooth((clock - TOUCHDOWN - 0.1f) / 0.6f));
+        return (0.85f + 0.15f * smooth((clock - TOUCHDOWN + 2.4f) / 1.5f)) * (1 - smooth((clock - TOUCHDOWN - 0.1f) / 0.6f));
     }
 
     /** The dust the landing burn raises, and how far it has rolled out from under the ship, in metres. */
     private float dust() {
-        return smooth((clock - ZONE - 3.3f) / 0.8f) * (1 - smooth((clock - ZONE - 5.1f) / 1.4f));
+        return smooth((clock - TOUCHDOWN + 1.4f) / 0.8f) * (1 - smooth((clock - TOUCHDOWN - 0.6f) / 1.4f));
     }
 
     private float spread() {
-        return SHIP_BREADTH / 2 * (1.2f + 4 * smooth((clock - ZONE - 3.3f) / 2.6f));
+        return SHIP_BREADTH / 2 * (1.2f + 4 * smooth((clock - TOUCHDOWN + 1.4f) / 2.6f));
     }
 
     /** How deep in the cloud deck the camera is, 0 to 1: all the way from just under its top to just over its base. */
@@ -1910,6 +2011,46 @@ final class Planetfall implements Disposable {
         baker.dispose();
     }
 
+    /** Bakes the cloud deck over this world, a level at a time, on the GPU, and its mipmaps for reading it from afar. */
+    private void bakeClouds() {
+        cloudTable = Gdx.gl.glGenTexture();
+        Gdx.gl.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, cloudTable);
+        Gdx.gl30.glTexImage3D(GL30.GL_TEXTURE_2D_ARRAY, 0, GL30.GL_RG16F, CLOUD_TEXELS, CLOUD_TEXELS, CLOUD_LAYERS, 0,
+              GL30.GL_RG, GL20.GL_FLOAT, null);
+        Gdx.gl.glTexParameteri(GL30.GL_TEXTURE_2D_ARRAY, GL20.GL_TEXTURE_MIN_FILTER, GL20.GL_LINEAR_MIPMAP_LINEAR);
+        Gdx.gl.glTexParameteri(GL30.GL_TEXTURE_2D_ARRAY, GL20.GL_TEXTURE_MAG_FILTER, GL20.GL_LINEAR);
+        Gdx.gl.glTexParameteri(GL30.GL_TEXTURE_2D_ARRAY, GL20.GL_TEXTURE_WRAP_S, GL20.GL_CLAMP_TO_EDGE);
+        Gdx.gl.glTexParameteri(GL30.GL_TEXTURE_2D_ARRAY, GL20.GL_TEXTURE_WRAP_T, GL20.GL_CLAMP_TO_EDGE);
+        ShaderProgram baker = HoloTableView.compile(SCREEN_VERTEX, CLOUD_BAKE_FRAGMENT);
+        int target = Gdx.gl.glGenFramebuffer();
+        Gdx.gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, target);
+        Gdx.gl.glViewport(0, 0, CLOUD_TEXELS, CLOUD_TEXELS);
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+        baker.bind();
+        bindNoise(baker);
+        set(baker, "u_radius", ground.radius());
+        set(baker, "u_baking", 1);
+        setWorld(baker);
+        for (int layer = 0; layer < CLOUD_LAYERS; layer++) {
+            Gdx.gl30.glFramebufferTextureLayer(GL20.GL_FRAMEBUFFER, GL20.GL_COLOR_ATTACHMENT0, cloudTable, 0, layer);
+            baker.setUniformf("u_layer", layer);
+            screen.render(baker, GL20.GL_TRIANGLES);
+        }
+        FrameBuffer.unbind();
+        Gdx.gl.glDeleteFramebuffer(target);
+        baker.dispose();
+        Gdx.gl.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, cloudTable);
+        Gdx.gl.glGenerateMipmap(GL30.GL_TEXTURE_2D_ARRAY);
+        Gdx.gl.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, 0);
+    }
+
+    /** The world's seed and its seas, which the world and its clouds are worked out from. */
+    private void setWorld(ShaderProgram shader) {
+        long seed = ground.seed();
+        set(shader, "u_seed", (seed & 0xFF) / 2.7f, ((seed >> 8) & 0xFF) / 2.7f, ((seed >> 16) & 0xFF) / 2.7f);
+        set(shader, "u_water", MathUtils.clamp(ground.water() / 100, 0, 1));
+    }
+
     /** Binds the noise table for {@code shader} to read. */
     private void bindNoise(ShaderProgram shader) {
         Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0 + NOISE_UNIT);
@@ -1925,6 +2066,10 @@ final class Planetfall implements Disposable {
         if (noiseTable != 0) {
             Gdx.gl.glDeleteTexture(noiseTable);
             noiseTable = 0;
+        }
+        if (cloudTable != 0) {
+            Gdx.gl.glDeleteTexture(cloudTable);
+            cloudTable = 0;
         }
         for (Disposable disposable : new Disposable[] { worldShader, shipShader, airShader, composeShader, airBuffer, flareShader, veilShader,
                                                         screen,
