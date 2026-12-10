@@ -738,6 +738,7 @@ final class Planetfall implements Disposable {
                   float mu = max(dot(n, -ray), 0.02);
                   float foot = max(t * u_pixel / mu, 0.0006);
                   colour = ground(at, n, ray, foot);
+                  float veiled = 0.0;
                   if (u_grid > 0.0 || u_ring > 0.0) {
                       colour += grid(at.xz * 1000.0);
                   }
@@ -767,15 +768,21 @@ final class Planetfall implements Disposable {
                           float facing = max(dot(tops, u_sun), 0.0) * smoothstep(-0.05, 0.15, light);
                           // Thin cloud is grey and lets the ground through; thick cloud is white
                           float thick = smoothstep(-0.01, 0.2, deck.y);
-                          vec3 lit = vec3(0.95, 0.95, 0.96) * (facing * 1.6 * shade * mix(0.7, 1.0, thick) + 0.025)
+                          // Thick cloud lights its own shade, the light scattering through it
+                          float bounce = 0.32 * thick * smoothstep(-0.05, 0.25, light);
+                          vec3 lit = vec3(0.95, 0.95, 0.96) * (facing * 1.6 * shade * mix(0.7, 1.0, thick) + 0.025 + bounce)
                                 + vec3(0.45, 0.6, 0.9) * 0.16 * smoothstep(-0.06, 0.2, light);
-                          colour = mix(colour, lit, dense * mix(0.75, 0.97, thick));
+                          veiled = dense * mix(0.75, 0.97, thick);
+                          colour = mix(colour, lit, veiled);
                       }
                   }
                   // The air between, the more of it the longer and lower the ray runs through it
                   float air = min(SCALE_HEIGHT * (1.0 - exp(-u_high / SCALE_HEIGHT)) / max(mu, 0.035), t);
                   // Under the deck the air is clear, the ground plain to see
                   air *= mix(0.55, 1.0, smoothstep(CLOUDS - 3.0, CLOUDS, u_high));
+                  // Over the deck, only the air above its tops: most of the air lies under them
+                  float overTops = SCALE_HEIGHT * max(exp(-CLOUDS / SCALE_HEIGHT) - exp(-u_high / SCALE_HEIGHT), 0.0);
+                  air = mix(air, min(overTops / max(mu, 0.035), t), veiled);
                   // It dims what is under it, blue the least, and lights up blue itself
                   float sunOn = smoothstep(-0.25, 0.4, dot(n, u_sun));
                   vec3 through = exp(-air * vec3(0.009, 0.007, 0.005));
