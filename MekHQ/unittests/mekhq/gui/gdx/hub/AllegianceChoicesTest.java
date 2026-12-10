@@ -40,12 +40,14 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
+import megamek.common.universe.Factions2;
 import mekhq.campaign.universe.Factions;
 import mekhq.campaign.universe.PlanetarySystem;
 import mekhq.campaign.universe.Systems;
 import mekhq.gui.gdx.hub.AllegianceChoices.Choice;
 import mekhq.gui.gdx.hub.AllegianceChoices.Tab;
 import mekhq.gui.model.view.Borders;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -54,9 +56,18 @@ class AllegianceChoicesTest {
 
     @BeforeAll
     static void loadUniverse() throws Exception {
+        // Factions2 keeps whichever faction directory it was first loaded from; a test before this one may have left
+        // it on the small test set, which would leave most of the shipped systems without a known owner.
+        Factions2.setInstance(null);
         Factions.setInstance(Factions.loadDefault(false));
         Systems.setInstance(Systems.loadDefault());
         systems = List.copyOf(Systems.getInstance().getSystems().values());
+    }
+
+    @AfterAll
+    static void releaseUniverse() {
+        Factions2.setInstance(null);
+        Factions.setInstance(null);
     }
 
     private static Map<Tab, List<Choice>> on(int year) {

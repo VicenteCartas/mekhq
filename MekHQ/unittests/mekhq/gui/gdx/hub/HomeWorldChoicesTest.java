@@ -39,12 +39,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.LocalDate;
 import java.util.List;
 
+import megamek.common.universe.Factions2;
 import mekhq.campaign.universe.Factions;
 import mekhq.campaign.universe.PlanetarySystem;
 import mekhq.campaign.universe.Systems;
 import mekhq.gui.gdx.hub.HomeWorldChoices.World;
 import mekhq.gui.model.view.Borders;
 import mekhq.gui.model.view.StarMap;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -54,10 +56,19 @@ class HomeWorldChoicesTest {
 
     @BeforeAll
     static void loadUniverse() throws Exception {
+        // Factions2 keeps whichever faction directory it was first loaded from; a test before this one may have left
+        // it on the small test set, which would leave most of the shipped systems without a known owner.
+        Factions2.setInstance(null);
         Factions.setInstance(Factions.loadDefault(false));
         Systems.setInstance(Systems.loadDefault());
         List<PlanetarySystem> systems = List.copyOf(Systems.getInstance().getSystems().values());
         stars = Borders.of(systems, new Borders.Realms(), DATE).stars();
+    }
+
+    @AfterAll
+    static void releaseUniverse() {
+        Factions2.setInstance(null);
+        Factions.setInstance(null);
     }
 
     private static List<String> names(List<World> worlds) {
